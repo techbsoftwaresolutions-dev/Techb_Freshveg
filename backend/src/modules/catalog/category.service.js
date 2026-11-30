@@ -84,12 +84,20 @@ async function updateCategory(id, payload) {
     payload.slug = await uniqueSlug(Category, payload.slug, category._id);
   }
 
+  const statusChanged = payload.status !== undefined && payload.status !== category.status;
+
   Object.assign(category, payload);
 
   if (reparenting || slugChanged) {
     await category.recomputeLineage();
   }
   await category.save();
+
+  // A category's status covers its whole branch: hiding "Snacks" hides Biscuits,
+  // Packed Snacks, … too, and showing it again shows them again.
+  if (statusChanged) {
+    await Category.updateMany({ ancestors: category._id }, { $set: { status: category.status } });
+  }
 
   if (reparenting || slugChanged) {
     await rebuildSubtree(category._id);
@@ -145,6 +153,10 @@ async function buildTree({ status = "active", rootId = null, maxDepth = 10 } = {
   const roots = [];
 
   for (const node of byId.values()) {
+    // A hidden or archived parent takes everything beneath it out of the
+    // filtered tree. Without this its children — whose parent is missing from
+    // the set — were promoted to top-level categories.
+    if (status !== "all" && (node.ancestors || []).some((a) => !byId.has(String(a)))) continue;
     const parentId = node.parent ? String(node.parent) : null;
     if (parentId && byId.has(parentId)) byId.get(parentId).children.push(node);
     else roots.push(node);
@@ -159,6 +171,16 @@ async function buildTree({ status = "active", rootId = null, maxDepth = 10 } = {
     nodes.map((n) => ({ ...n, children: depth >= maxDepth ? [] : prune(n.children, depth + 1) }));
 
   return prune(roots, 1);
+}
+
+// Ids of every category that is switched off, plus everything beneath them. The
+// storefront keeps products in these out of its lists and search.
+async function hiddenCategoryIds() {
+  const off = await Category.find({ status: { $ne: "active" } }).select("_id");
+  if (!off.length) return [];
+  const ids = off.map((c) => c._id);
+  const below = await Category.find({ ancestors: { $in: ids } }).select("_id");
+  return [...ids, ...below.map((c) => c._id)];
 }
 
 // Every category id at or beneath `id` — what a "browse this department" query
@@ -201,5 +223,6 @@ module.exports = {
   syncProductPaths,
   buildTree,
   descendantIds,
+  hiddenCategoryIds,
   refreshProductCounts,
 };
