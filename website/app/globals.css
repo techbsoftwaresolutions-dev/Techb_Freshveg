@@ -8893,3 +8893,19 @@ span.edit-profile-photo { cursor: default; }
 .blog-main .blog-card-body h3 { min-height: 2.6em; }
 .blog-feature-img img { object-fit: contain; background: var(--brand-mist); }
 .blog-main .blog-tag { display: none; }
+
+/* Product photos: no tinted tile behind the picture, so no faint frame shows
+   around the photo — it sits straight on the white card. */
+.card .card-media { background: #fff; }
+.card .card-media img { background: transparent; }
+
+/* Home blog on phones and tablets: one post at a time, swipeable, and it moves by itself */
+@media (max-width: 960px) {
+  .home-blog.blog-rail {
+    display: flex; grid-template-columns: none; gap: 12px;
+    overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; margin-inline: 0; padding: 4px 0 10px;
+  }
+  .home-blog.blog-rail::-webkit-scrollbar { display: none; }
+  .home-blog.blog-rail > .blog-card { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; height: auto; }
+}

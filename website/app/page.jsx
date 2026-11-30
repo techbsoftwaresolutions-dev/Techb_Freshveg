@@ -5,6 +5,7 @@ import ProductCard from "@/components/ProductCard";
 import Carousel from "@/components/Carousel";
 import LazySection from "@/components/LazySection";
 import BlogCard from "@/components/BlogCard";
+import BlogCarousel from "@/components/BlogCarousel";
 import BannerCarousel from "@/components/BannerCarousel";
 import CategoryIcon from "@/components/CategoryIcon";
 import HomeSidebar from "@/components/HomeSidebar";
@@ -223,11 +224,11 @@ export default async function HomePage() {
                   <IconArrow />
                 </Link>
               </div>
-              <div className="blog-grid home-blog">
+              <BlogCarousel>
                 {latestPosts.map((post) => (
                   <BlogCard key={post.id} post={post} arrow />
                 ))}
-              </div>
+              </BlogCarousel>
             </section>
           ) : null}
 

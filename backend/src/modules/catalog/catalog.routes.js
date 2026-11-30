@@ -312,6 +312,11 @@ router.get(
       filter.categoryPath = req.query.category;
     }
     if (req.query.inStock !== undefined) filter.inStock = req.query.inStock === "true";
+    // Offer filter: one kind ("discount", "special", "combo"), or "none" for products
+    // with no offer (kind empty or never set).
+    if (req.query.offer === "none") filter["offer.kind"] = { $in: ["", null] };
+    else if (["discount", "special", "combo"].includes(req.query.offer)) filter["offer.kind"] = req.query.offer;
+    else if (req.query.offer === "any") filter["offer.kind"] = { $in: ["discount", "special", "combo"] };
     if (req.query.search) {
       // By name, or by product code: any of its sizes' SKU or barcode.
       const term = String(req.query.search).trim();

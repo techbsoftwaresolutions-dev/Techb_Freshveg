@@ -39,6 +39,14 @@ const VARIANT_SYSTEM_FIELDS = [
 ];
 
 // What the offer dropdown sends: only the fields that belong to the chosen kind.
+// With a "Discount" offer on the product, the MRP is the list price and the selling
+// price is what is left after the discount — worked out here (to the whole rupee,
+// like a shop's price tag) rather than typed twice. Prices are in paise.
+function effectiveSelling(mrp, selling, pct) {
+  if (!(pct > 0) || !(mrp > 0)) return selling;
+  return Math.max(100, Math.round((mrp * (100 - pct)) / 100 / 100) * 100);
+}
+
 function offerPayload(offer = {}) {
   const kind = offer.kind || "";
   if (!kind) return { kind: "", title: "", details: "" };
@@ -157,7 +165,8 @@ export default function ProductForm() {
   // Once the product has loaded (or just been saved) its current state is the baseline.
   useEffect(() => {
     if (isNew || loading || !baselineTick) return;
-    lastSavedRef.current = JSON.stringify(buildPayload(false));
+    // Raw: the prices as stored, so a discount not yet applied still counts as a change.
+    lastSavedRef.current = JSON.stringify(buildPayload(false, true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baselineTick, loading]);
 
@@ -193,6 +202,10 @@ export default function ProductForm() {
   }
 
   const axes = schema?.variantAxes || [];
+  // The product's "Discount" offer %, when one is switched on — it sets every
+  // variant's selling price from its MRP.
+  const discountPct =
+    product.offer?.kind === "discount" ? Math.min(99, Math.max(0, Number(product.offer.discountPct) || 0)) : 0;
 
   // The mandatory checklist. Returns { name, category, ..., variants: {i: {...}},
   // attributes: {code: msg} } — empty when everything required is filled in.
@@ -207,8 +220,9 @@ export default function ProductForm() {
     variants.forEach((v, i) => {
       const row = {};
       if (!v.mrp || v.mrp <= 0) row.mrp = "Enter MRP";
-      if (!v.sellingPrice || v.sellingPrice <= 0) row.sellingPrice = "Enter selling price";
-      else if (v.mrp > 0 && v.sellingPrice > v.mrp) row.sellingPrice = "Cannot be more than MRP";
+      const selling = effectiveSelling(v.mrp, v.sellingPrice, discountPct);
+      if (!selling || selling <= 0) row.sellingPrice = "Enter selling price";
+      else if (v.mrp > 0 && selling > v.mrp) row.sellingPrice = "Cannot be more than MRP";
       if (Object.keys(row).length) errs.variants[i] = row;
     });
 
@@ -232,7 +246,7 @@ export default function ProductForm() {
 
   // Everything the server is sent for this product, as one object. Also what
   // "has anything changed since the last save?" compares.
-  function buildPayload(publish) {
+  function buildPayload(publish, raw = false) {
     return {
       name: product.name,
       category: product.category,
@@ -264,7 +278,7 @@ export default function ProductForm() {
         return {
           ...v,
           mrp: v.mrp ?? 0,
-          sellingPrice: v.sellingPrice ?? 0,
+          sellingPrice: raw ? v.sellingPrice ?? 0 : effectiveSelling(v.mrp, v.sellingPrice ?? 0, discountPct),
           costPrice: v.costPrice ?? 0,
           weightGrams: v.weightGrams ?? 0,
           axisValues,
@@ -631,6 +645,7 @@ export default function ProductForm() {
               schema={schema}
               editable={editable}
               errors={formErrors}
+              discountPct={discountPct}
               onChange={setVariants}
             />
           )}
@@ -1252,9 +1267,11 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
 
 // Variants are a table, not a form: the axes are columns because the category
 // decided what they are, so the editor has no fixed shape either.
-function VariantEditor({ axes, variants, schema, editable, onChange, errors = { variants: {} } }) {
+function VariantEditor({ axes, variants, schema, editable, onChange, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
+  // Selling price above the MRP: flagged live, and Save refuses it.
+  const overMrp = (v) => v.mrp > 0 && effectiveSelling(v.mrp, v.sellingPrice, discountPct) > v.mrp;
 
   // Picking a pack size ("500 g", "1 Litre", "Pack of 6") also fills the Pack
   // box (what the website shows on the card) and, for g / kg sizes, the
@@ -1385,16 +1402,29 @@ function VariantEditor({ axes, variants, schema, editable, onChange, errors = { 
                 <td className="num">
                   <input
                     type="number"
-                    value={variant.sellingPrice === null || variant.sellingPrice === undefined ? "" : variant.sellingPrice / 100}
+                    value={(() => {
+                      const shown = effectiveSelling(variant.mrp, variant.sellingPrice, discountPct);
+                      return shown === null || shown === undefined ? "" : shown / 100;
+                    })()}
                     onChange={money(index, "sellingPrice")}
+                    readOnly={discountPct > 0 && variant.mrp > 0}
+                    title={discountPct > 0 ? `MRP less the ${discountPct}% discount` : undefined}
                     disabled={!editable}
                     style={{ width: 92 }}
-                    className={errors.variants?.[index]?.sellingPrice ? "invalid" : undefined}
+                    className={errors.variants?.[index]?.sellingPrice || overMrp(variant) ? "invalid" : undefined}
                     placeholder="Required"
                   />
-                  {errors.variants?.[index]?.sellingPrice && (
+                  {discountPct > 0 && variant.mrp > 0 ? (
+                    <div className="hint" style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>
+                      MRP − {discountPct}%
+                    </div>
+                  ) : null}
+                  {errors.variants?.[index]?.sellingPrice ? (
                     <div className="variant-error">{errors.variants[index].sellingPrice}</div>
-                  )}
+                  ) : overMrp(variant) ? (
+                    // Shown as soon as it is typed, not only after a failed save.
+                    <div className="variant-error">Cannot be more than MRP (₹{variant.mrp / 100})</div>
+                  ) : null}
                 </td>
                 <td className="num">
                   <input
