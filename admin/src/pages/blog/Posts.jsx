@@ -123,9 +123,13 @@ export default function Posts() {
                     label: "",
                     align: "right",
                     render: (row) => (
-                      <div className="inline" style={{ gap: 6, justifyContent: "flex-end", flexWrap: "nowrap" }}>
-                        <button className="btn sm" onClick={(e) => { e.stopPropagation(); navigate(`/blog/${row.id}`); }}>Edit</button>
-                        <button className="btn sm" onClick={(e) => { e.stopPropagation(); remove(row); }}>Delete</button>
+                      <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="icon-edit" title={`Edit ${row.title}`} aria-label={`Edit ${row.title}`} onClick={() => navigate(`/blog/${row.id}`)}>
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" /></svg>
+                        </button>
+                        <button type="button" className="icon-delete" title={`Delete ${row.title}`} aria-label={`Delete ${row.title}`} onClick={() => remove(row)}>
+                          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+                        </button>
                       </div>
                     ),
                   },
