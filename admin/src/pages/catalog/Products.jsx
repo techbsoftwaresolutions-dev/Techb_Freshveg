@@ -54,6 +54,7 @@ export default function Products() {
     search: searchParams.get("search") || "",
     category: "",
     status: "",
+    offer: "",
     page: 1,
   });
   const [loading, setLoading] = useState(true);
@@ -201,6 +202,14 @@ export default function Products() {
           <option value="draft">Draft</option>
           <option value="hidden">Hidden</option>
           <option value="archived">Archived</option>
+        </Select>
+        <Select value={filters.offer} onChange={(e) => set("offer", e.target.value)}>
+          <option value="">All offers</option>
+          <option value="any">Any offer</option>
+          <option value="none">No offer</option>
+          <option value="discount">Discount</option>
+          <option value="special">Special offer</option>
+          <option value="combo">Combo offer</option>
         </Select>
       </div>
 
