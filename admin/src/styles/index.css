@@ -3491,3 +3491,21 @@ table.data thead th.export-th { position: sticky; right: 0; z-index: 2; backgrou
 .multi-chip { position: relative; display: inline-block; }
 .multi-check.half { background: var(--accent); border-color: var(--accent); }
 .multi-dash { width: 8px; height: 2px; border-radius: 1px; background: #fff; display: block; }
+.multi-fold {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.multi-fold:hover { background: var(--surface-2); color: var(--accent); }
+.multi-fold svg { transition: transform 0.15s; }
+.multi-fold.open svg { transform: rotate(90deg); }
+.multi-fold-gap { flex: 0 0 auto; width: 16px; margin-left: -6px; }

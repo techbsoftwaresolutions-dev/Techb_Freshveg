@@ -591,10 +591,10 @@ function IconImagePlaceholder() {
 }
 
 // Flattens the category tree into rows with a depth for the indent.
-function treeOptions(nodes, depth = 0, out = []) {
+function treeOptions(nodes, depth = 0, out = [], parent = null) {
   for (const node of nodes) {
-    out.push({ value: node.id, label: node.name, depth });
-    if (node.children?.length) treeOptions(node.children, depth + 1, out);
+    out.push({ value: node.id, label: node.name, depth, parent });
+    if (node.children?.length) treeOptions(node.children, depth + 1, out, node.id);
   }
   return out;
 }

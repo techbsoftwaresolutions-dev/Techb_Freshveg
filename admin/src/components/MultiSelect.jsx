@@ -31,10 +31,31 @@ export default function MultiSelect({
   const picked = useMemo(() => new Set((value || []).map(String)), [value]);
   const withSearch = options.length > 8;
 
+  // Options may carry `parent` (the value of the row they sit under). A row with
+  // children gets an open / close arrow; closing it hides everything beneath it.
+  const [closed, setClosed] = useState(() => new Set());
+  const { parentOf, hasKids } = useMemo(() => {
+    const parents = new Map(options.map((o) => [String(o.value), o.parent != null ? String(o.parent) : null]));
+    return { parentOf: parents, hasKids: new Set([...parents.values()].filter(Boolean)) };
+  }, [options]);
+  const toggleOpen = (key) =>
+    setClosed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return term ? options.filter((o) => o.label.toLowerCase().includes(term)) : options;
-  }, [options, query]);
+    // While searching, show every match whether or not its branch is closed.
+    if (term) return options.filter((o) => o.label.toLowerCase().includes(term));
+    const hidden = (o) => {
+      for (let p = o.parent != null ? String(o.parent) : null; p; p = parentOf.get(p)) if (closed.has(p)) return true;
+      return false;
+    };
+    return options.filter((o) => !hidden(o));
+  }, [options, query, closed, parentOf]);
 
   const measure = () => {
     const el = buttonRef.current;
@@ -150,6 +171,27 @@ export default function MultiSelect({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => toggle(option.value)}
                     >
+                      {hasKids.size ? (
+                        hasKids.has(String(option.value)) && !query ? (
+                          <button
+                            type="button"
+                            className={`multi-fold${closed.has(String(option.value)) ? "" : " open"}`}
+                            aria-label={`${closed.has(String(option.value)) ? "Open" : "Close"} ${option.label}`}
+                            aria-expanded={!closed.has(String(option.value))}
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleOpen(String(option.value));
+                            }}
+                          >
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="m9 6 6 6-6 6" />
+                            </svg>
+                          </button>
+                        ) : (
+                          <span className="multi-fold-gap" aria-hidden="true" />
+                        )
+                      ) : null}
                       <span className={`multi-check${on ? " on" : ""}${half ? " half" : ""}`} aria-hidden="true">
                         {half ? <span className="multi-dash" /> : on ? (
                           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
