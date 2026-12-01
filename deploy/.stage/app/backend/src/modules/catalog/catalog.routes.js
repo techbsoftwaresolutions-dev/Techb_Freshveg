@@ -12,6 +12,7 @@ const Variant = require("./variant.model");
 
 const categoryService = require("./category.service");
 const productService = require("./product.service");
+const { placeNewProduct } = require("./productOrder");
 const audit = require("../audit/audit.service");
 const { resolveCategorySchema } = require("./schema.service");
 const { FEATURES } = require("./featureRegistry");
@@ -309,7 +310,9 @@ router.get(
     if (req.query.brand) filter.brand = req.query.brand;
     if (req.query.category) {
       // Matches the whole subtree, so filtering by "Grocery" includes "Rice".
-      filter.categoryPath = req.query.category;
+      // One id, or several separated by commas (the admin's multi-select).
+      const ids = String(req.query.category).split(",").map((x) => x.trim()).filter(Boolean);
+      if (ids.length) filter.categoryPath = ids.length > 1 ? { $in: ids } : ids[0];
     }
     if (req.query.inStock !== undefined) filter.inStock = req.query.inStock === "true";
     // Offer filter: one kind ("discount", "special", "combo"), or "none" for products
@@ -455,6 +458,8 @@ router.post(
   canManage,
   asyncHandler(async (req, res) => {
     const product = await productService.createProduct(req.body, req.user);
+    // New products go to the end of their section (vegetable / fruit / category), not position 1.
+    await placeNewProduct(product._id).catch(() => {});
     const variants = await Variant.find({ product: product._id });
     res.status(201).json({ success: true, product, variants });
   })

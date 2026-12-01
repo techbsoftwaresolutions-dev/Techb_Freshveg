@@ -1,4 +1,4 @@
-const MAX_LIMIT = 100;
+const MAX_LIMIT = 200;
 
 // Turns ?page=&limit=&sort= into mongo-ready pieces. Every list endpoint in
 // the engine uses this, so paging behaves identically across modules.

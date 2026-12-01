@@ -3449,3 +3449,45 @@ input.switch:checked::after { transform: translateX(18px); }
 /* Every table: the column picker and download buttons stay pinned to the
    right edge of the header, even when the table scrolls sideways. */
 table.data thead th.export-th { position: sticky; right: 0; z-index: 2; background: var(--surface-2); }
+
+/* ---- MultiSelect (tick several: categories / sub-categories on Products) */
+.multi-option.selected { background: transparent; color: var(--text); font-weight: 500; }
+.multi-option.selected:hover { background: var(--surface-2); }
+.multi-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.multi-check.on { background: var(--accent); border-color: var(--accent); }
+.multi-option .multi-check svg { color: #fff; }
+.multi-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.multi-foot span { flex: 1; }
+.multi-clear, .multi-done {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.multi-clear:disabled { opacity: 0.45; cursor: default; }
+.multi-done { background: var(--accent); border-color: var(--accent); color: #fff; }
+.multi-chip { position: relative; display: inline-block; }
+.multi-check.half { background: var(--accent); border-color: var(--accent); }
+.multi-dash { width: 8px; height: 2px; border-radius: 1px; background: #fff; display: block; }
