@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../api/client";
-import { clockTime, colors, formatAddress, rupees, spacing, type } from "../theme";
+import { clockTime, colors, formatAddress, payInfo, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, EmptyState, Loading, Notice, Pill, callNumber } from "../components/ui";
 import { ItemThumb } from "../components/ItemThumb";
 
@@ -72,8 +72,8 @@ export default function DeliveredDetailScreen({ route }) {
       <Card style={{ padding: spacing.md, gap: spacing.sm }}>
         <Text style={styles.label}>Payment</Text>
         <View style={styles.row}>
-          <Text style={type.body}>{cod ? "Cash on delivery" : "Prepaid"}</Text>
-          <Pill tone={cod ? "cash" : "success"}>{cod ? "Cash collected" : "Paid"}</Pill>
+          <Text style={type.body}>{cod ? "Cash on delivery" : "Paid online"}</Text>
+          <Pill tone={payInfo(order).collect ? "danger" : cod ? "cash" : "success"}>{payInfo(order).collect ? "Not paid" : payInfo(order).label}</Pill>
         </View>
         <View style={styles.row}>
           <Text style={type.body}>Order total</Text>

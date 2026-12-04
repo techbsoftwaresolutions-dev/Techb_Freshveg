@@ -17,6 +17,7 @@ export default async function sitemap() {
     { url: `${SITE_URL}/delivery-areas`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/help`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    ...["about", "contact", "privacy"].map((p) => ({ url: `${SITE_URL}/${p}`, lastModified: now, changeFrequency: "yearly", priority: 0.3 })),
   ];
 
   const categoryData = await withRetry(getCategories, (r) => r?.categories?.length);

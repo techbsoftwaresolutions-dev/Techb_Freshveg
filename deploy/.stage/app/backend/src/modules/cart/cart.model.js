@@ -75,4 +75,4 @@ cartSchema.methods.findItem = function findItem(variantId) {
   return this.items.find((i) => String(i.variant) === String(variantId));
 };
 
-module.exports = mongoose.model("Cart", cartSchema);
+module.exports = mongoose.models.Cart || mongoose.model("Cart", cartSchema);

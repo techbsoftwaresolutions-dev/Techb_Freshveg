@@ -33,4 +33,4 @@ const loyaltyTransactionSchema = new mongoose.Schema(
 loyaltyTransactionSchema.index({ user: 1, createdAt: -1 });
 loyaltyTransactionSchema.statics.REASONS = REASONS;
 
-module.exports = mongoose.model("LoyaltyTransaction", loyaltyTransactionSchema);
+module.exports = mongoose.models.LoyaltyTransaction || mongoose.model("LoyaltyTransaction", loyaltyTransactionSchema);

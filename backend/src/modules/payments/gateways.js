@@ -77,7 +77,7 @@ const razorpay = {
       if (response.status === 401) {
         // Bad key pair on this server — say so in the log, not to the customer.
         console.error(
-          `[razorpay] Authentication failed for key ${this.keyId.slice(0, 12)}… — check RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET in the backend .env (same account, same live/test mode) and restart.`
+          `[razorpay] Authentication failed for key ${this.keyId.slice(0, 14)}… (secret ${this.keySecret.length} chars; Razorpay says: ${payload?.error?.description || "-"}) — check RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET in the backend .env (same account, same live/test mode) and restart.`
         );
         const error = new Error("Online payment is unavailable right now. Please try again shortly or choose Cash on Delivery.");
         error.code = payload?.error?.code;

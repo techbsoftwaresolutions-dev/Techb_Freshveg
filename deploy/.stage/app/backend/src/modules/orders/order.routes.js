@@ -22,6 +22,22 @@ const { STATUSES, allowedTransitions, buildTimeline, describeAction } = require(
 
 const router = express.Router();
 
+// Delivery partners hold orders.view, so every order route a rider can reach
+// limits them to orders assigned to them, and never hands them the customer's
+// delivery OTP — that code is the customer's proof of handover.
+const isRider = (req) => req.user?.role === "delivery_partner";
+function assertRiderOwns(req, order) {
+  if (isRider(req) && String(order.delivery?.partner) !== req.user.id) {
+    throw ApiError.forbidden("This order is assigned to another partner");
+  }
+}
+function withoutOtp(order) {
+  const json = typeof order?.toJSON === "function" ? order.toJSON() : { ...order };
+  if (json.delivery) json.delivery = { ...json.delivery, otp: undefined };
+  return json;
+}
+const forViewer = (req, order) => (isRider(req) ? withoutOtp(order) : order);
+
 // Tracking map: the rider is shown only while the order is with them, and only
 // if their last position is recent (a stale dot is worse than none).
 const RIDER_VISIBLE = ["ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED"];
@@ -128,6 +144,8 @@ router.get(
     }
 
     const tracking = orderService.trackingView(order);
+    if (!isOwner) assertRiderOwns(req, order);
+    if (isRider(req) && !isOwner) tracking.otp = null;
 
     // The tracking map: the store, where it's going, and — while the order is
     // actually on its way — the rider's latest position (if recent).
@@ -217,6 +235,7 @@ router.get(
     if (req.query.status) filter.status = { $in: String(req.query.status).split(",") };
     if (req.query.store) filter.store = req.query.store;
     if (req.query.partner) filter["delivery.partner"] = req.query.partner;
+    if (isRider(req)) filter["delivery.partner"] = req.user.id;
     if (req.query.paymentStatus) filter["payment.status"] = req.query.paymentStatus;
     // Counter (POS) bills and online orders are listed apart.
     if (req.query.channel === "pos") filter.source = "pos";
@@ -265,11 +284,12 @@ router.get(
   asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) throw ApiError.notFound("Order not found");
+    assertRiderOwns(req, order);
     const store = await Store.findById(order.store).select("settings");
 
     res.json({
       success: true,
-      order,
+      order: forViewer(req, order),
       // The choices the store offers for "tell the customer when it arrives".
       deliveryTimes: deliveryTimes.optionsFor(store?.settings).map(({ key, label }) => ({ key, label })),
       timeline: buildTimeline(order.status, order.statusHistory),
@@ -287,6 +307,12 @@ router.post(
   asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) throw ApiError.notFound("Order not found");
+    assertRiderOwns(req, order);
+    // A rider completes a delivery only through /:id/deliver, which checks the
+    // customer's OTP — never by setting the status directly.
+    if (isRider(req) && req.body.status === "DELIVERED") {
+      throw ApiError.badRequest("Enter the customer's delivery OTP to complete this order");
+    }
 
     await orderService.transition(
       order,
@@ -297,7 +323,7 @@ router.post(
 
     res.json({
       success: true,
-      order,
+      order: forViewer(req, order),
       actions: allowedTransitions(order.status, req.user.role).map(describeAction),
     });
   })
@@ -481,6 +507,7 @@ router.post(
     const order = await Order.findById(req.params.id);
     if (!order) throw ApiError.notFound("Order not found");
 
+    assertRiderOwns(req, order);
     const ids = Array.isArray(req.body.items) ? req.body.items.map(String) : [];
     const chosen = ids
       .map((id) => order.items.id(id))
@@ -622,7 +649,8 @@ router.get(
   "/delivery/queue",
   requireRole("delivery_partner", "admin", "super_admin", "store_manager"),
   asyncHandler(async (req, res) => {
-    const partnerId = req.query.partner || req.user.id;
+    // A rider sees only their own runs; staff may look at any partner's.
+    const partnerId = isRider(req) ? req.user.id : req.query.partner || req.user.id;
 
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -659,7 +687,7 @@ router.get(
     const withPickupInfo = (order) => {
       const store = storeById.get(String(order.store));
       return {
-        ...order.toJSON(),
+        ...withoutOtp(order),
         pickup: store
           ? {
               id: store.id,
@@ -695,7 +723,8 @@ router.get(
   "/delivery/history",
   requireRole("delivery_partner", "admin", "super_admin", "store_manager"),
   asyncHandler(async (req, res) => {
-    const partnerId = req.query.partner || req.user.id;
+    // A rider sees only their own runs; staff may look at any partner's.
+    const partnerId = isRider(req) ? req.user.id : req.query.partner || req.user.id;
 
     const since = new Date();
     since.setHours(0, 0, 0, 0);
@@ -711,6 +740,7 @@ router.get(
       req.query,
       { defaultSort: { "delivery.deliveredAt": -1 } }
     );
+    result.items = result.items.map(withoutOtp);
 
     res.json({ success: true, ...result });
   })

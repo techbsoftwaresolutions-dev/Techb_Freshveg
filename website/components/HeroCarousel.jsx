@@ -60,6 +60,8 @@ export default function HeroCarousel({ banners = [], categories = [], storeName,
       <div aria-live={stopped ? "polite" : "off"}>
         {slides.map((entry, i) => {
           const story = STORIES[i % STORIES.length];
+          // One h1 per page: the first slide. The others are h2 (same look).
+          const Title = i === 0 ? "h1" : "h2";
           const banner = banners.length > 1 ? entry : (i === 0 ? banners[0] : null);
           const category = categories.find((cat) => story.match.test(cat.name));
           const photo = banner?.image || HERO_PHOTOS[i % HERO_PHOTOS.length];
@@ -67,7 +69,7 @@ export default function HeroCarousel({ banners = [], categories = [], storeName,
           return (
             <div key={banner?.id || i} hidden={i !== active} className={`market-slide market-${story.tone}`} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}>
               <div className="market-copy">
-                <h1>{banner?.title || story.title}<span>{story.accent}</span></h1>
+                <Title className="market-title">{banner?.title || story.title}<span>{story.accent}</span></Title>
                 <p>{story.description}</p>
                 <div className="market-actions"><Link href={href} className="market-shop">{story.cta}<span aria-hidden="true">↗</span></Link></div>
                 <div className="market-signoff">Your Hosur Basket <span>•</span> {storeName || "Hosur"}</div>

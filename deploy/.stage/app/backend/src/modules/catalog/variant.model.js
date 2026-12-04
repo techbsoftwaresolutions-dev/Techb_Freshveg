@@ -135,6 +135,6 @@ variantSchema.pre("validate", function buildAxisKey(next) {
   return next();
 });
 
-const Variant = mongoose.model("Variant", variantSchema);
+const Variant = mongoose.models.Variant || mongoose.model("Variant", variantSchema);
 Variant.keyFor = keyFor;
 module.exports = Variant;

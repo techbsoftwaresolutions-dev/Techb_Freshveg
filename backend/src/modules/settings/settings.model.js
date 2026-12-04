@@ -164,4 +164,4 @@ settingsSchema.statics.load = async function load() {
   return this.create({ key: "global" });
 };
 
-module.exports = mongoose.model("Settings", settingsSchema);
+module.exports = mongoose.models.Settings || mongoose.model("Settings", settingsSchema);

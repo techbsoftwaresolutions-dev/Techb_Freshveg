@@ -158,4 +158,4 @@ productSchema.virtual("primaryImage").get(function primaryImage() {
   return image?.url || "";
 });
 
-module.exports = mongoose.model("Product", productSchema);
+module.exports = mongoose.models.Product || mongoose.model("Product", productSchema);

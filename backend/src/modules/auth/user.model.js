@@ -61,6 +61,8 @@ const userSchema = new mongoose.Schema(
     },
     phoneVerifiedAt: Date,
     lastLoginAt: Date,
+    // Last signed-in request (written at most every 5 minutes) — the admin's "Active now".
+    lastActiveAt: { type: Date, index: true },
 
     addresses: { type: [addressSchema], default: [] },
 
@@ -135,4 +137,4 @@ userSchema.methods.defaultAddress = function defaultAddress() {
   return this.addresses.find((a) => a.isDefault) || this.addresses[0] || null;
 };
 
-module.exports = mongoose.model("User", userSchema);
+module.exports = mongoose.models.User || mongoose.model("User", userSchema);

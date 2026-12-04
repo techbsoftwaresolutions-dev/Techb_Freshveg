@@ -106,4 +106,4 @@ notificationTemplateSchema.index({ event: 1, audience: 1 }, { unique: true });
 notificationTemplateSchema.statics.EVENTS = EVENTS;
 notificationTemplateSchema.statics.CHANNELS = CHANNELS;
 
-module.exports = mongoose.model("NotificationTemplate", notificationTemplateSchema);
+module.exports = mongoose.models.NotificationTemplate || mongoose.model("NotificationTemplate", notificationTemplateSchema);

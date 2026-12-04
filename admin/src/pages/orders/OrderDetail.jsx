@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
-import { Banner, Card, Empty, Field, Loading, Modal, Pill, rupees, useConfirm, when } from "../../components/ui";
+import { Banner, Card, Empty, Field, Loading, Modal, Pill, payStatus, rupees, useConfirm, when } from "../../components/ui";
 import SelectMenu from "../../components/SelectMenu";
 import { toast } from "../../components/toast";
 import { Avatar, statusTone } from "./Orders";
@@ -344,7 +344,7 @@ export default function OrderDetail() {
           <span className="order-sum-label">Payment</span>
           <strong>{(order.payment?.method || "cod").toUpperCase()}</strong>
           <span className="order-sum-foot">
-            <Pill tone={order.payment?.status === "paid" ? "ok" : "warn"}>{order.payment?.status || "pending"}</Pill>
+            <Pill tone={payStatus(order.payment).tone}>{payStatus(order.payment).label}</Pill>
           </span>
         </div>
         <div className="order-sum-tile">

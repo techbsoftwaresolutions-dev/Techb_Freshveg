@@ -27,4 +27,4 @@ const deliverySlotSchema = new mongoose.Schema(
 
 deliverySlotSchema.index({ store: 1, status: 1, seq: 1 });
 
-module.exports = mongoose.model("DeliverySlot", deliverySlotSchema);
+module.exports = mongoose.models.DeliverySlot || mongoose.model("DeliverySlot", deliverySlotSchema);

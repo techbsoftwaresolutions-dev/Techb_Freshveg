@@ -55,4 +55,4 @@ stockMovementSchema.index({ createdAt: -1 });
 
 stockMovementSchema.statics.TYPES = MOVEMENT_TYPES;
 
-module.exports = mongoose.model("StockMovement", stockMovementSchema);
+module.exports = mongoose.models.StockMovement || mongoose.model("StockMovement", stockMovementSchema);

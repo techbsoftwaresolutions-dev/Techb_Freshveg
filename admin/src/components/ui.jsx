@@ -952,6 +952,14 @@ export function Pagination({ meta, onPage, onLimit }) {
 }
 
 // Prices cross the wire as integer paise; rupees exist only for display.
+// One readable payment state for an order: Paid, Cash on delivery, or Not paid.
+export const payStatus = (payment) => {
+  const cod = payment?.method === "cod";
+  if (payment?.status === "paid") return { label: cod ? "Paid · Cash" : "Paid · Online", tone: "ok" };
+  if (payment?.status === "refunded" || payment?.status === "partially_refunded") return { label: payment.status === "refunded" ? "Refunded" : "Part refunded", tone: "warn" };
+  return cod ? { label: "Cash on delivery", tone: "warn" } : { label: "Not paid", tone: "danger" };
+};
+
 export const rupees = (paise, { decimals = false } = {}) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",

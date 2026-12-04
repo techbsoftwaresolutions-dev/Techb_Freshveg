@@ -39,4 +39,4 @@ const deliveryZoneSchema = new mongoose.Schema(
 deliveryZoneSchema.index({ store: 1, status: 1, priority: -1 });
 deliveryZoneSchema.index({ polygon: "2dsphere" }, { sparse: true });
 
-module.exports = mongoose.model("DeliveryZone", deliveryZoneSchema);
+module.exports = mongoose.models.DeliveryZone || mongoose.model("DeliveryZone", deliveryZoneSchema);

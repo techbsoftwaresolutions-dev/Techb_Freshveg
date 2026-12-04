@@ -33,4 +33,4 @@ const customerGroupSchema = new mongoose.Schema(
 
 customerGroupSchema.index({ members: 1 });
 
-module.exports = mongoose.model("CustomerGroup", customerGroupSchema);
+module.exports = mongoose.models.CustomerGroup || mongoose.model("CustomerGroup", customerGroupSchema);

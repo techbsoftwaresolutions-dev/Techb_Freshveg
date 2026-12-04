@@ -130,4 +130,4 @@ offerSchema.methods.isLive = function isLive(at = new Date()) {
   return true;
 };
 
-module.exports = mongoose.model("Offer", offerSchema);
+module.exports = mongoose.models.Offer || mongoose.model("Offer", offerSchema);

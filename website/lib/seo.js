@@ -12,6 +12,15 @@ export const SOCIAL_LINKS = [
 // Search engines need absolute image/page links; local files like /products/x.jpg are relative.
 export const absolute = (url) => (!url ? undefined : /^https?:\/\//.test(url) ? url : `${SITE_URL}${url.startsWith("/") ? "" : "/"}${url}`);
 
+export const STORE_ADDRESS = {
+  "@type": "PostalAddress",
+  streetAddress: "#74/22, GKD Nagar, Avalapalli Road",
+  addressLocality: "Hosur",
+  addressRegion: "Tamil Nadu",
+  postalCode: "635109",
+  addressCountry: "IN",
+};
+
 // Who we are, and what this site is called (the name Google shows above the result).
 export const ORGANIZATION = {
   "@context": "https://schema.org",
@@ -21,6 +30,9 @@ export const ORGANIZATION = {
   alternateName: ["HosurBasket", "Hosur Basket Online"],
   url: SITE_URL,
   logo: `${SITE_URL}/icons/icon-512.png`,
+  description: "Online supermarket in Hosur delivering fresh fruit, vegetables, groceries and household essentials.",
+  telephone: "+919003597158",
+  address: STORE_ADDRESS,
   sameAs: SOCIAL_LINKS,
   contactPoint: [{ "@type": "ContactPoint", telephone: "+919003597158", contactType: "customer service", areaServed: "IN", availableLanguage: ["en", "ta"] }],
 };

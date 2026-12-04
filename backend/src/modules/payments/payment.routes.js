@@ -31,7 +31,9 @@ router.post(
     const provider = gateways.providers[req.params.provider];
     if (!provider?.verifyWebhook) return res.status(404).json({ success: false });
 
-    const raw = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : JSON.stringify(req.body);
+    const raw = req.rawBody
+      ? req.rawBody.toString("utf8")
+      : Buffer.isBuffer(req.body) ? req.body.toString("utf8") : JSON.stringify(req.body);
     const signature = req.headers["x-razorpay-signature"] || req.headers["stripe-signature"];
 
     if (!provider.verifyWebhook(raw, signature)) {

@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { useApi } from "../../api/useApi";
 import { useAuth } from "../../context/AuthContext";
 import DateFilter, { defaultRange } from "../../components/DateFilter";
-import { Banner, Card, ConfirmDialog, Empty, Loading, Modal, Pagination, Pill, Table, Tabs, rupees, when } from "../../components/ui";
+import { Banner, Card, ConfirmDialog, Empty, Loading, Modal, Pagination, Pill, Table, Tabs, payStatus, rupees, when } from "../../components/ui";
 
 // The filter chips are built from the status table the API returns, so a new
 // stage added to the engine shows up here without a frontend change.
@@ -259,10 +259,8 @@ export default function Orders() {
                   label: "Payment",
                   render: (row) => (
                     <div className="stack">
-                      <span className="nowrap pay-method">{row.payment?.method?.toUpperCase()}</span>
-                      <Pill tone={row.payment?.status === "paid" ? "ok" : "warn"}>
-                        {row.payment?.status}
-                      </Pill>
+                      <Pill tone={payStatus(row.payment).tone}>{payStatus(row.payment).label}</Pill>
+                      <span className="nowrap pay-method faint">{row.payment?.method?.toUpperCase()}</span>
                     </div>
                   ),
                 },

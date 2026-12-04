@@ -13,7 +13,7 @@ import ReviewPrompt from "@/components/ReviewPrompt";
 import WhatsAppChat from "@/components/WhatsAppChat";
 import OfferPopup from "@/components/OfferPopup";
 import { getCategories, SITE_URL } from "@/lib/api";
-import { ORGANIZATION, SOCIAL_LINKS, WEBSITE } from "@/lib/seo";
+import { ORGANIZATION, SOCIAL_LINKS, STORE_ADDRESS, WEBSITE } from "@/lib/seo";
 import Analytics from "@/components/Analytics";
 
 // Local-business structured data so Google can show the store's address and
@@ -21,19 +21,15 @@ import Analytics from "@/components/Analytics";
 const LOCAL_BUSINESS = {
   "@context": "https://schema.org",
   "@type": "GroceryStore",
+  "@id": `${SITE_URL}/#store`,
   name: "Hosur Basket",
+  description: "Grocery store and same-day delivery in Hosur: fresh fruit, vegetables, groceries and household essentials.",
   url: SITE_URL,
+  logo: `${SITE_URL}/icons/icon-512.png`,
   image: `${SITE_URL}/og-image.png`,
   telephone: "+919003597158",
   priceRange: "₹",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "#74/22, GKD Nagar, Avalapalli Road",
-    addressLocality: "Hosur",
-    addressRegion: "Tamil Nadu",
-    postalCode: "635109",
-    addressCountry: "IN",
-  },
+  address: STORE_ADDRESS,
   areaServed: "Hosur",
   sameAs: SOCIAL_LINKS,
   parentOrganization: { "@id": `${SITE_URL}/#organization` },

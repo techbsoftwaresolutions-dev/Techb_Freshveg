@@ -48,6 +48,6 @@ postSchema.pre("save", function prepare(next) {
   next();
 });
 
-const Post = mongoose.model("Post", postSchema);
+const Post = mongoose.models.Post || mongoose.model("Post", postSchema);
 Post.CATEGORIES = CATEGORIES;
 module.exports = Post;

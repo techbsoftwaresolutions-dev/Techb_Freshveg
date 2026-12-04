@@ -20,4 +20,4 @@ const brandSchema = new mongoose.Schema(
 brandSchema.index({ name: "text" });
 brandSchema.index({ categories: 1, status: 1 });
 
-module.exports = mongoose.model("Brand", brandSchema);
+module.exports = mongoose.models.Brand || mongoose.model("Brand", brandSchema);

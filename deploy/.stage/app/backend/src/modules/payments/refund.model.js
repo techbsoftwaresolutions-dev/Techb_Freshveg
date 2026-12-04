@@ -55,4 +55,4 @@ const refundSchema = new mongoose.Schema(
 refundSchema.index({ createdAt: -1 });
 refundSchema.index({ status: 1, createdAt: -1 });
 
-module.exports = mongoose.model("Refund", refundSchema);
+module.exports = mongoose.models.Refund || mongoose.model("Refund", refundSchema);

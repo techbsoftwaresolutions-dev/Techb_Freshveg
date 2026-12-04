@@ -124,7 +124,7 @@ export default async function HomePage() {
                     />
                   ) : null}
                   <div className="promo-copy">
-                    <h3>{offer.title}</h3>
+                    <h2 className="promo-title">{offer.title}</h2>
                     {offer.badge ? <span className="promo-badge">{offer.badge}</span> : null}
                     <p>
                       {offer.description}

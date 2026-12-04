@@ -35,6 +35,10 @@ router.get(
   asyncHandler(async (req, res) => {
     const filter = { role: "customer" };
     if (req.query.status) filter.status = req.query.status;
+    // ?activeWithin=<minutes>: signed-in customers seen in that window.
+    const activeSince = (minutes) => new Date(Date.now() - minutes * 60 * 1000);
+    const within = Math.min(Number(req.query.activeWithin) || 0, 60 * 24 * 30);
+    if (within > 0) filter.lastActiveAt = { $gte: activeSince(within) };
     if (req.query.group) {
       const group = await CustomerGroup.findById(req.query.group).select("members");
       filter._id = { $in: group?.members || [] };
@@ -51,7 +55,7 @@ router.get(
 
     const result = await paginate(User, filter, req.query, {
       defaultSort: { createdAt: -1 },
-      select: "name phone email status walletBalance loyaltyPoints referralCode createdAt lastLoginAt addresses",
+      select: "name phone email status walletBalance loyaltyPoints referralCode createdAt lastLoginAt lastActiveAt addresses",
     });
 
     // Order counts for the page being shown, rather than a lookup per row in
@@ -69,10 +73,12 @@ router.get(
     ]);
     const byCustomer = new Map(stats.map((s) => [String(s._id), s]));
     const referralsBy = await referralService.countsFor(result.items.map((u) => u._id));
+    const activeNow = await User.countDocuments({ role: "customer", lastActiveAt: { $gte: activeSince(15) } });
 
     res.json({
       success: true,
       ...result,
+      activeNow,
       items: result.items.map((user) => ({
         ...user.toJSON(),
         orders: byCustomer.get(user.id)?.orders || 0,

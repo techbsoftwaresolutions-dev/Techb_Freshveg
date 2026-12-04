@@ -38,7 +38,8 @@ app.use(
 );
 app.use(compression());
 app.use(require("./core/requestContext").middleware);
-app.use(express.json({ limit: "2mb" }));
+// rawBody: gateway webhook signatures are over the exact bytes sent.
+app.use(express.json({ limit: "2mb", verify: (req, _res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));
 
 if (!config.isProd) app.use(morgan("dev"));

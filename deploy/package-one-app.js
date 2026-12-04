@@ -19,7 +19,7 @@ fs.rmSync(stage, { recursive: true, force: true });
 // Never shipped: dependencies (the host installs them), build output (the
 // host builds), local uploads, archives, and local env files.
 const SKIP = new Set([
-  "node_modules", ".next", ".expo", "dist", "uploads", ".git", "src.zip", ".omc",
+  "node_modules", ".next", ".next-dev", ".expo", "dist", "uploads", ".git", "src.zip", ".omc",
   ".env", ".env.local", "package-lock.json", "server.js",
 ]);
 const copy = (from, to) =>
@@ -107,6 +107,8 @@ for (const [dir, zip] of [["app", "hosurbasket-app.zip"], ["admin", "hosurbasket
   fs.rmSync(out, { force: true });
   // Every top-level entry by name (dotfiles included), so paths have no "./".
   const entries = fs.readdirSync(path.join(stage, dir)).map((f) => `"${f}"`).join(" ");
-  execSync(`tar.exe -a -cf "${out}" ${entries}`, { cwd: path.join(stage, dir), stdio: "inherit" });
+  // Windows' own tar: from Git Bash, "tar.exe" is GNU tar, which reads "C:" as a remote host.
+  const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+  execSync(`"${tar}" -a -cf "${out}" ${entries}`, { cwd: path.join(stage, dir), stdio: "inherit" });
   console.log(`${zip}: ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);
 }
