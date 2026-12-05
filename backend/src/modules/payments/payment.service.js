@@ -121,6 +121,30 @@ async function confirm(paymentId, { providerPaymentId, signature }) {
   return payment;
 }
 
+/**
+ * Checks with the gateway whether a pending payment has been paid and, if so,
+ * records it. Returns the payment (captured or still pending).
+ */
+async function sync(paymentId) {
+  const payment = await Payment.findById(paymentId);
+  if (!payment) throw ApiError.notFound("Payment not found");
+  if (payment.status === "captured") return payment;
+
+  const provider = gateways.providers[payment.provider];
+  if (!provider?.findPaid || !provider.configured) return payment;
+
+  const paid = await provider.findPaid(payment.providerOrderId);
+  if (!paid) return payment;
+
+  payment.status = "captured";
+  payment.providerPaymentId = paid.id;
+  payment.providerPayload = paid;
+  payment.amountCaptured = paid.amount || payment.amount;
+  payment.capturedAt = new Date();
+  await payment.save();
+  return payment;
+}
+
 /** Records that a delivery partner took cash at the door. */
 async function collectCod(order, actor) {
   const payment =
@@ -282,6 +306,7 @@ async function availableMethods({ store, total, hasPhysicalItems = true }) {
 module.exports = {
   initiate,
   confirm,
+  sync,
   collectCod,
   settleCod,
   refund,

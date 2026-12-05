@@ -172,6 +172,27 @@ router.post(
   })
 );
 
+// Polled by the checkout while the Razorpay window is open. Asks Razorpay
+// itself whether the order was paid, so a UPI QR paid from a phone still
+// confirms the order even if the window never calls back.
+router.get(
+  "/:paymentId/status",
+  asyncHandler(async (req, res) => {
+    const payment = await Payment.findById(req.params.paymentId).catch(() => null);
+    if (!payment) throw ApiError.notFound("Payment not found");
+    if (String(payment.customer) !== req.user.id) throw ApiError.forbidden("Not your payment");
+
+    const synced = await paymentService.sync(payment._id);
+    const order = await Order.findById(synced.order);
+    if (synced.status === "captured" && order && order.status === "PAYMENT_PENDING") {
+      await orderService.transition(order, "PAYMENT_CONFIRMED", { role: "system" }, "Paid online");
+      await orderService.transition(order, "ORDER_CONFIRMED", { role: "system" });
+    }
+
+    res.json({ success: true, paid: synced.status === "captured", status: synced.status });
+  })
+);
+
 router.get(
   "/mine",
   asyncHandler(async (req, res) => {

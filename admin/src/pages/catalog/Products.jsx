@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import Select from "../../components/Select";
+import SelectMenu from "../../components/SelectMenu";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
@@ -89,6 +90,10 @@ export default function Products() {
     setFilters((f) => ({ ...f, category: id, page: 1 }));
   };
   const subcategories = flatten(tab ? roots.find((r) => r.id === tab)?.children || [] : roots);
+  // The ticked categories. None ticked means the whole tab (or everything); the
+  // API takes them comma-joined and matches any of them, subtrees included.
+  const pickedCategories = filters.category && filters.category !== tab ? filters.category.split(",") : [];
+  const pickCategories = (ids) => set("category", ids.length ? ids.join(",") : tab);
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: key === "page" ? value : 1 }));
 
@@ -187,14 +192,16 @@ export default function Products() {
             onChange={(e) => set("search", e.target.value)}
           />
         </span>
-        <Select value={filters.category} onChange={(e) => set("category", e.target.value)}>
-          <option value={tab}>{tab ? "All sub-categories" : "All categories"}</option>
-          {subcategories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+        <SelectMenu
+          multiple
+          ariaLabel="Categories"
+          value={pickedCategories}
+          onChange={pickCategories}
+          emptyLabel={tab ? "All sub-categories" : "All categories"}
+          multipleLabel={(n) => `${n} categories`}
+          searchable
+          options={subcategories.map((c) => ({ value: c.id, label: c.name, depth: c.depth }))}
+        />
         <Select value={filters.status} onChange={(e) => set("status", e.target.value)}>
           <option value="">All statuses</option>
           <option value="active">Active</option>
@@ -532,7 +539,7 @@ function IconImagePlaceholder() {
 
 function flatten(nodes, depth = 0, out = []) {
   for (const node of nodes) {
-    out.push({ id: node.id, name: `${"— ".repeat(depth)}${node.name}` });
+    out.push({ id: node.id, name: node.name, depth });
     if (node.children?.length) flatten(node.children, depth + 1, out);
   }
   return out;

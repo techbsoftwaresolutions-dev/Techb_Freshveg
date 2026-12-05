@@ -43,13 +43,51 @@ async function loadLogo() {
 // Opens the Razorpay window (UPI first) for a checkout session from our server.
 // `confirm(response)` sends the signed result to our server. Resolves
 // { paid: true } once that succeeds, { paid: false } if the window is closed.
-async function openCheckout(checkout, confirm) {
+// `checkStatus()` (optional) asks our server whether the payment went through;
+// it is polled while the window is open because a UPI QR paid from a phone
+// often never makes the window call back.
+async function openCheckout(checkout, confirm, checkStatus) {
   if (!checkout) throw new Error("Razorpay did not return a payment session. Please try again.");
   await loadScript();
   const logo = await loadLogo();
 
   return new Promise((resolve, reject) => {
-    const instance = new window.Razorpay({
+    let settled = false;
+    let timer = null;
+    let instance = null;
+
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearInterval(timer);
+      fn(value);
+    };
+
+    const isPaid = async () => {
+      if (!checkStatus) return false;
+      try {
+        const status = await checkStatus();
+        return Boolean(status?.paid);
+      } catch {
+        return false;
+      }
+    };
+
+    if (checkStatus) {
+      timer = setInterval(async () => {
+        if (settled) return;
+        if (await isPaid()) {
+          finish(resolve, { paid: true });
+          try {
+            instance?.close();
+          } catch {
+            /* window already gone */
+          }
+        }
+      }, 3000);
+    }
+
+    instance = new window.Razorpay({
       key: checkout.key,
       order_id: checkout.orderId,
       amount: checkout.amount,
@@ -69,19 +107,33 @@ async function openCheckout(checkout, confirm) {
         },
       },
       handler: async (response) => {
+        if (settled) return;
+        if (timer) clearInterval(timer);
         try {
           // Our server checks the signature and asks Razorpay for the payment's
           // real state before acting on it.
           const result = await confirm(response);
-          resolve({ paid: true, ...result });
+          finish(resolve, { paid: true, ...result });
         } catch (err) {
-          reject(err);
+          // The poll may already have recorded it; don't report a paid order as failed.
+          if (await isPaid()) finish(resolve, { paid: true });
+          else finish(reject, err);
         }
       },
-      modal: { ondismiss: () => resolve({ paid: false }) },
+      modal: {
+        ondismiss: async () => {
+          if (settled) return;
+          // Paid on the phone, then closed the window: check once more.
+          finish(resolve, { paid: await isPaid() });
+        },
+      },
     });
     instance.on("payment.failed", (event) => {
-      reject(new Error(event?.error?.description || "The payment failed. Please try again."));
+      // Razorpay lets the customer retry in the same window, so only give up
+      // here when there is no status check to fall back on.
+      if (!checkStatus) {
+        finish(reject, new Error(event?.error?.description || "The payment failed. Please try again."));
+      }
     });
     instance.open();
   });
@@ -93,11 +145,14 @@ export async function payWithRazorpay(orderId) {
     method: "upi",
     gateway: "razorpay",
   });
-  return openCheckout(checkout, (response) =>
-    api.post(`/payments/${payment.id}/confirm`, {
-      providerPaymentId: response.razorpay_payment_id,
-      signature: response.razorpay_signature,
-    })
+  return openCheckout(
+    checkout,
+    (response) =>
+      api.post(`/payments/${payment.id}/confirm`, {
+        providerPaymentId: response.razorpay_payment_id,
+        signature: response.razorpay_signature,
+      }),
+    () => api.get(`/payments/${payment.id}/status`, undefined, { force: true })
   );
 }
 

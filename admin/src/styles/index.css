@@ -3449,3 +3449,20 @@ input.switch:checked::after { transform: translateX(18px); }
 /* Every table: the column picker and download buttons stay pinned to the
    right edge of the header, even when the table scrolls sideways. */
 table.data thead th.export-th { position: sticky; right: 0; z-index: 2; background: var(--surface-2); }
+
+/* ---- multi-select dropdown rows (SelectMenu `multiple`): a checkbox per row */
+.select-menu-option.multi.selected { background: transparent; color: inherit; font-weight: inherit; }
+.select-menu-option.multi.active { background: var(--surface-2); }
+.select-menu-check {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-strong, #b8c0cc);
+  border-radius: 4px;
+  background: var(--surface, #fff);
+  transition: background 0.12s, border-color 0.12s;
+}
+.select-menu-check.on { background: var(--accent); border-color: var(--accent); }
+.select-menu-option .select-menu-check.on svg { color: var(--accent-text); }

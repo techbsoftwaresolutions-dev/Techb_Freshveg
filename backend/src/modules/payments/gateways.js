@@ -151,6 +151,19 @@ const razorpay = {
     return { ok: true, providerPaymentId, payload: payment };
   },
 
+  /**
+   * Asks Razorpay directly whether a gateway order has been paid. Used when the
+   * checkout window never reports back (a UPI QR scanned and paid from a phone
+   * often leaves the desktop window open), so no client signature is involved:
+   * the answer comes from Razorpay with our own key.
+   */
+  async findPaid(providerOrderId) {
+    if (!providerOrderId) return null;
+    const list = await this.call(`/orders/${providerOrderId}/payments`, { method: "GET" });
+    const items = Array.isArray(list?.items) ? list.items : [];
+    return items.find((p) => p.status === "captured") || items.find((p) => p.status === "authorized") || null;
+  },
+
   async refund({ providerPaymentId, amount, notes }) {
     const refund = await this.call(`/payments/${providerPaymentId}/refund`, {
       body: { amount, notes },
