@@ -330,6 +330,14 @@ async function refreshRollup(productId) {
     // A product switched to "sold out" stays out whatever the counts say.
     inStock: !(await Product.exists({ _id: productId, soldOut: true })) && variants.some((v) => v.inStock),
     defaultVariant: preferred._id,
+    // The product's unit follows its default variant's pack (kg, g, l, ml,
+    // pack, can, tin…), so the admin list and the website never disagree
+    // with what the variants say.
+    unit: String(preferred.packSize?.unit || "").trim() || "pcs",
+    packSize: {
+      value: Number(preferred.packSize?.value) > 0 ? Number(preferred.packSize.value) : 1,
+      unit: String(preferred.packSize?.unit || "").trim() || "pcs",
+    },
   };
 
   await Product.findByIdAndUpdate(productId, update);

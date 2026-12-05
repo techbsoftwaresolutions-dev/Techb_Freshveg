@@ -11,13 +11,17 @@
 // requests with a "Checking your browser" page.
 const INTERNAL = "http://hosurbasket.internal";
 
+// The Node-only work sits inside an if on NEXT_RUNTIME (not after an early
+// return) so webpack drops it from the Edge build that middleware.js triggers.
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (process.env.NEXT_RUNTIME === "nodejs") await registerNode(await import("./backend/start.js"));
+}
+
+async function registerNode({ inject }) {
   if (globalThis.__hosurBasketFetch) return;
 
   process.env.API_BASE_URL = INTERNAL;
 
-  const { inject } = await import("./backend/start.js");
   const passThrough = globalThis.fetch;
 
   globalThis.__hosurBasketFetch = true;

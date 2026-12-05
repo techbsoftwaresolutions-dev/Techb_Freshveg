@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { storeOpen } from "@/lib/launch";
 import ComingSoonPage from "@/components/ComingSoonPage";
 import { useAuth, useCart } from "@/components/Providers";
@@ -11,6 +11,7 @@ import { rupees } from "@/lib/format";
 import { pendingCoupon, forgetCoupon } from "@/lib/pending-coupon";
 import { payWithRazorpay } from "@/lib/razorpay";
 import SavedAddresses from "@/components/SavedAddresses";
+import ScanQrDialog from "@/components/ScanQrDialog";
 import { useServiceability } from "@/lib/use-serviceability";
 
 export default function CheckoutPage() {
@@ -28,13 +29,68 @@ function CheckoutInner() {
   const { user, ready, signedIn, refreshUser } = useAuth();
 
   const [addressId, setAddressId] = useState(null);
-  const [method, setMethod] = useState("cod");
+  // No default: the customer picks how to pay before the order can be placed.
+  const [method, setMethod] = useState("");
   const [upiTab, setUpiTab] = useState("razorpay");
-  const [copied, setCopied] = useState(false);
   const [methods, setMethods] = useState(null);
   const [note, setNote] = useState("");
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState("");
+  // "Scan QR": the placed order whose payment QR is open.
+  // Kept in the tab's session storage, so a page refresh comes back to the
+  // same QR instead of an empty checkout.
+  const [qrOrderId, setQrOrderIdState] = useState(null);
+  const setQrOrderId = useCallback((id) => {
+    setQrOrderIdState(id);
+    try {
+      if (id) sessionStorage.setItem("hb-scan-qr-order", id);
+      else sessionStorage.removeItem("hb-scan-qr-order");
+    } catch {
+      // Private mode: the QR still works, it just does not survive a refresh.
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("hb-scan-qr-order");
+      if (saved) setQrOrderIdState(saved);
+    } catch {
+      // Ignore: nothing saved.
+    }
+  }, []);
+  // Leaving an online payment unpaid: the order is dropped, its items go back
+  // into the cart, and the customer stays on checkout to choose how to pay
+  // again (unless the payment did land after all).
+  const backToCart = useCallback(
+    async (orderId) => {
+      let paid = false;
+      try {
+        paid = Boolean((await api.post(`/orders/${orderId}/abandon`)).paid);
+      } catch {
+        // The hourly clean-up drops it anyway; still take them to the cart.
+      }
+      await Promise.all([cart.refresh(), refreshUser()]).catch(() => {});
+      if (paid) {
+        router.push(`/orders/${orderId}?placed=1&paid=1`);
+        return;
+      }
+      setPlacing(false);
+      setMethod("");
+      setError("Payment not completed. Choose a payment method to place your order.");
+    },
+    [cart, refreshUser, router]
+  );
+  const leaveQr = useCallback(
+    async (paid) => {
+      const id = qrOrderId;
+      setQrOrderId(null);
+      frozenSummary.current = null;
+      if (!paid) return backToCart(id);
+      await Promise.all([cart.refresh(), refreshUser()]).catch(() => {});
+      router.push(`/orders/${id}?placed=1&paid=1`);
+    },
+    [cart, refreshUser, router, qrOrderId, setQrOrderId, backToCart]
+  );
+  const qrPaid = useCallback(() => leaveQr(true), [leaveQr]);
 
   // Coupon: a folded "Have a coupon code?" row; opens to a code box with the
   // Apply button on its right.
@@ -72,12 +128,15 @@ function CheckoutInner() {
         setMethods(list);
         const upi = list.find((m) => m.key === "upi");
         // Default to whichever UPI route this store actually offers.
-        if (upi) setUpiTab(upi.razorpay ? "razorpay" : "manual");
+        if (upi) setUpiTab(upi.razorpay ? "razorpay" : "scan");
       })
       .catch(() => setMethods([]));
   }, [storeId, cartTotal]);
 
-  const summary = cart.summary;
+  // While a Scan QR payment is open the order summary is the one it was placed
+  // with: the cart behind it is already the order, and reloads as empty.
+  const frozenSummary = useRef(null);
+  const summary = (qrOrderId && frozenSummary.current) || cart.summary;
   const appliedCoupon = (cart.offers?.applied || []).find((offer) => offer.code) || null;
   // A coupon picked on the home page ("Shop Now") is applied once, as soon as
   // the cart is here. If it doesn't fit this cart, the reason is shown in the
@@ -150,6 +209,21 @@ function CheckoutInner() {
     }
   }
 
+  // Order placed with "Scan QR": only the payment QR, until it is paid. Shown
+  // even when the (now empty) cart reloads, and after a page refresh.
+  // After a page refresh there is no summary to show beside the QR, so the
+  // QR is shown on its own.
+  if (qrOrderId && !frozenSummary.current) {
+    return (
+      <div className="wrap">
+        <header className="page-title">
+          <h1>Pay to place your order</h1>
+        </header>
+        <ScanQrDialog inline orderId={qrOrderId} onPaid={qrPaid} onClose={() => leaveQr(false)} />
+      </div>
+    );
+  }
+
   if (!ready || !summary) {
     return (
       <div className="wrap">
@@ -158,29 +232,44 @@ function CheckoutInner() {
     );
   }
 
-  async function placeOrder() {
+  // Scan QR places the order the moment it is picked (when the order is
+  // ready to place), so its QR can show straight away.
+  const canPlace = Boolean(addressId) && !addressUnserviceable && summary?.meetsMinimum;
+  async function placeOrder(choice) {
+    const payMethod = choice?.method || method;
+    const tab = choice?.tab || upiTab;
+    const scan = payMethod === "upi" && tab === "scan";
     setPlacing(true);
     setError("");
     try {
       const { order } = await api.post("/orders", {
         cart: cart.cart.id,
         address: addressId,
-        paymentMethod: method,
+        paymentMethod: payMethod,
         note,
         source: "web",
       });
+      // Scan QR: show the order's own QR with the amount filled in.
+      if (scan) {
+        frozenSummary.current = cart.summary;
+        setQrOrderId(order.id);
+        setPlacing(false);
+        return;
+      }
       await Promise.all([cart.refresh(), refreshUser()]);
 
       // UPI through Razorpay: the order exists (awaiting payment), now open
-      // the payment window. If it is closed unpaid the customer lands on the
-      // order page, where "Pay now" lets them try again.
+      // the payment window. Paid: the order page. Closed unpaid: back to the
+      // cart with the items, and the unpaid order is dropped.
       if (method === "upi" && upiTab === "razorpay") {
+        let paid = false;
         try {
-          const result = await payWithRazorpay(order.id);
-          router.push(`/orders/${order.id}?placed=1${result.paid ? "&paid=1" : ""}`);
-        } catch (err) {
-          router.push(`/orders/${order.id}?placed=1&payerror=${encodeURIComponent(err.message)}`);
+          paid = Boolean((await payWithRazorpay(order.id)).paid);
+        } catch {
+          paid = false;
         }
+        if (paid) router.push(`/orders/${order.id}?placed=1&paid=1`);
+        else await backToCart(order.id);
         return;
       }
       router.push(`/orders/${order.id}?placed=1`);
@@ -294,30 +383,16 @@ function CheckoutInner() {
 
                 {upiMethod?.manual ? (
                   <>
-                    <label className={`choice choice-main${method === "upi" && upiTab === "manual" ? " on" : ""}`}>
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={method === "upi" && upiTab === "manual"}
-                        onChange={() => {
-                          setMethod("upi");
-                          setUpiTab("manual");
-                        }}
-                      />
-                      <span className="choice-radio" aria-hidden="true" />
-                      <span className="choice-copy">
-                        <strong>UPI ID / Number</strong>
-                        <span>Pay {upiMethod.payeeName} directly from your UPI app</span>
-                      </span>
-                    </label>
                     <label className={`choice choice-main${method === "upi" && upiTab === "scan" ? " on" : ""}`}>
                       <input
                         type="radio"
                         name="payment"
                         checked={method === "upi" && upiTab === "scan"}
+                        disabled={Boolean(qrOrderId) || placing}
                         onChange={() => {
                           setMethod("upi");
                           setUpiTab("scan");
+                          if (canPlace && !qrOrderId) placeOrder({ method: "upi", tab: "scan" });
                         }}
                       />
                       <span className="choice-radio" aria-hidden="true" />
@@ -338,55 +413,15 @@ function CheckoutInner() {
               </p>
             ) : null}
 
-            {method === "upi" && upiTab !== "razorpay" && upiMethod?.manual ? (
-              <div className="upi-pay-box">
-                {upiTab === "manual" ? (
-                  <>
-                    <span className="upi-pay-label">Pay to</span>
-                    <div className="upi-pay-id">
-                      <strong>{upiMethod.vpa}</strong>
-                      <button
-                        type="button"
-                        className="btn sm"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(upiMethod.vpa);
-                            setCopied(true);
-                            setTimeout(() => setCopied(false), 2000);
-                          } catch {
-                            // Clipboard permission denied — the VPA is still shown to copy by hand.
-                          }
-                        }}
-                      >
-                        {copied ? "Copied!" : "Copy"}
-                      </button>
-                    </div>
-                    <span className="upi-pay-note">
-                      {upiMethod.payeeName} · pay {rupees(summary.total)}, then place the order
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- a
-                        store-specific, amount-specific image generated by our
-                        own API; next/image's static optimization adds nothing here. */}
-                    <img
-                      src={`/api/v1/payments/upi-qr?store=${storeId}&amount=${summary.total}`}
-                      alt={`UPI QR for ${upiMethod.payeeName}`}
-                      width={200}
-                      height={200}
-                      className="upi-qr-img"
-                    />
-                    <span className="upi-pay-note">Scan, pay {rupees(summary.total)}, then place the order</span>
-                  </>
-                )}
-              </div>
-            ) : null}
-
-            {method === "upi" && upiTab !== "razorpay" ? (
-              <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
-                No payment gateway is connected — the order is created awaiting payment, and we confirm
-                it once we see it land.
+            {qrOrderId ? (
+              <ScanQrDialog inline orderId={qrOrderId} onPaid={qrPaid} onClose={() => leaveQr(false)} />
+            ) : method === "upi" && upiTab === "scan" ? (
+              <p className="notice info" style={{ marginTop: 14, marginBottom: 0 }}>
+                {placing
+                  ? "Making your QR…"
+                  : canPlace
+                    ? "Couldn't make the QR. Tap Place order to try again."
+                    : `Add your address first; the QR with ${rupees(summary.total)} filled in then appears here.`}
               </p>
             ) : null}
           </section>
@@ -542,6 +577,10 @@ function CheckoutInner() {
               <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
                 Add an address to place your order.
               </p>
+            ) : !method && !paidByWallet ? (
+              <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+                Choose a payment method to place your order.
+              </p>
             ) : null}
 
             <div className="co-note">
@@ -551,10 +590,10 @@ function CheckoutInner() {
 
             <button
               className="co-place"
-              disabled={!addressId || addressUnserviceable || !summary.meetsMinimum || placing}
-              onClick={placeOrder}
+              disabled={!addressId || addressUnserviceable || !summary.meetsMinimum || (!method && !paidByWallet) || placing || Boolean(qrOrderId)}
+              onClick={() => placeOrder()}
             >
-              <span>{placing ? "Placing order…" : method === "upi" && upiTab === "razorpay" ? "Pay & place order" : "Place order"}</span>
+              <span>{qrOrderId ? "Scan the QR to pay" : placing ? "Placing order…" : method === "upi" && upiTab === "razorpay" ? "Pay & place order" : "Place order"}</span>
               <i aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg></i>
             </button>
           </div>

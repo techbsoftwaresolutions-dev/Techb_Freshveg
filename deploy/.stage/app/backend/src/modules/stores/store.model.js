@@ -103,6 +103,10 @@ const storeSchema = new mongoose.Schema(
         enabled: { type: Boolean, default: false },
         vpa: { type: String, default: "", trim: true },
         payeeName: { type: String, default: "", trim: true },
+        // The full text of the owner's Razorpay QR (upi://pay?...&tr=...).
+        // The rider's QR is this with the order amount added, so the
+        // payment carries Razorpay's own reference and lands in Razorpay.
+        qrString: { type: String, default: "", trim: true },
       },
     },
 

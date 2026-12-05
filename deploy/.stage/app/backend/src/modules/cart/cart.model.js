@@ -50,6 +50,10 @@ const cartSchema = new mongoose.Schema(
       index: true,
     },
     convertedOrder: objectId("Order"),
+    // An online order placed from this cart whose payment has not come in
+    // yet. The cart stays as it is (a refresh or a change of mind loses
+    // nothing) and is emptied only once that payment lands.
+    pendingOrder: objectId("Order", { default: null }),
     // Drives the abandoned-cart reminder: "no activity for 30 minutes and the
     // cart is not empty".
     lastActivityAt: { type: Date, default: Date.now, index: true },

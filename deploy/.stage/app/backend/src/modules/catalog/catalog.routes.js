@@ -310,8 +310,12 @@ router.get(
     if (req.query.brand) filter.brand = req.query.brand;
     if (req.query.category) {
       // Matches the whole subtree, so filtering by "Grocery" includes "Rice".
-      // One id, or several separated by commas (the admin's multi-select).
-      const ids = String(req.query.category).split(",").map((x) => x.trim()).filter(Boolean);
+      // One id, or several separated by commas (the admin's multi-select);
+      // anything that is not an ObjectId is dropped rather than failing the query.
+      const ids = String(req.query.category)
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => /^[0-9a-fA-F]{24}$/.test(s));
       if (ids.length) filter.categoryPath = ids.length > 1 ? { $in: ids } : ids[0];
     }
     if (req.query.inStock !== undefined) filter.inStock = req.query.inStock === "true";

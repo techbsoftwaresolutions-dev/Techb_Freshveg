@@ -93,15 +93,21 @@ router.get(
 
     const amountPaise = Math.max(0, Number(req.query.amount) || 0);
     const payee = upi.payeeName || store.name;
-    const params = new URLSearchParams({
-      pa: upi.vpa,
-      pn: payee,
-      cu: "INR",
-      tn: "Order payment",
-    });
-    if (amountPaise > 0) params.set("am", (amountPaise / 100).toFixed(2));
-
-    const png = await QRCode.toBuffer(`upi://pay?${params.toString()}`, {
+    // The owner's uploaded Razorpay QR (keeps Razorpay's reference) while it
+    // still matches the UPI ID; otherwise a plain QR for the UPI ID.
+    const raw = String(upi.qrString || "").trim();
+    const fromRaw = raw ? new URLSearchParams(raw.slice(raw.indexOf("?") + 1)) : null;
+    // The Razorpay QR is an "any amount" QR and is used exactly as printed:
+    // adding an amount to it makes the bank decline the payment.
+    let text = "";
+    if (fromRaw && String(fromRaw.get("pa") || "").toLowerCase() === upi.vpa.toLowerCase()) {
+      text = raw;
+    } else {
+      const params = new URLSearchParams({ pa: upi.vpa, pn: payee, cu: "INR", tn: "Order payment" });
+      if (amountPaise > 0) params.set("am", (amountPaise / 100).toFixed(2));
+      text = `upi://pay?${params.toString().replace(/%40/g, "@").replace(/\+/g, "%20")}`;
+    }
+    const png = await QRCode.toBuffer(text, {
       type: "png",
       width: 320,
       margin: 1,
@@ -150,6 +156,55 @@ router.post(
   })
 );
 
+// "Scan QR" at checkout, after the order is placed: a one-time Razorpay QR
+// for exactly what is owed, so the customer's UPI app opens with the amount
+// filled in. Falls back to the store's printed QR (customer types the amount)
+// when Razorpay will not make one.
+async function customerQrOrder(req) {
+  const order = await Order.findById(req.params.orderId).catch(() => null);
+  if (!order) throw ApiError.notFound("Order not found");
+  if (String(order.customer) !== req.user.id) throw ApiError.forbidden("Not your order");
+  return order;
+}
+
+router.post(
+  "/orders/:orderId/scan-qr",
+  asyncHandler(async (req, res) => {
+    const order = await customerQrOrder(req);
+    if (order.payment.status === "paid") return res.json({ success: true, paid: true });
+    if (order.status !== "PAYMENT_PENDING") throw ApiError.badRequest("This order is not waiting for payment");
+    const payment = await paymentService.doorQr(order);
+    const info = payment.providerPayload || {};
+    let imageUrl = info.kind === "qr" ? await paymentService.plainQrImage(payment) : info.imageUrl || "";
+    if (info.kind === "upi") {
+      const text = info.qrString || `upi://pay?pa=${info.vpa}&pn=${encodeURIComponent(info.payeeName || "")}&cu=INR`;
+      imageUrl = await QRCode.toDataURL(text, { width: 420, margin: 1, color: { dark: "#135c2b", light: "#ffffff" } });
+    }
+    res.json({
+      success: true,
+      paid: false,
+      orderCode: order.code,
+      qr: {
+        imageUrl,
+        amount: payment.amount,
+        // true: an "any amount" QR, so the customer types the amount.
+        enterAmount: info.kind !== "qr",
+        payeeName: info.payeeName || "",
+        closeBy: info.closeBy,
+      },
+    });
+  })
+);
+
+router.get(
+  "/orders/:orderId/scan-qr/status",
+  asyncHandler(async (req, res) => {
+    const order = await customerQrOrder(req);
+    const paid = await paymentService.settleQrPayment(order);
+    res.json({ success: true, paid });
+  })
+);
+
 // Called by the client after the gateway sheet closes. The signature is what
 // makes this trustworthy — see gateways.razorpay.verify.
 router.post(
@@ -171,6 +226,27 @@ router.post(
     }
 
     res.json({ success: true, payment: confirmed, order });
+  })
+);
+
+// Polled by the checkout while the Razorpay window is open. Asks Razorpay
+// itself whether the order was paid, so a UPI QR paid from a phone still
+// confirms the order even if the window never calls back.
+router.get(
+  "/:paymentId/status",
+  asyncHandler(async (req, res) => {
+    const payment = await Payment.findById(req.params.paymentId).catch(() => null);
+    if (!payment) throw ApiError.notFound("Payment not found");
+    if (String(payment.customer) !== req.user.id) throw ApiError.forbidden("Not your payment");
+
+    const synced = await paymentService.sync(payment._id);
+    const order = await Order.findById(synced.order);
+    if (synced.status === "captured" && order && order.status === "PAYMENT_PENDING") {
+      await orderService.transition(order, "PAYMENT_CONFIRMED", { role: "system" }, "Paid online");
+      await orderService.transition(order, "ORDER_CONFIRMED", { role: "system" });
+    }
+
+    res.json({ success: true, paid: synced.status === "captured", status: synced.status });
   })
 );
 

@@ -28,9 +28,10 @@ export function img(url, width = 600) {
   return url.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${width}/`);
 }
 
+// The tile photo set in Admin > Catalog > Categories. The bundled snacks
+// picture is only a fallback for when no photo has been uploaded.
 export function categoryImage(category) {
-  if (category?.slug === "snacks") return "/snacks-category.webp";
-  return category?.image || "";
+  return category?.image || (category?.slug === "snacks" ? "/snacks-category.webp" : "");
 }
 
 const LOCAL_PRODUCT_IMAGES = {
