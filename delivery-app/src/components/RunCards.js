@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { colors, formatAddress, radius, relativeTime, payInfo, rupees, spacing, type } from "../theme";
+import { colors, deliverTo, formatAddress, radius, relativeTime, payInfo, rupees, spacing, type } from "../theme";
 import { Button, Card, Pill, callNumber, openMaps } from "./ui";
 
 // What the rider should do next, per status. The engine owns the transitions;
@@ -73,7 +73,7 @@ export function LiveRunCard({ item, onPress }) {
           <View style={[styles.leg, { flex: 1 }]}>
             <Text style={styles.legLabel}>{atStore ? "Pick up from" : "Deliver to"}</Text>
             <Text style={styles.legName} numberOfLines={1}>
-              {atStore ? item.pickup?.name || "Store" : item.delivery?.address?.contactName || "Customer"}
+              {atStore ? item.pickup?.name || "Store" : deliverTo(item).name}
             </Text>
             <Text style={type.small} numberOfLines={2}>{formatAddress(target)}</Text>
           </View>

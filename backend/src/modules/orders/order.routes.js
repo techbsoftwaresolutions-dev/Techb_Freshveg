@@ -108,13 +108,37 @@ router.post(
   })
 );
 
+// The customer left the payment (closed the Razorpay window, or "Back to
+// cart" on the Scan QR screen) without paying. An unpaid online order is not
+// an order yet, so it is cancelled quietly (stock, wallet and coupon go back)
+// and its items go back into the cart. Razorpay is asked first: if the money
+// did land, the order stands and the customer is told it is paid.
+router.post(
+  "/:id/abandon",
+  asyncHandler(async (req, res) => {
+    const order = await Order.findById(req.params.id).catch(() => null);
+    if (!order) throw ApiError.notFound("Order not found");
+    if (String(order.customer) !== req.user.id) throw ApiError.forbidden("Not your order");
+    if (order.status !== "PAYMENT_PENDING") {
+      return res.json({ success: true, paid: order.payment.status === "paid", cancelled: order.status === "CANCELLED" });
+    }
+
+    const paid = await require("../payments/payment.service").checkOnlinePayment(order);
+    if (paid) return res.json({ success: true, paid: true });
+    // Cancelled quietly; the cart (still holding the items) stays with them.
+    await orderService.dropUnpaidOrder(order, "Customer left the payment");
+    res.json({ success: true, paid: false, cancelled: true });
+  })
+);
+
 router.get(
   "/mine",
   asyncHandler(async (req, res) => {
-    const filter = { customer: req.user.id };
+    // Not paid yet = not placed yet, from the customer's side too.
+    const filter = { customer: req.user.id, status: { $ne: "PAYMENT_PENDING" } };
     if (req.query.status) filter.status = req.query.status;
     if (req.query.open === "true") {
-      filter.status = { $nin: ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED"] };
+      filter.status = { $nin: ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED", "PAYMENT_PENDING"] };
     }
     // Returns & refunds page: orders with a return under way or money given back.
     if (req.query.returns === "true") {
@@ -232,7 +256,9 @@ router.get(
   requirePermission("orders.view"),
   asyncHandler(async (req, res) => {
     const filter = {};
-    if (req.query.status) filter.status = { $in: String(req.query.status).split(",") };
+    // An online order whose payment has not come in is not shown (or rung in
+    // the bell) until it is paid; asking for that status by name still works.
+    filter.status = req.query.status ? { $in: String(req.query.status).split(",") } : { $ne: "PAYMENT_PENDING" };
     if (req.query.store) filter.store = req.query.store;
     if (req.query.partner) filter["delivery.partner"] = req.query.partner;
     if (isRider(req)) filter["delivery.partner"] = req.user.id;
@@ -242,6 +268,19 @@ router.get(
     else if (req.query.channel === "online") filter.source = { $ne: "pos" };
     const placed = dateBounds(req.query.from, req.query.to);
     if (placed) filter.placedAt = placed;
+
+    // ?pay= — the Payment dropdown: "paid", "unpaid" (online, not cash on
+    // delivery, not yet paid) or a method. A POS bill split across methods
+    // matches each method it used. Kept in $and so it never clobbers ?q='s $or.
+    const pay = String(req.query.pay || "").trim();
+    const and = [];
+    if (pay === "paid") and.push({ "payment.status": "paid" });
+    else if (pay === "unpaid") {
+      and.push({ "payment.method": { $ne: "cod" }, "payment.status": { $in: ["pending", "authorized", "failed"] } });
+    } else if (["cod", "cash", "upi", "card", "netbanking", "wallet"].includes(pay)) {
+      and.push({ $or: [{ "payment.method": pay }, { "posPayments.method": pay }] });
+    }
+    if (and.length) filter.$and = and;
 
     // ?q= — anything on the bill: order id, bill / invoice number, customer
     // name, phone or email, an item's name, size or code, or the amount
@@ -272,7 +311,7 @@ router.get(
     const summary = req.query.view === "summary";
     const result = await paginate(Order, filter, req.query, {
       defaultSort: { placedAt: -1 },
-      ...(summary ? { select: "code customerSnapshot pricing.total status placedAt source", lean: true } : {}),
+      ...(summary ? { select: "code customerSnapshot pricing.total status placedAt source payment.status payment.method", lean: true } : {}),
     });
     res.json({ success: true, ...result });
   })
@@ -743,6 +782,118 @@ router.get(
     result.items = result.items.map(withoutOtp);
 
     res.json({ success: true, ...result });
+  })
+);
+
+// ---- UPI QR at the door: a cash-on-delivery customer with no cash scans a
+// Razorpay QR on the rider's phone instead. Only while the order is out with
+// its rider; the order counts as paid only once Razorpay reports the payment.
+const DOOR_QR_STATUSES = ["PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED"];
+
+async function riderOrderForQr(req) {
+  const order = await Order.findById(req.params.id);
+  if (!order) throw ApiError.notFound("Order not found");
+  if (req.user.role === "delivery_partner" && String(order.delivery?.partner) !== req.user.id) {
+    throw ApiError.forbidden("This order is assigned to another partner");
+  }
+  return order;
+}
+
+router.post(
+  "/:id/upi-qr",
+  requireRole("delivery_partner", "admin", "super_admin", "store_manager"),
+  asyncHandler(async (req, res) => {
+    const order = await riderOrderForQr(req);
+    if (!DOOR_QR_STATUSES.includes(order.status)) {
+      throw ApiError.badRequest("A payment QR can be shown once the order is picked up");
+    }
+    const payment = await require("../payments/payment.service").doorQr(order);
+    const info = payment.providerPayload || {};
+    // kind "upi": the store's own UPI ID as a plain UPI QR with the amount
+    // filled in — GPay / PhonePe / Paytm / Navi pay it directly.
+    // kind "qr": a Razorpay UPI QR image. kind "checkout": a Razorpay order the
+    // app opens in Razorpay Checkout, showing Checkout's own UPI QR.
+    let imageUrl =
+      info.kind === "qr"
+        ? await require("../payments/payment.service").plainQrImage(payment, { width: 520 })
+        : info.imageUrl || "";
+    if (info.kind === "upi") {
+      const amount = (payment.amount / 100).toFixed(2);
+      let params;
+      let text = "";
+      if (info.qrString) {
+        // The owner's Razorpay QR exactly as uploaded. It is an "any amount"
+        // QR: adding am to it makes the bank decline the payment, so the
+        // customer types the amount shown on the rider's screen.
+        text = info.qrString;
+      } else {
+        params = new URLSearchParams({
+          pa: info.vpa,
+          pn: info.payeeName || "Hosur Basket",
+          am: amount,
+          cu: "INR",
+          tn: `Order ${order.code}`,
+        });
+        text = `upi://pay?${params.toString().replace(/%40/g, "@").replace(/\+/g, "%20")}`;
+      }
+      imageUrl = await require("qrcode").toDataURL(text, {
+        width: 520,
+        margin: 1,
+        color: { dark: "#0b3d1e", light: "#ffffff" },
+      });
+    }
+    res.json({
+      success: true,
+      qr: {
+        id: payment.id,
+        kind: info.kind || "qr",
+        imageUrl,
+        payeeName: info.payeeName || "",
+        vpa: info.kind === "upi" ? info.vpa : "",
+        checkout: info.kind === "checkout" ? info.checkout : null,
+        amount: payment.amount,
+        // true: the customer must type the amount (the owner's Razorpay QR).
+        enterAmount: Boolean(info.qrString),
+        closeBy: info.closeBy,
+      },
+    });
+  })
+);
+
+router.get(
+  "/:id/upi-qr/status",
+  requireRole("delivery_partner", "admin", "super_admin", "store_manager"),
+  asyncHandler(async (req, res) => {
+    const order = await riderOrderForQr(req);
+    const { paid } = await require("../payments/payment.service").syncDoorQr(order);
+    res.json({ success: true, paid, order: forViewer(req, order) });
+  })
+);
+
+// The rider saw the customer's UPI success screen but the money went somewhere
+// the server cannot see (the owner's bank UPI rather than Razorpay). Recorded
+// as a rider-confirmed UPI payment, with who confirmed it, for the owner to
+// match against the bank statement.
+router.post(
+  "/:id/upi-qr/confirm",
+  requireRole("delivery_partner", "admin", "super_admin", "store_manager"),
+  asyncHandler(async (req, res) => {
+    const order = await riderOrderForQr(req);
+    const paymentService = require("../payments/payment.service");
+    // Razorpay may have it after all; prefer that.
+    const synced = await paymentService.syncDoorQr(order);
+    if (!synced.paid) {
+      await paymentService.confirmDoorUpiByRider(order, { id: req.user.id, name: req.user.name, role: req.user.role });
+    }
+    await audit.record({
+      req,
+      action: "payment",
+      entity: "Order",
+      entityId: order._id,
+      label: order.code,
+      summary: synced.paid ?"UPI payment at the door confirmed by Razorpay" : "UPI payment at the door confirmed by delivery partner",
+    });
+    res.json({ success: true, paid: true, order: forViewer(req, order) });
   })
 );
 

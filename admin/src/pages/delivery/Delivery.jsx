@@ -351,7 +351,7 @@ function Zones() {
             empty={
               <Empty
                 title="No zones yet"
-                hint="Without a zone, the store's own delivery charge applies everywhere it serves."
+                hint="Without a zone, the store's delivery charge applies."
               />
             }
           />
@@ -608,7 +608,7 @@ function Slots() {
             empty={
               <Empty
                 title="No delivery windows"
-                hint="Without slots, customers get the store's standard prep time instead of a chosen window."
+                hint="Without slots, the store's standard prep time applies."
               />
             }
           />

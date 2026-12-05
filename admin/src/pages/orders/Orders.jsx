@@ -23,6 +23,24 @@ export function statusTone(status, statuses) {
   return GROUP_TONE[statuses?.[status]?.group] || undefined;
 }
 
+// The Payment dropdown. Values are what GET /orders?pay= understands.
+const ONLINE_PAY = [
+  { value: "", label: "All payments" },
+  { value: "paid", label: "Paid" },
+  { value: "unpaid", label: "Not paid" },
+  { value: "cod", label: "Cash on delivery" },
+  { value: "upi", label: "UPI" },
+  { value: "card", label: "Card" },
+  { value: "netbanking", label: "Netbanking" },
+  { value: "wallet", label: "Wallet" },
+];
+const POS_PAY = [
+  { value: "", label: "All payments" },
+  { value: "cash", label: "Cash" },
+  { value: "upi", label: "UPI" },
+  { value: "card", label: "Card" },
+];
+
 // Orders that are finished can no longer be handed to a rider.
 const CLOSED = ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED"];
 
@@ -171,7 +189,7 @@ export default function Orders() {
       <Tabs
         tabs={[{ key: "online", label: "Online Invoice" }, { key: "pos", label: "POS Bill" }]}
         active={filters.channel}
-        onChange={(channel) => setFilters((f) => ({ limit: f.limit, status: "", channel, page: 1 }))}
+        onChange={(channel) => setFilters((f) => ({ limit: f.limit, status: "", pay: "", channel, page: 1 }))}
       />
 
       <div className="toolbar products-filters">
@@ -198,6 +216,18 @@ export default function Orders() {
         >
           {buckets.map((b) => (
             <option key={b.label} value={b.value}>{b.value ? b.label : "All statuses"}</option>
+          ))}
+        </Select>
+        <Select
+          aria-label="Payment"
+          value={filters.pay || ""}
+          onChange={(e) => {
+            const value = e.target.value;
+            setFilters((f) => ({ ...f, pay: value, page: 1 }));
+          }}
+        >
+          {(filters.channel === "pos" ? POS_PAY : ONLINE_PAY).map((p) => (
+            <option key={p.value} value={p.value}>{p.label}</option>
           ))}
         </Select>
         <span className="spacer" />

@@ -1,6 +1,7 @@
 const Payment = require("./payment.model");
 const Refund = require("./refund.model");
 const Order = require("../orders/order.model");
+const Store = require("../stores/store.model");
 const Settings = require("../settings/settings.model");
 const ApiError = require("../../core/ApiError");
 const gateways = require("./gateways");
@@ -146,6 +147,403 @@ async function sync(paymentId) {
   payment.capturedAt = new Date();
   await payment.save();
   return payment;
+}
+
+// ---------------------------------------------------------------- UPI QR at the door
+//
+// A cash-on-delivery customer who has no cash pays by scanning a Razorpay UPI
+// QR on the rider's phone. The QR is single-use and fixed to the order total;
+// the order only counts as paid once Razorpay itself reports the payment.
+
+const DOOR_QR_MINUTES = 30;
+
+/**
+ * Razorpay sends its QR as a branded poster image. This reads the UPI code
+ * inside it and draws only the plain QR (the same payment data, so it pays
+ * exactly the same). Saved on the payment so it is read once. Falls back to
+ * Razorpay's own image if it cannot be read.
+ */
+async function plainQrImage(payment, { width = 420, dark = "#000000" } = {}) {
+  const info = payment.providerPayload || {};
+  let text = info.qrText || "";
+  if (!text && info.imageUrl) {
+    try {
+      const res = await fetch(info.imageUrl, { redirect: "follow" });
+      const buf = Buffer.from(await res.arrayBuffer());
+      const { PNG } = require("pngjs");
+      const png = PNG.sync.read(buf);
+      const code = require("jsqr")(new Uint8ClampedArray(png.data), png.width, png.height);
+      if (code?.data && /^upi:\/\//i.test(code.data)) {
+        text = code.data;
+        payment.providerPayload = { ...info, qrText: text };
+        payment.markModified?.("providerPayload");
+        await payment.save?.();
+      }
+    } catch (err) {
+      console.warn("[payment] could not read the Razorpay QR image:", err.message);
+    }
+  }
+  if (!text) return info.imageUrl || "";
+  return require("qrcode").toDataURL(text, { width, margin: 1, color: { dark, light: "#ffffff" } });
+}
+
+/** The open door QR for an order, or a new one. */
+// One QR at a time per order: two requests arriving together (a page that
+// asks twice) share the same QR instead of making two.
+const doorQrInFlight = new Map();
+function doorQr(order) {
+  const key = String(order._id);
+  if (!doorQrInFlight.has(key)) {
+    doorQrInFlight.set(
+      key,
+      makeDoorQr(order).finally(() => doorQrInFlight.delete(key))
+    );
+  }
+  return doorQrInFlight.get(key);
+}
+
+async function makeDoorQr(order) {
+  if (order.payment.status === "paid") throw ApiError.badRequest("This order is already paid");
+  const razorpay = gateways.providers.razorpay;
+  if (!razorpay.configured) throw ApiError.badRequest("UPI QR is not set up. Please collect cash.");
+
+  const amount = Math.max(0, (order.pricing?.total || 0) - (order.payment.amountPaid || 0));
+  if (!amount) throw ApiError.badRequest("Nothing to collect on this order");
+
+  // The owner's UPI ID (the one on their Razorpay QR, set in Admin > Settings >
+  // Stores > UPI). Without it there is no QR to show.
+  const store = await Store.findById(order.store).select("name settings.upi").lean();
+  const vpa = String(store?.settings?.upi?.vpa || "").trim();
+  // The uploaded Razorpay QR, used only while it still matches the UPI ID
+  // (someone may have typed a different UPI ID in by hand since).
+  const rawQr = String(store?.settings?.upi?.qrString || "").trim();
+  const qrString =
+    rawQr && new URLSearchParams(rawQr.slice(rawQr.indexOf("?") + 1)).get("pa")?.toLowerCase() === vpa.toLowerCase()
+      ? rawQr
+      : "";
+  if (!vpa) {
+    throw ApiError.badRequest(
+      "The store's UPI ID is not set yet. Ask the admin to add it in Settings > Stores > UPI. Collect cash for now."
+    );
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const payeeName = store.settings.upi.payeeName || store.name || "Hosur Basket";
+  const doorQuery = {
+    order: order._id,
+    method: "upi",
+    provider: "razorpay",
+    status: "created",
+    amount,
+    "providerPayload.purpose": "cod_at_door",
+    "providerPayload.closeBy": { $gt: now + 60 },
+  };
+  // Earlier door attempts are closed, so the status check only ever looks at
+  // the newest one.
+  const closeOthers = () =>
+    Payment.updateMany(
+      { order: order._id, status: "created", "providerPayload.purpose": "cod_at_door" },
+      { status: "cancelled" }
+    );
+  const base = {
+    order: order._id,
+    orderCode: order.code,
+    customer: order.customer,
+    store: order.store,
+    method: "upi",
+    amount,
+    provider: "razorpay",
+    status: "created",
+  };
+
+  // First choice: a one-time Razorpay QR for exactly this amount. GPay /
+  // PhonePe / Paytm open it with the amount already filled in, the money
+  // lands in the owner's Razorpay account, and Razorpay reports the payment
+  // against this QR. A rider reopening the screen gets the same QR back.
+  const openFixed = await Payment.findOne({ ...doorQuery, "providerPayload.kind": "qr" }).sort({ createdAt: -1 });
+  if (openFixed) return openFixed;
+  try {
+    const qr = await razorpay.createQr({ amount, orderCode: order.code, minutes: DOOR_QR_MINUTES });
+    if (qr?.qrId && qr.imageUrl) {
+      await closeOthers();
+      return Payment.create({
+        ...base,
+        providerOrderId: qr.qrId,
+        providerPayload: {
+          purpose: "cod_at_door",
+          kind: "qr",
+          imageUrl: qr.imageUrl,
+          vpa,
+          payeeName,
+          since: now,
+          closeBy: qr.closeBy || now + DOOR_QR_MINUTES * 60,
+        },
+      });
+    }
+  } catch (err) {
+    console.warn("[payment] Razorpay fixed-amount QR unavailable, using the store QR:", err.message);
+  }
+
+  // Fallback: the owner's printed QR (any amount, so the customer types it).
+  const open = await Payment.findOne({
+    ...doorQuery,
+    "providerPayload.kind": "upi",
+    "providerPayload.vpa": vpa,
+    "providerPayload.qrString": qrString,
+  }).sort({ createdAt: -1 });
+  if (open) return open;
+  await closeOthers();
+  return Payment.create({
+    ...base,
+    providerOrderId: `door_${order.code}_${now.toString(36)}`,
+    providerPayload: {
+      purpose: "cod_at_door",
+      kind: "upi",
+      vpa,
+      qrString,
+      payeeName,
+      since: now,
+      closeBy: now + DOOR_QR_MINUTES * 60,
+    },
+  });
+}
+
+/**
+ * A payment made by scanning the store's own UPI QR carries no order id of
+ * ours, so it is found by what it does carry: UPI, the exact amount, made
+ * after this QR was shown, and not already claimed by another order or
+ * belonging to a website checkout.
+ */
+async function matchStoreUpiPayment(payment) {
+  const since = Number(payment.providerPayload?.since) || Math.floor(payment.createdAt.getTime() / 1000);
+  const candidates = (await gateways.providers.razorpay.recentUpiPayments(since - 30)).filter(
+    (p) => p.amount === payment.amount && p.created_at >= since - 30
+  );
+  for (const p of candidates.reverse()) {
+    // Oldest first, so two same-amount orders are matched in the order paid.
+    const claimed = await Payment.exists({ providerPaymentId: p.id });
+    if (claimed) continue;
+    if (p.order_id && (await Payment.exists({ providerOrderId: p.order_id }))) continue;
+    return p;
+  }
+  return null;
+}
+
+/**
+ * Asks Razorpay whether the door QR was paid. When it was, the payment is
+ * captured and the order switches from cash on delivery to paid by UPI.
+ * Returns { paid, payment }.
+ */
+async function syncDoorQr(order) {
+  if (order.payment.status === "paid") return { paid: true, payment: null };
+
+  // Every QR made for this order is checked, newest first — including ones
+  // we replaced with a newer QR: a customer may still have been looking at
+  // (and paid) the older one, and money that reached Razorpay counts.
+  const candidates = await Payment.find({
+    order: order._id,
+    method: "upi",
+    provider: "razorpay",
+    "providerPayload.purpose": "cod_at_door",
+    "providerPayload.kind": { $in: ["upi", "qr", "checkout"] },
+    status: { $in: ["created", "captured", "cancelled"] },
+  }).sort({ createdAt: -1 });
+  if (!candidates.length) return { paid: false, payment: null };
+
+  let payment = candidates.find((c) => c.status === "captured") || null;
+  if (!payment) {
+    const razorpay = gateways.providers.razorpay;
+    let paid = null;
+    for (const candidate of candidates) {
+      const kind = candidate.providerPayload?.kind;
+      // A replaced plain store-QR session is not looked at again: matching by
+      // amount alone could pick up a different customer's payment.
+      if (candidate.status === "cancelled" && kind === "upi") continue;
+      paid =
+        kind === "upi"
+          ? await matchStoreUpiPayment(candidate)
+          : kind === "checkout"
+            ? await razorpay.findPaid(candidate.providerOrderId)
+            : await razorpay.qrPaid(candidate.providerOrderId);
+      if (paid) {
+        payment = candidate;
+        break;
+      }
+    }
+    if (!paid) return { paid: false, payment: candidates[0] };
+    payment.status = "captured";
+    payment.providerPaymentId = paid.id;
+    payment.amountCaptured = paid.amount || payment.amount;
+    payment.capturedAt = new Date();
+    payment.providerPayload = { ...payment.providerPayload, payment: paid };
+    payment.markModified("providerPayload");
+    await payment.save();
+  }
+
+  // The cash row made at checkout is no longer owed — nobody is holding cash.
+  await Payment.updateMany(
+    { order: order._id, method: "cod", status: { $in: ["created", "pending"] } },
+    { status: "cancelled" }
+  );
+
+  order.payment.method = "upi";
+  order.payment.status = "paid";
+  order.payment.provider = "razorpay";
+  order.payment.transactionId = payment.providerPaymentId;
+  order.payment.amountPaid = (order.payment.amountPaid || 0) + payment.amountCaptured;
+  order.payment.paidAt = payment.capturedAt;
+  await order.save();
+
+  return { paid: true, payment };
+}
+
+/**
+ * Records a UPI QR payment once Razorpay has it, and, for a website order that
+ * was waiting for that payment, confirms the order (which is when the admin is
+ * told about it). Safe to call any number of times.
+ */
+async function settleQrPayment(order) {
+  if (order.payment.status !== "paid") {
+    const result = await syncDoorQr(order);
+    if (!result.paid) return false;
+  }
+  // The UPI attempt opened when the order was placed is settled by this one.
+  await Payment.updateMany(
+    { order: order._id, provider: { $in: ["manual", "none"] }, status: { $in: ["created", "pending"] } },
+    { status: "cancelled" }
+  );
+  if (order.status === "PAYMENT_PENDING") {
+    const orderService = require("../orders/order.service");
+    await orderService.transition(order, "PAYMENT_CONFIRMED", { role: "system" }, "Paid by UPI QR");
+    await orderService.transition(order, "ORDER_CONFIRMED", { role: "system" });
+  }
+  return true;
+}
+
+/**
+ * Background check (every minute): any QR payment still open from the last
+ * 40 minutes is looked up at Razorpay, so a paid order is confirmed even if
+ * the customer closed the page or the rider closed the QR.
+ */
+async function sweepOpenQrPayments() {
+  const since = new Date(Date.now() - 40 * 60 * 1000);
+  const orderIds = await Payment.distinct("order", {
+    provider: "razorpay",
+    status: "created",
+    "providerPayload.purpose": "cod_at_door",
+    createdAt: { $gte: since },
+  });
+  const Order = require("../orders/order.model");
+  let settled = 0;
+  for (const id of orderIds) {
+    const order = await Order.findById(id);
+    if (!order) continue;
+    try {
+      if (await settleQrPayment(order)) settled += 1;
+    } catch (err) {
+      console.warn(`[payment] QR check for ${order.code}:`, err.message);
+    }
+  }
+  return { checked: orderIds.length, settled };
+}
+
+/**
+ * An online order (Razorpay or Scan QR) still unpaid an hour after it was
+ * placed was abandoned — a visit, a mistaken tap. Its stock, wallet money and
+ * coupon go back by cancelling it, quietly. Razorpay is asked one last time
+ * first, so a payment that did land confirms the order instead.
+ */
+const UNPAID_ORDER_MINUTES = 60;
+
+/**
+ * Asks Razorpay whether an online order waiting for payment has been paid
+ * (Scan QR or the Razorpay window) and, if so, confirms it. True when paid.
+ */
+async function checkOnlinePayment(order) {
+  if (order.status !== "PAYMENT_PENDING") return order.payment.status === "paid";
+  let paid = await settleQrPayment(order).catch(() => false);
+  if (paid) return true;
+  const open = await Payment.find({ order: order._id, provider: "razorpay", status: { $in: ["created", "pending"] } });
+  for (const payment of open) {
+    if (String(payment.providerOrderId || "").startsWith("order_")) {
+      const synced = await sync(payment._id).catch(() => payment);
+      if (synced.status === "captured") paid = true;
+    }
+  }
+  if (paid && order.status === "PAYMENT_PENDING") {
+    const orderService = require("../orders/order.service");
+    await orderService.transition(order, "PAYMENT_CONFIRMED", { role: "system" }, "Paid online");
+    await orderService.transition(order, "ORDER_CONFIRMED", { role: "system" });
+  }
+  return paid;
+}
+
+async function expireUnpaidOrders() {
+  const Order = require("../orders/order.model");
+  const orderService = require("../orders/order.service");
+  const cutoff = new Date(Date.now() - UNPAID_ORDER_MINUTES * 60 * 1000);
+  const orders = await Order.find({ status: "PAYMENT_PENDING", placedAt: { $lt: cutoff } }).limit(50);
+  let cancelled = 0;
+  let confirmed = 0;
+  for (const order of orders) {
+    try {
+      if (await checkOnlinePayment(order)) {
+        confirmed += 1;
+        continue;
+      }
+      await orderService.dropUnpaidOrder(order, "Payment not received");
+      cancelled += 1;
+    } catch (err) {
+      console.warn(`[payment] unpaid order ${order.code}:`, err.message);
+    }
+  }
+  return { cancelled, confirmed };
+}
+
+/**
+ * The rider confirms a UPI payment at the door that the server cannot see
+ * (paid to the owner's own UPI ID, outside Razorpay). Recorded as captured
+ * with the rider's name on it, so the owner can match it to the bank.
+ */
+async function confirmDoorUpiByRider(order, actor) {
+  if (order.payment.status === "paid") return order;
+  const store = await Store.findById(order.store).select("settings.upi").lean();
+  const amount = Math.max(0, (order.pricing?.total || 0) - (order.payment.amountPaid || 0));
+  const now = new Date();
+
+  // Close any open door QR attempt and the cash row: neither is owed now.
+  await Payment.updateMany(
+    { order: order._id, status: { $in: ["created", "pending"] }, $or: [{ method: "cod" }, { "providerPayload.purpose": "cod_at_door" }] },
+    { status: "cancelled" }
+  );
+  await Payment.create({
+    order: order._id,
+    orderCode: order.code,
+    customer: order.customer,
+    store: order.store,
+    method: "upi",
+    amount,
+    amountCaptured: amount,
+    provider: "none",
+    providerOrderId: `door_${order.code}_${Math.floor(now.getTime() / 1000).toString(36)}`,
+    status: "captured",
+    capturedAt: now,
+    providerPayload: {
+      purpose: "cod_at_door",
+      kind: "rider_confirmed",
+      vpa: store?.settings?.upi?.vpa || "",
+      confirmedBy: actor?.id,
+      confirmedByName: actor?.name || "",
+    },
+  });
+
+  order.payment.method = "upi";
+  order.payment.status = "paid";
+  order.payment.provider = "none";
+  order.payment.amountPaid = (order.payment.amountPaid || 0) + amount;
+  order.payment.paidAt = now;
+  await order.save();
+  return order;
 }
 
 /** Records that a delivery partner took cash at the door. */
@@ -310,6 +708,14 @@ module.exports = {
   initiate,
   confirm,
   sync,
+  doorQr,
+  plainQrImage,
+  settleQrPayment,
+  sweepOpenQrPayments,
+  expireUnpaidOrders,
+  checkOnlinePayment,
+  syncDoorQr,
+  confirmDoorUpiByRider,
   collectCod,
   settleCod,
   refund,

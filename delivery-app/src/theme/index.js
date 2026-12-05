@@ -83,16 +83,36 @@ export function relativeTime(value) {
   return ahead < 60 ? `in ${ahead} min` : `in ${Math.floor(ahead / 60)}h`;
 }
 
-export const formatAddress = (address = {}) =>
-  [address.line1, address.line2, address.landmark, address.city, address.pincode]
-    .filter(Boolean)
-    .join(", ");
+// One line of address. A part already written out earlier (e.g. line 2 is
+// "GKD Nagar, Hosur 635109", then city "Hosur" and pincode "635109") is not
+// repeated.
+const squash = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export const formatAddress = (address = {}) => {
+  const out = [];
+  for (const part of [address.line1, address.line2, address.landmark, address.city, address.pincode]) {
+    const text = String(part || "").trim();
+    if (!text) continue;
+    if (squash(out.join(" ")).includes(squash(text))) continue;
+    out.push(text);
+  }
+  return out.join(", ");
+};
+
+// Who the order is for (the customer), and who takes it at the door when that
+// is someone else (the address's contact).
+export const deliverTo = (order = {}) => {
+  const customer = String(order.customerSnapshot?.name || "").trim();
+  const contact = String(order.delivery?.address?.contactName || "").trim();
+  const name = customer || contact || "Customer";
+  const receiver = contact && squash(contact) !== squash(name) ? contact : "";
+  return { name, receiver };
+};
 
 // What the rider must do about money. Anything not marked paid is collected at
 // the door — including a UPI order whose payment never went through.
 export const payInfo = (order) => {
   const paid = order?.payment?.status === "paid";
   const cod = order?.payment?.method === "cod";
-  if (paid) return { collect: false, label: cod ? "Cash collected" : "Paid online" };
+  if (paid) return { collect: false, label: cod ? "Cash collected" : order?.payment?.method === "wallet" ? "Paid from wallet" : "Paid online" };
   return { collect: true, label: cod ? "Cash on delivery" : "Not paid" };
 };

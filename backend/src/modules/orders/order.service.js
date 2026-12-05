@@ -54,6 +54,19 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
   const cart = await Cart.findOne({ _id: cartId, customer: userId, status: "active" });
   if (!cart) throw ApiError.notFound("Cart not found");
 
+  // An earlier online order from this cart still waiting for its payment is
+  // replaced by this one — unless that payment did land, in which case this
+  // cart has already been bought.
+  if (cart.pendingOrder) {
+    const earlier = await Order.findById(cart.pendingOrder);
+    if (earlier && earlier.status === "PAYMENT_PENDING") {
+      const paid = await require("../payments/payment.service").checkOnlinePayment(earlier);
+      if (paid) throw ApiError.badRequest(`This cart was just paid for as order ${earlier.code}.`);
+      await dropUnpaidOrder(earlier, "Replaced by a new checkout");
+    }
+    cart.pendingOrder = null;
+  }
+
   const [store, customer] = await Promise.all([Store.findById(cart.store), User.findById(userId)]);
   if (!store) throw ApiError.badRequest("Store not found");
   if (!store.isOpenNow()) {
@@ -92,6 +105,10 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
       { shortfall: summary.summary.shortfallToMinimum }
     );
   }
+  // The wallet covers the whole bill: nothing is collected at the door, so
+  // the order is paid by wallet, not cash on delivery.
+  const paidByWallet = summary.summary.total <= 0 && summary.summary.walletApplied > 0;
+  if (paidByWallet) paymentMethod = "wallet";
   if (paymentMethod === "cod") {
     if (!store.settings.codEnabled) throw ApiError.badRequest("Cash on delivery is not available at this store");
     if (summary.summary.total > store.settings.maxCodValue) {
@@ -162,8 +179,9 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
       method: paymentMethod,
       // COD is owed on delivery; everything else has to clear before the store
       // starts picking.
-      status: paymentMethod === "cod" ? "pending" : "pending",
-      amountPaid: 0,
+      status: paidByWallet ? "paid" : "pending",
+      amountPaid: paidByWallet ? summary.summary.walletApplied : 0,
+      ...(paidByWallet ? { paidAt: new Date() } : {}),
     },
     delivery: {
       address: {
@@ -203,27 +221,45 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
 
   // Opens the payment attempt: a record for cash on delivery, a gateway order
   // for anything online.
-  await paymentService
-    .initiate(order, { method: paymentMethod, customer })
-    .catch((err) => console.warn("[order] payment initiate:", err.message));
+  // A wallet-paid order has nothing left to collect.
+  if (!paidByWallet) {
+    await paymentService
+      .initiate(order, { method: paymentMethod, customer })
+      .catch((err) => console.warn("[order] payment initiate:", err.message));
+  }
 
   for (const applied of summary.offers.applied) {
     await Offer.findByIdAndUpdate(applied.id, { $inc: { "limits.usedCount": 1 } });
   }
 
-  cart.status = "converted";
-  cart.convertedOrder = order._id;
+  // Paid at the door or from the wallet: the cart is used up now. Waiting for
+  // an online payment: it stays as it is until that payment lands.
+  if (!paidByWallet && paymentMethod !== "cod") {
+    cart.pendingOrder = order._id;
+  } else {
+    cart.status = "converted";
+    cart.convertedOrder = order._id;
+  }
   await cart.save();
 
   // ORDER_PLACED is set directly rather than through transition(), so it needs
   // announcing here — and "we've got your order" is the one notification a
   // customer actually waits for.
-  await announce(order, "ORDER_PLACED");
-  notifyOwnerNewOrder(order).catch(() => {});
+  // An online payment (Razorpay / Scan QR) that has not been made yet is not
+  // an order for anyone yet: the customer's "order placed" message and the
+  // owner's alert go out once the payment lands (see PAYMENT_CONFIRMED in
+  // transition). Cash on delivery and wallet orders are announced now.
+  const awaitsOnlinePayment = !paidByWallet && paymentMethod !== "cod";
+  if (!awaitsOnlinePayment) {
+    await announce(order, "ORDER_PLACED");
+    notifyOwnerNewOrder(order).catch(() => {});
+  }
 
 
   // COD needs no payment step, so it can go straight on to confirmation.
-  if (paymentMethod === "cod") {
+  if (paidByWallet) {
+    await transition(order, "ORDER_CONFIRMED", { role: "system" }, "Paid from wallet");
+  } else if (paymentMethod === "cod") {
     await transition(order, "ORDER_CONFIRMED", { role: "system" }, "Cash on delivery");
   } else {
     await transition(order, "PAYMENT_PENDING", { role: "system" });
@@ -360,13 +396,27 @@ async function transition(order, to, actor = {}, note = "") {
   // "your order is delivered" message (the customer sees the decline reason on
   // the order page instead).
   const returnDeclined = from === "RETURN_REQUESTED" && to === "DELIVERED";
-  if (!returnDeclined) await announce(order, to);
+  // Nobody hears about an online order until it is paid: no "awaiting
+  // payment" message, and an unpaid one that is dropped goes quietly.
+  const silent = returnDeclined || to === "PAYMENT_PENDING" || (from === "PAYMENT_PENDING" && to === "CANCELLED");
+  // Paid at last: now it is a real order — "order placed" for the customer
+  // and the new-order alert for the owner, as cash orders get at checkout.
+  if (from === "PAYMENT_PENDING" && to === "PAYMENT_CONFIRMED") {
+    // The cart it was placed from is used up now.
+    await Cart.updateMany(
+      { pendingOrder: order._id, status: "active" },
+      { status: "converted", convertedOrder: order._id, pendingOrder: null }
+    );
+    await announce(order, "ORDER_PLACED");
+    notifyOwnerNewOrder(order).catch(() => {});
+  }
+  if (!silent) await announce(order, to);
   if (to === "ASSIGNED_TO_DELIVERY" && order.delivery?.partner) {
     await announceDeliveryPartner(order);
   }
 
   // Send owner-specific WhatsApp alert on key status changes
-  if (!returnDeclined) notifyOwnerStatusUpdate(order, to).catch(() => {});
+  if (!silent) notifyOwnerStatusUpdate(order, to).catch(() => {});
 
   // A rider was already chosen while the store was preparing this order, so
   // hand it over the moment it is ready instead of waiting for a second click.
@@ -386,6 +436,45 @@ async function transition(order, to, actor = {}, note = "") {
 function itemSummary(order, max = 6) {
   const lines = (order.items || []).map((i) => `${i.name}${i.variantName ? ` ${i.variantName}` : ""} × ${i.quantity}`);
   return lines.length > max ? `${lines.slice(0, max).join(", ")} and ${lines.length - max} more` : lines.join(", ");
+}
+
+/**
+ * Drops an online order that was never paid: cancelled quietly (stock, wallet
+ * and coupon go back), and its cart is left with the customer, items intact.
+ */
+async function dropUnpaidOrder(order, note = "Payment not received") {
+  if (order.status !== "PAYMENT_PENDING") return order;
+  const Payment = require("../payments/payment.model");
+  await Payment.updateMany({ order: order._id, status: { $in: ["created", "pending"] } }, { status: "cancelled" });
+  await transition(order, "CANCELLED", { role: "system" }, note);
+
+  // The cart it came from: still active (normal case) just loses the link;
+  // one already marked used (orders placed before this change) comes back.
+  await Cart.updateMany({ pendingOrder: order._id }, { pendingOrder: null });
+  // Only a recent one: an old order's items turning up in a cart days later
+  // would just be confusing.
+  const recent = order.placedAt && Date.now() - new Date(order.placedAt).getTime() < 3 * 60 * 60 * 1000;
+  const old = recent ? await Cart.findOne({ convertedOrder: order._id, status: "converted" }) : null;
+  if (old) {
+    const actives = await Cart.find({ customer: order.customer, store: old.store, status: "active" });
+    const withItems = actives.find((c) => c.items.length);
+    if (!withItems) {
+      if (actives.length) await Cart.deleteMany({ _id: { $in: actives.map((c) => c._id) } });
+      old.status = "active";
+      old.convertedOrder = undefined;
+      old.walletRequested = 0;
+      old.lastActivityAt = new Date();
+      await old.save();
+    } else {
+      for (const item of old.items) {
+        if (!withItems.items.some((i) => String(i.variant) === String(item.variant))) {
+          withItems.items.push({ variant: item.variant, product: item.product, quantity: item.quantity });
+        }
+      }
+      await withItems.save();
+    }
+  }
+  return order;
 }
 
 async function announce(order, status) {
@@ -759,6 +848,7 @@ function trackingView(order) {
 }
 
 module.exports = {
+  dropUnpaidOrder,
   announceDeferred,
   setDeliveryTime,
   placeOrder,

@@ -279,6 +279,85 @@ export function StoreFormPage() {
 
 // Pincodes from free text: commas, spaces or new lines between them, duplicates
 // dropped, anything that is not six digits set aside to be pointed out.
+// Reads the store's own UPI QR from an uploaded photo or screenshot and hands
+// back its UPI ID, name and the full QR text, so nobody has to type a UPI ID by
+// hand. A QR with an amount already in it is for one payment and is refused.
+function UpiQrUpload({ onFound }) {
+  const [state, setState] = useState({ tone: "", text: "" });
+  const inputRef = useRef(null);
+
+  async function read(file) {
+    if (!file) return;
+    setState({ tone: "", text: "Reading the QR…" });
+    try {
+      const { default: jsQR } = await import("jsqr");
+      const bitmap = await createImageBitmap(file);
+      // Big photos are scaled down: faster, and jsQR copes better.
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: "attemptBoth" });
+      if (!code?.data) {
+        setState({ tone: "error", text: "No QR found in that image. Try a clearer, straight-on photo of the QR." });
+        return;
+      }
+      const text = code.data.trim();
+      if (!/^upi:\/\/pay\?/i.test(text)) {
+        setState({ tone: "error", text: "That QR is not a UPI payment QR." });
+        return;
+      }
+      const params = new URLSearchParams(text.slice(text.indexOf("?") + 1));
+      const vpa = (params.get("pa") || "").trim();
+      if (!vpa) {
+        setState({ tone: "error", text: "That UPI QR has no UPI ID in it." });
+        return;
+      }
+      if (params.get("am")) {
+        setState({
+          tone: "error",
+          text: "This QR already has an amount in it, so it is for one payment only. Upload the store's permanent QR instead.",
+        });
+        return;
+      }
+      const name = (params.get("pn") || "").trim();
+      onFound({ vpa, name, qr: text });
+      setState({ tone: "ok", text: `Found UPI ID ${vpa}${name ? ` (${name})` : ""}. Save the store to use it.` });
+    } catch {
+      setState({ tone: "error", text: "Could not read that image. Try a PNG or JPG photo of the QR." });
+    } finally {
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="upi-qr-upload">
+      <div>
+        <strong>Store UPI QR for delivery partners</strong>
+        <p className="muted" style={{ margin: "2px 0 0" }}>
+          Upload the owner's UPI QR to fill in the UPI ID below.
+        </p>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => read(e.target.files?.[0])}
+      />
+      <button type="button" className="btn secondary" onClick={() => inputRef.current?.click()}>
+        Upload QR image
+      </button>
+      {state.text ? (
+        <Banner tone={state.tone === "ok" ? "ok" : state.tone === "error" ? "error" : undefined}>{state.text}</Banner>
+      ) : null}
+    </div>
+  );
+}
+
 function parsePincodes(text) {
   const parts = text
     .split(/[\s,]+/)
@@ -890,13 +969,23 @@ function StoreModal({ value, saving, onClose, onSave }) {
               onChange={(v) => setUpi("enabled", v)}
               title="Show UPI as a payment option at checkout"
             />
+            <UpiQrUpload
+              onFound={({ vpa, name, qr }) => {
+                setUpi("vpa", vpa);
+                setUpi("qrString", qr);
+                if (name && !form.settings?.upi?.payeeName) setUpi("payeeName", name);
+              }}
+            />
             <div className="grid cols-2">
-              <Field label="UPI ID or mobile number">
+              <Field
+                label="UPI ID or mobile number"
+                help="The UPI ID on your Razorpay QR, shown to COD customers at the door."
+              >
                 <input
                   type="text"
                   value={form.settings?.upi?.vpa || ""}
                   onChange={(e) => setUpi("vpa", e.target.value)}
-                  disabled={!form.settings?.upi?.enabled}
+                  placeholder="e.g. hosurbasket@icici"
                 />
               </Field>
               <Field label="Payee name shown to customer">
@@ -904,7 +993,7 @@ function StoreModal({ value, saving, onClose, onSave }) {
                   type="text"
                   value={form.settings?.upi?.payeeName || ""}
                   onChange={(e) => setUpi("payeeName", e.target.value)}
-                  disabled={!form.settings?.upi?.enabled}
+                  placeholder="Hosur Basket"
                 />
               </Field>
             </div>

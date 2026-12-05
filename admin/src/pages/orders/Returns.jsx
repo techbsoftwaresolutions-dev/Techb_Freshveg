@@ -466,7 +466,7 @@ function ReturnModal({ order: initial, canManage, onClose }) {
           {step.key === "collected" ? (
             <Field
               label="Put the goods back into stock"
-              help="Anything you flag as damaged above is written off instead, so the loss stays visible."
+              help="Items flagged as damaged are written off."
             >
               <label className="checkbox">
                 <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} />

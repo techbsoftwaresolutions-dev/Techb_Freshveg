@@ -46,6 +46,12 @@ const productSchema = new mongoose.Schema(
     // Resolved from the category chain when not set explicitly — see
     // product.service.applyCategoryDefaults.
     unit: { type: String, default: "pcs" },
+    // The default variant's pack exactly as entered ("500 grams", "1 kg"),
+    // kept in step by product.service.refreshRollup for list pages.
+    packSize: {
+      value: { type: Number, default: 1 },
+      unit: { type: String, default: "" },
+    },
     taxRatePct: percent(0),
     hsnCode: { type: String, default: "" },
     returnWindowDays: { type: Number, default: null },

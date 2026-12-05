@@ -30,8 +30,8 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
-// Hand-made art for the launch coupons; any other offer shows the image the
-// admin uploaded for it.
+// Hand-made art for the launch coupons, used only until the admin uploads a
+// picture for them. The admin's picture always wins.
 const PROMO_ART = {
   WEEKEND100: "/promo-weekend-grocery.jpg",
   FIRST30: "/promo-fresh-vegetables-replacement.jpg",
@@ -116,9 +116,9 @@ export default async function HomePage() {
             <PromoRow count={Math.min(offers.length, 6)}>
               {offers.slice(0, 6).map((offer, index) => (
                 <article key={offer.id} className={`promo tone-${index % 3}`}>
-                  {offer.image ? (
+                  {offer.image || PROMO_ART[offer.code] ? (
                     <img
-                      src={PROMO_ART[offer.code] || img(offer.image, 600)}
+                      src={offer.image ? img(offer.image, 600) : PROMO_ART[offer.code]}
                       alt=""
                       className="promo-image"
                     />

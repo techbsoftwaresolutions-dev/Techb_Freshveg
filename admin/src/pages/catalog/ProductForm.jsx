@@ -281,6 +281,11 @@ export default function ProductForm() {
           sellingPrice: raw ? v.sellingPrice ?? 0 : effectiveSelling(v.mrp, v.sellingPrice ?? 0, discountPct),
           costPrice: v.costPrice ?? 0,
           weightGrams: v.weightGrams ?? 0,
+          // A pack box left empty saves as 1 of its unit.
+          packSize: {
+            ...v.packSize,
+            value: v.packSize?.value === "" || v.packSize?.value == null ? 1 : Number(v.packSize.value),
+          },
           axisValues,
           // A variant with no name of its own is unreadable everywhere it's
           // listed alone (Stock panel, Inventory, order lines) — fall back
@@ -589,7 +594,7 @@ export default function ProductForm() {
                 disabled={!editable}
               />
             </Field>
-            <Field label="Google search description" help={`${(product.seo?.description || "").length}/160 characters. Leave empty to use the short description with the price and delivery line. Write it yourself, not copied from another site.`}>
+            <Field label="Google search description" help={`${(product.seo?.description || "").length}/160 characters. Leave empty to use the short description.`}>
               <textarea
                 rows={2}
                 maxLength={200}
@@ -1267,6 +1272,19 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
 
 // Variants are a table, not a form: the axes are columns because the category
 // decided what they are, so the editor has no fixed shape either.
+// The Pack unit dropdown. The value is what is stored and shown on the website
+// ("500 g", "1 kg"); search matches it. A unit already saved on a product that
+// is not listed here is kept as an extra option rather than lost.
+const PACK_UNITS = [
+  "g", "kg", "ml", "l", "pcs", "dozen", "pack", "bunch", "box", "bottle",
+  "packet", "pouch", "jar", "can", "tray", "bag", "nos", "pair", "sachet", "tin",
+  "cup", "kit", "set",
+];
+function unitOptions(current) {
+  const units = current && !PACK_UNITS.includes(current) ? [...PACK_UNITS, current] : PACK_UNITS;
+  return units.map((u) => ({ value: u, label: u }));
+}
+
 function VariantEditor({ axes, variants, schema, editable, onChange, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
@@ -1439,21 +1457,29 @@ function VariantEditor({ axes, variants, schema, editable, onChange, discountPct
                   <div className="inline" style={{ flexWrap: "nowrap" }}>
                     <input
                       type="number"
-                      value={variant.packSize?.value ?? 1}
-                      onChange={(e) =>
-                        set(index, { packSize: { ...variant.packSize, value: Number(e.target.value) } })
-                      }
+                      className="no-spin"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      value={variant.packSize?.value ?? ""}
+                      placeholder="1"
+                      onChange={(e) => {
+                        // Keep what was typed ("", "0", "0.5"); a cleared box stays
+                        // empty instead of turning into a 0 that "1" gets added to.
+                        const raw = e.target.value.replace(/^0+(?=\d)/, "");
+                        set(index, { packSize: { ...variant.packSize, value: raw === "" ? "" : raw } });
+                      }}
                       disabled={!editable}
                       style={{ width: 66 }}
                     />
-                    <input
-                      type="text"
+                    <SelectMenu
+                      ariaLabel="Pack unit"
                       value={variant.packSize?.unit ?? "pcs"}
-                      onChange={(e) =>
-                        set(index, { packSize: { ...variant.packSize, unit: e.target.value } })
-                      }
+                      onChange={(unit) => set(index, { packSize: { ...variant.packSize, unit } })}
+                      searchable
                       disabled={!editable}
-                      style={{ width: 62 }}
+                      style={{ width: 92 }}
+                      options={unitOptions(variant.packSize?.unit)}
                     />
                   </div>
                 </td>

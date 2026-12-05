@@ -114,6 +114,9 @@ export default function NotificationBell() {
       try {
         const res = await api.get("/orders", { limit: 10, view: "summary" }); // 1 KB, not 40 KB
         const items = res.items || [];
+        // Online orders only reach this list once paid (the server leaves
+        // out ones still waiting for payment), so this rings at the moment
+        // the money lands; cash on delivery rings as soon as it is placed.
         if (knownOrders.current === null) {
           // First look: this is the baseline, not "new".
           knownOrders.current = new Set(items.map((o) => o.id));

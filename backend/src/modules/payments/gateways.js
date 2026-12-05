@@ -164,6 +164,45 @@ const razorpay = {
     return items.find((p) => p.status === "captured") || items.find((p) => p.status === "authorized") || null;
   },
 
+  /**
+   * A one-time UPI QR for an exact amount, shown by the delivery partner at the
+   * door for a cash-on-delivery order. Any UPI app can pay it; the money lands
+   * in the same Razorpay account as the website's payments.
+   */
+  async createQr({ amount, orderCode, minutes = 30 }) {
+    const qr = await this.call("/payments/qr_codes", {
+      body: {
+        type: "upi_qr",
+        name: "Hosur Basket",
+        usage: "single_use",
+        fixed_amount: true,
+        payment_amount: amount,
+        description: `Order ${orderCode}`,
+        close_by: Math.floor(Date.now() / 1000) + minutes * 60,
+        notes: { orderCode, purpose: "cod_at_door" },
+      },
+    });
+    return { qrId: qr.id, imageUrl: qr.image_url, closeBy: qr.close_by, status: qr.status };
+  },
+
+  /**
+   * UPI payments that reached the account since `fromUnix` — used to spot a
+   * payment made by scanning the store's own UPI QR, which carries no order id
+   * of ours. Newest first, at most 100.
+   */
+  async recentUpiPayments(fromUnix) {
+    const list = await this.call(`/payments?from=${Math.floor(fromUnix)}&count=100`, { method: "GET" });
+    const items = Array.isArray(list?.items) ? list.items : [];
+    return items.filter((p) => p.method === "upi" && ["captured", "authorized"].includes(p.status));
+  },
+
+  /** The captured payment made against a QR, if any. */
+  async qrPaid(qrId) {
+    const list = await this.call(`/payments/qr_codes/${qrId}/payments`, { method: "GET" });
+    const items = Array.isArray(list?.items) ? list.items : [];
+    return items.find((p) => p.status === "captured") || null;
+  },
+
   async refund({ providerPaymentId, amount, notes }) {
     const refund = await this.call(`/payments/${providerPaymentId}/refund`, {
       body: { amount, notes },

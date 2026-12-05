@@ -8909,3 +8909,15 @@ span.edit-profile-photo { cursor: default; }
   .home-blog.blog-rail::-webkit-scrollbar { display: none; }
   .home-blog.blog-rail > .blog-card { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; height: auto; }
 }
+
+/* Checkout "Scan QR": the order's own UPI QR. */
+.scan-qr-dialog { text-align: center; max-width: 380px; }
+.scan-qr-img { display: block; width: 100%; max-width: 300px; margin: 4px auto 12px; border-radius: 12px; background: #fff; }
+.scan-qr-dialog p { margin: 0 0 10px; }
+.scan-qr-wait { font-size: 13px; color: var(--text-muted); }
+.scan-qr-inline { margin-top: 14px; padding: 18px; border-radius: 14px; background: var(--surface-2, #f4f7f2); }
+.scan-qr-inline .scan-qr-dialog { margin: 0 auto; }
+.scan-qr-img { max-height: 420px; object-fit: contain; }
+.scan-qr-placed { color: var(--brand, #1f7a3a); font-weight: 700; font-size: 14px; }
+.scan-qr-paid { color: var(--brand, #1f7a3a); font-weight: 700; font-size: 16px; }
+.scan-qr-inline { max-width: 480px; margin-left: auto; margin-right: auto; }
