@@ -61,7 +61,7 @@ function CheckoutInner() {
   // into the cart, and the customer stays on checkout to choose how to pay
   // again (unless the payment did land after all).
   const backToCart = useCallback(
-    async (orderId) => {
+    async (orderId, { quiet = false } = {}) => {
       let paid = false;
       try {
         paid = Boolean((await api.post(`/orders/${orderId}/abandon`)).paid);
@@ -74,11 +74,23 @@ function CheckoutInner() {
         return;
       }
       setPlacing(false);
+      // Quiet: the customer switched to another payment method themselves,
+      // so keep their new choice and show no error.
+      if (quiet) return;
       setMethod("");
       setError("Payment not completed. Choose a payment method to place your order.");
     },
     [cart, refreshUser, router]
   );
+  // Picking another payment method while a Scan QR is open: hide the QR and
+  // drop its unpaid order, so the items are back in the cart for the new method.
+  const switchFromQr = useCallback(() => {
+    if (!qrOrderId) return;
+    const id = qrOrderId;
+    setQrOrderId(null);
+    frozenSummary.current = null;
+    backToCart(id, { quiet: true });
+  }, [qrOrderId, setQrOrderId, backToCart]);
   const leaveQr = useCallback(
     async (paid) => {
       const id = qrOrderId;
@@ -348,7 +360,10 @@ function CheckoutInner() {
                       type="radio"
                       name="payment"
                       checked={method === "cod"}
-                      onChange={() => setMethod("cod")}
+                      onChange={() => {
+                        setMethod("cod");
+                        switchFromQr();
+                      }}
                     />
                     <span className="choice-radio" aria-hidden="true" />
                     <span className="choice-copy">
@@ -368,6 +383,7 @@ function CheckoutInner() {
                       onChange={() => {
                         setMethod("upi");
                         setUpiTab("razorpay");
+                        switchFromQr();
                       }}
                     />
                     <span className="choice-radio" aria-hidden="true" />
