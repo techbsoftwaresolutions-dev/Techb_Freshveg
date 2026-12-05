@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, uploadImage } from "../api/client";
-import { colors, clockTime, formatAddress, payInfo, radius, rupees, spacing, type } from "../theme";
+import { colors, clockTime, deliverTo, formatAddress, payInfo, radius, rupees, spacing, type } from "../theme";
 import QrScanModal from "../components/QrScanModal";
 import PhotoCaptureModal from "../components/PhotoCaptureModal";
+import UpiQrModal from "../components/UpiQrModal";
 import {
   Button, Card, Divider, EmptyState, Loading, Notice, Pill,
   callNumber, openMaps,
@@ -81,6 +82,11 @@ export default function DeliveryScreen({ route, navigation }) {
   // Optional proof photo: the local file from the camera, uploaded on confirm.
   const [photoUri, setPhotoUri] = useState("");
   const [photoOpen, setPhotoOpen] = useState(false);
+  // UPI QR at the door, for a cash-on-delivery customer without cash.
+  const [upiOpen, setUpiOpen] = useState(false);
+  // How the customer is paying at the door: "cash" once the rider confirms
+  // the cash is in hand; a UPI payment marks the order paid on its own.
+  const [cashTaken, setCashTaken] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -170,7 +176,7 @@ export default function DeliveryScreen({ route, navigation }) {
   const destination = goingToStore
     ? { name: pickup?.name || "Store", address: pickup?.address, location: pickup?.location, phone: pickup?.phone }
     : {
-        name: order.delivery?.address?.contactName || order.customerSnapshot?.name || "Customer",
+        name: deliverTo(order).name,
         address: order.delivery?.address,
         location: order.delivery?.address?.location,
         phone: order.delivery?.address?.contactPhone || order.customerSnapshot?.phone,
@@ -238,12 +244,51 @@ export default function DeliveryScreen({ route, navigation }) {
           {collectCash ? (
             <Text style={type.tiny}>
               {order.payment?.method === "cod"
-                ? "Hand the order over only after taking the cash."
+                ? "Hand the order over only after taking the cash or a UPI payment."
                 : "The online payment did not go through. Collect the amount before handing the order over."}
             </Text>
           ) : (
             <Text style={type.tiny}>The customer has already paid online.</Text>
           )}
+          {/* No cash with the customer? They scan a Razorpay UPI QR instead.
+              Only once the order is with the rider, not at the store. */}
+          {collectCash && !goingToStore ? (
+            <View style={styles.payChoice}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: cashTaken }}
+                style={[styles.payOption, styles.payOptionCash, cashTaken && styles.payOptionOn]}
+                onPress={() => {
+                  if (cashTaken) {
+                    setCashTaken(false);
+                    return;
+                  }
+                  Alert.alert("Cash received?", `Confirm you have taken ${rupees(order.pricing?.total)} in cash from the customer.`, [
+                    { text: "Not yet", style: "cancel" },
+                    { text: "Yes, received", onPress: () => setCashTaken(true) },
+                  ]);
+                }}
+              >
+                <Text style={[styles.payOptionText, cashTaken && styles.payOptionTextOn]}>
+                  {cashTaken ? "✓ Cash received" : "💵 Cash"}
+                </Text>
+              </Pressable>
+              <Text style={type.tiny}>or</Text>
+              <Pressable
+                accessibilityRole="button"
+                style={[styles.payOption, styles.payOptionUpi]}
+                onPress={() => {
+                  setCashTaken(false);
+                  setUpiOpen(true);
+                }}
+              >
+                <Text style={[styles.payOptionText, { color: colors.primary }]}>Show UPI QR</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {!collectCash && order.payment?.status === "paid" && order.payment?.method === "upi" ? (
+            <Text style={styles.paidNote}>✓ UPI payment received</Text>
+          ) : null}
         </Card>
 
         {/* Items — so a rider can check the bag at the counter */}
@@ -371,6 +416,18 @@ export default function DeliveryScreen({ route, navigation }) {
         }}
       />
 
+      <UpiQrModal
+        visible={upiOpen}
+        orderId={orderId}
+        onClose={() => {
+          setUpiOpen(false);
+          load();
+        }}
+        onPaid={(paidOrder) => {
+          if (paidOrder) setOrder(paidOrder);
+        }}
+      />
+
       <QrScanModal
         visible={scanning}
         expected={`HBORDER:${order.code}`}
@@ -386,9 +443,15 @@ export default function DeliveryScreen({ route, navigation }) {
         {order.status === "ARRIVED" ? (
           <Button
             title="Confirm delivery"
-            subtitle={collectCash ? `after collecting ${rupees(order.pricing?.total)}` : undefined}
+            subtitle={
+              collectCash && !cashTaken
+                ? `choose Cash or UPI for ${rupees(order.pricing?.total)} first`
+                : collectCash
+                  ? `cash ${rupees(order.pricing?.total)} received`
+                  : undefined
+            }
             loading={busy}
-            disabled={!otpReady || otp.length !== 4}
+            disabled={!otpReady || otp.length !== 4 || (collectCash && !cashTaken)}
             onPress={handOver}
           />
         ) : step.waiting ? (
@@ -490,6 +553,14 @@ const styles = StyleSheet.create({
   payPrepaid: { backgroundColor: colors.successSoft, borderColor: colors.success },
   payLabel: { fontSize: 12, fontWeight: "800", letterSpacing: 1.2, color: colors.textMuted },
   payAmount: { fontSize: 30, fontWeight: "800", color: colors.text },
+  payChoice: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm, alignSelf: "stretch" },
+  payOption: { flex: 1, minHeight: 48, borderRadius: radius.md || 10, alignItems: "center", justifyContent: "center", borderWidth: 2 },
+  payOptionCash: { borderColor: colors.cash, backgroundColor: "#fff" },
+  payOptionText: { fontSize: 15, fontWeight: "800", color: colors.cash },
+  payOptionUpi: { borderColor: colors.primary, backgroundColor: "#fff" },
+  payOptionOn: { backgroundColor: colors.cash, borderColor: colors.cash },
+  payOptionTextOn: { color: "#fff" },
+  paidNote: { marginTop: spacing.sm, fontSize: 15, fontWeight: "800", color: colors.success },
 
   photoRow: { flexDirection: "row", gap: spacing.md, alignItems: "center" },
   photoThumb: { width: 96, height: 96, borderRadius: radius.md, backgroundColor: colors.border },

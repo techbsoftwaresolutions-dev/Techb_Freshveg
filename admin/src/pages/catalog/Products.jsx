@@ -36,7 +36,15 @@ function QrCell({ value }) {
 }
 
 // Readable names for the stored product unit codes.
-const UNIT_NAME = { pcs: "piece", piece: "piece", pack: "pack", bunch: "bunch", kg: "kg" };
+// The product's unit follows its default variant's pack (set by the server
+// whenever variants are saved); any other unit (g, ml, can, tin…) shows as is.
+const UNIT_NAME = { pcs: "piece", piece: "piece", nos: "piece", l: "ltr", ltr: "ltr" };
+// "500 grams", "1 kg", "2 piece" — the default variant's pack as entered.
+const packText = (row) => {
+  const unit = row.packSize?.unit || row.unit || "pcs";
+  const value = Number(row.packSize?.value) > 0 ? Number(row.packSize.value) : 1;
+  return `${+value.toFixed(3)} ${UNIT_NAME[unit] || unit}`;
+};
 
 export default function Products() {
   const [confirm, confirmDialog] = useConfirm();
@@ -353,8 +361,8 @@ export default function Products() {
                   // from the product's own unit; never a weight like 68 g.
                   key: "unit",
                   label: "Unit",
-                  exportValue: (row) => `1 ${UNIT_NAME[row.unit] || row.unit || "piece"}`,
-                  render: (row) => <span className="unit-cell">1 {UNIT_NAME[row.unit] || row.unit || "piece"}</span>,
+                  exportValue: (row) => packText(row),
+                  render: (row) => <span className="unit-cell">{packText(row)}</span>,
                 },
                 {
                   key: "variantCount",

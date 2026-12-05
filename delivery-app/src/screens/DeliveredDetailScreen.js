@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "../api/client";
-import { clockTime, colors, formatAddress, payInfo, rupees, spacing, type } from "../theme";
+import { clockTime, colors, deliverTo, formatAddress, payInfo, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, EmptyState, Loading, Notice, Pill, callNumber } from "../components/ui";
 import { ItemThumb } from "../components/ItemThumb";
 
@@ -36,7 +36,7 @@ export default function DeliveredDetailScreen({ route }) {
   if (!order) return <EmptyState icon="" title="Couldn't load this order" hint={error} />;
 
   const address = order.delivery?.address;
-  const customerName = address?.contactName || order.customerSnapshot?.name || "Customer";
+  const customerName = deliverTo(order).name;
   const customerPhone = address?.contactPhone || order.customerSnapshot?.phone;
   const laterItems = (order.items || []).filter(isLater);
   const nowItems = (order.items || []).filter((item) => !isLater(item));
@@ -72,7 +72,7 @@ export default function DeliveredDetailScreen({ route }) {
       <Card style={{ padding: spacing.md, gap: spacing.sm }}>
         <Text style={styles.label}>Payment</Text>
         <View style={styles.row}>
-          <Text style={type.body}>{cod ? "Cash on delivery" : "Paid online"}</Text>
+          <Text style={type.body}>{cod ? "Cash on delivery" : order?.payment?.method === "wallet" ? "Paid from wallet" : "Paid online"}</Text>
           <Pill tone={payInfo(order).collect ? "danger" : cod ? "cash" : "success"}>{payInfo(order).collect ? "Not paid" : payInfo(order).label}</Pill>
         </View>
         <View style={styles.row}>

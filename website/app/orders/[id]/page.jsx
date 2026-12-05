@@ -7,6 +7,9 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/Providers";
 import { api } from "@/lib/client-api";
 import { rupees, when } from "@/lib/format";
+
+const PAY_NAMES = { cod: "Cash on delivery", wallet: "Wallet", upi: "UPI", card: "Card", netbanking: "Netbanking" };
+const payName = (method) => PAY_NAMES[method] || String(method || "").toUpperCase();
 import { payWithRazorpay } from "@/lib/razorpay";
 import EmptyState from "@/components/EmptyState";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -330,17 +333,6 @@ function OrderDetail() {
         </div>
       ) : null}
 
-      {tracking.status === "ARRIVED" ? (
-        <div className="notice warn" role="alert" style={{ marginBottom: 14, background: "#fff8e1", borderColor: "#ffe082", color: "#e65100", padding: "14px 18px", borderRadius: 8 }}>
-          <strong style={{ fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
-            <span>📍</span> Delivery Executive Arrived at Your Location!
-          </strong>
-          <p style={{ margin: "6px 0 0 0", fontSize: 14 }}>
-            Our delivery partner has arrived at your address with your fresh vegetables. Please share your handover code <strong>{tracking.otp}</strong> at the door to collect your package.
-          </p>
-        </div>
-      ) : null}
-
       <nav className="crumbs">
         <Link href="/">Home</Link> › <Link href="/orders">My orders</Link> › <span>{tracking.code}</span>
       </nav>
@@ -593,14 +585,27 @@ function OrderDetail() {
                   <span className="label">Delivery</span>
                   <span>{order.pricing.deliveryFree ? "FREE" : rupees(order.pricing.deliveryCharge)}</span>
                 </div>
+                {order.pricing.walletApplied > 0 ? (
+                  <div className="bill-row save-row">
+                    <span className="label">Paid from wallet</span>
+                    <span>− {rupees(order.pricing.walletApplied)}</span>
+                  </div>
+                ) : null}
                 <div className="bill-row total">
-                  <span>Total</span>
+                  <span>{order.pricing.walletApplied > 0 && order.payment.method !== "wallet" ? "Balance" : "Total"}</span>
                   <span>{rupees(order.pricing.total)}</span>
                 </div>
               </div>
 
               <p className="payment-line">
-                Payment: <strong>{order.payment.method === "cod" ? "Cash on delivery" : order.payment.method.toUpperCase()}</strong>
+                Payment:{" "}
+                {order.pricing.walletApplied > 0 && order.payment.method !== "wallet" ? (
+                  <>
+                    <strong>Wallet {rupees(order.pricing.walletApplied)}</strong> paid · <strong>{payName(order.payment.method)} {rupees(order.pricing.total)}</strong>
+                  </>
+                ) : (
+                  <strong>{payName(order.payment.method)}</strong>
+                )}
                 {" · "}
                 {order.payment.status.replace(/_/g, " ").toLowerCase()}
               </p>

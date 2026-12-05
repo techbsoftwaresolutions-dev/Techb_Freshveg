@@ -453,7 +453,7 @@ function ExpiringTable({ rows, days = 3 }) {
       empty={
         <Empty
           title="Nothing expiring soon"
-          hint={`No batches at this store expire within the next ${days} days, and none are already expired.`}
+          hint={`Nothing expires in the next ${days} days.`}
         />
       }
     />

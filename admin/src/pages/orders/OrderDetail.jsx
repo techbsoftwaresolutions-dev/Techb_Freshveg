@@ -261,7 +261,7 @@ export default function OrderDetail() {
         <Card>
           <Empty
             title="This order no longer exists"
-            hint="It was probably deleted. Any refund already made is still kept on record under Payments → Refunds."
+            hint="It may have been deleted. Refunds stay under Payments → Refunds."
           />
           <div style={{ textAlign: "center", paddingBottom: 20 }}>
             <button className="btn primary" onClick={() => navigate("/orders")}>Back to orders</button>
@@ -290,6 +290,8 @@ export default function OrderDetail() {
   // weightGrams is per the same reference unit unitPrice is quoted against,
   // so it multiplies by quantity exactly like unitPrice does. Lines whose
   // variant never had a weight set contribute 0, same as an unset price would.
+  // Part paid from the wallet, the balance by COD or online.
+  const walletSplit = order.pricing?.walletApplied > 0 && order.payment?.method !== "wallet";
   const totalWeightGrams = order.items.reduce((sum, item) => sum + (item.weightGrams || 0) * item.quantity, 0);
 
   return (
@@ -342,8 +344,13 @@ export default function OrderDetail() {
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Payment</span>
-          <strong>{(order.payment?.method || "cod").toUpperCase()}</strong>
+          <strong>{walletSplit ? `WALLET + ${(order.payment?.method || "cod").toUpperCase()}` : (order.payment?.method || "cod").toUpperCase()}</strong>
           <span className="order-sum-foot">
+            {walletSplit ? (
+              <span style={{ marginRight: 6 }}>
+                Wallet {rupees(order.pricing.walletApplied)} paid · {(order.payment?.method || "cod").toUpperCase()} {rupees(order.pricing.total)}
+              </span>
+            ) : null}
             <Pill tone={payStatus(order.payment).tone}>{payStatus(order.payment).label}</Pill>
           </span>
         </div>
@@ -367,11 +374,15 @@ export default function OrderDetail() {
 
       {can("orders.manage") && (forward.length || exits.length) ? (
         <div className="next-step">
-          <div className="next-step-copy">
+          <div className="next-step-copy" title={nextStepHint(order)}>
             <span className="section-label">Next step</span>
             <strong>{nextStepHint(order)}</strong>
           </div>
-          <div className="next-step-time">
+          <label className="next-step-time">
+            <span className="next-step-time-label">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></svg>
+              Delivery in
+            </span>
             <SelectMenu
               value={order.delivery?.etaOption || ""}
               placeholder="Delivery time"
@@ -381,12 +392,12 @@ export default function OrderDetail() {
               onAdd={(text) => sendDeliveryTime({ add: text })}
               addPlaceholder="Add new… e.g. Next morning"
             />
-          </div>
+          </label>
           <div className="next-step-actions">
             {forward.map((action) => (
               <button
                 key={action.status}
-                className="btn primary"
+                className="btn primary next-step-go"
                 disabled={busy}
                 onClick={() =>
                   // Assigning is not a bare status change: a partner has to be
@@ -397,10 +408,21 @@ export default function OrderDetail() {
                 {action.label}
               </button>
             ))}
+            <button
+              type="button"
+              className={`btn secondary next-step-wa${ownerNotified ? " sent" : ""}`}
+              disabled={busy}
+              onClick={notifyOwner}
+              title="Send (or resend) the owner a WhatsApp alert for this order's current status"
+            >
+              <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M16.02 3.2A12.65 12.65 0 0 0 5.12 22.27L3.4 28.6l6.48-1.7a12.63 12.63 0 1 0 6.14-23.7Zm0 22.96c-1.91 0-3.78-.51-5.42-1.48l-.39-.23-3.85 1.01 1.03-3.75-.25-.4a10.26 10.26 0 1 1 8.88 4.85Zm5.63-7.69c-.31-.16-1.82-.9-2.1-1-.29-.1-.5-.15-.71.16-.21.32-.8 1-.98 1.21-.18.21-.36.24-.67.08-.31-.16-1.31-.48-2.5-1.52-.92-.82-1.54-1.83-1.72-2.14-.18-.32-.02-.49.14-.65.14-.14.31-.36.47-.53.16-.18.21-.31.31-.52.11-.21.06-.4-.03-.56-.08-.16-.71-1.71-.97-2.34-.25-.61-.51-.53-.7-.54h-.6c-.21 0-.55.08-.84.4-.29.32-1.1 1.06-1.1 2.59s1.12 3 1.28 3.21c.15.21 2.2 3.36 5.33 4.71.75.32 1.33.51 1.78.65.75.24 1.43.21 1.97.13.6-.09 1.82-.74 2.08-1.45.25-.71.25-1.32.18-1.45-.08-.13-.29-.21-.6-.37Z" /></svg>
+              {ownerNotified ? "Owner alerted ✓" : "WhatsApp owner"}
+            </button>
+            {exits.length ? <span className="next-step-sep" aria-hidden="true" /> : null}
             {exits.map((action) => (
               <button
                 key={action.status}
-                className="btn danger"
+                className="btn ghost next-step-exit"
                 disabled={busy}
                 onClick={async () => {
                   const yes = await confirm({
@@ -416,15 +438,6 @@ export default function OrderDetail() {
                 {action.label}
               </button>
             ))}
-            <button
-              type="button"
-              className="btn secondary"
-              disabled={busy}
-              onClick={notifyOwner}
-              title="Send or resend owner WhatsApp alert for current status"
-            >
-              {ownerNotified ? "✓ Owner Alert Sent!" : "📲 Send WhatsApp to Owner"}
-            </button>
           </div>
         </div>
       ) : null}
@@ -599,7 +612,7 @@ export default function OrderDetail() {
                 )}
                 <tr className="total-row">
                   <td>
-                    <strong>Total</strong>
+                    <strong>{walletSplit ? "Balance" : "Total"}</strong>
                   </td>
                   <td className="num">
                     <strong style={{ fontSize: 17 }}>{rupees(order.pricing.total)}</strong>
@@ -608,8 +621,14 @@ export default function OrderDetail() {
               </tbody>
             </table>
             <div className="pay-foot">
+              {walletSplit ? (
+                <span>
+                  Wallet <strong>{rupees(order.pricing.walletApplied)}</strong> paid ·
+                </span>
+              ) : null}
               <span>
-                Paid by <strong>{(order.payment?.method || "cod").toUpperCase()}</strong>
+                {walletSplit ? `Balance ${rupees(order.pricing.total)} by ` : "Paid by "}
+                <strong>{(order.payment?.method || "cod").toUpperCase()}</strong>
                 {order.payment?.provider ? ` · ${order.payment.provider}` : ""}
               </span>
               <Pill tone={order.payment?.status === "paid" ? "ok" : "warn"}>{order.payment?.status || "pending"}</Pill>
@@ -743,7 +762,7 @@ function nextStepHint(order) {
     case "PAYMENT_PENDING":
       return "Waiting for the customer's payment to clear.";
     case "ORDER_CONFIRMED":
-      return "Accept the order to reserve its stock and start preparing it.";
+      return "Accept and start preparing.";
     case "ORDER_ACCEPTED":
       return "Start collecting the items from the shelves.";
     case "PICKING":

@@ -8,6 +8,11 @@ const rules = require("./rules");
 // these same functions move behind BullMQ without changing.
 
 const JOBS = [
+  // UPI QR payments (checkout "Scan QR" and the rider's QR): confirm paid
+  // orders even when nobody is watching the QR screen any more.
+  // Online orders left unpaid for an hour are cancelled (stock goes back).
+  { name: "unpaidOrders", everyMinutes: 10, run: () => require("../modules/payments/payment.service").expireUnpaidOrders() },
+  { name: "qrPayments", everyMinutes: 1, run: () => require("../modules/payments/payment.service").sweepOpenQrPayments() },
   { name: "abandonedCarts", everyMinutes: 15, run: rules.abandonedCarts },
   { name: "wishlistWatches", everyMinutes: 60, run: rules.wishlistWatches },
   // "Notify me" on out-of-stock items: tell customers once it is back.

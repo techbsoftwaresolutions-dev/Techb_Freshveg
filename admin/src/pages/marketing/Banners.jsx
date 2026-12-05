@@ -104,8 +104,7 @@ export default function Banners() {
           silently ignores every tap. */}
       {!canManage ? (
         <Notice tone="info">
-          You can view banners, but adding, editing or deleting them needs the “Create and edit offers,
-          coupons and banners” permission. Ask an admin to grant it, or sign in as an admin.
+          View only. Ask an admin for the “Create and edit offers, coupons and banners” permission.
         </Notice>
       ) : null}
 

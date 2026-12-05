@@ -519,9 +519,7 @@ function AdjustModal({ kind, customerId, onClose, onSaved }) {
       <Banner tone="error">{error}</Banner>
 
       <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
-        Use a negative number to take {isWallet ? "money" : "points"} away. This writes a ledger
-        entry with your name against it — the note is required because a balance nobody can explain
-        is worse than no balance at all.
+        Use a negative number to take {isWallet ? "money" : "points"} away. A note is required.
       </p>
 
       <Field label={isWallet ? "Amount (₹)" : "Points"}>

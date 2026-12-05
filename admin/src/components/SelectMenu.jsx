@@ -29,6 +29,8 @@ export default function SelectMenu({
   onAdd, // when set, the popover opens with a small "type a name + Add" bar on top
   addPlaceholder = "Type a name…",
   onRemove, // with `removable` options: shows × on that row
+  multiple = false, // value is an array; rows get checkboxes and the menu stays open while ticking
+  multipleLabel = (n) => `${n} selected`,
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -73,7 +75,14 @@ export default function SelectMenu({
     return emptyLabel && !term ? [{ value: "", label: emptyLabel, depth: 0, isEmpty: true }, ...list] : list;
   }, [annotated, query, emptyLabel]);
 
-  const selected = annotated.find((o) => !o.group && String(o.value) === String(value ?? ""));
+  const picked = multiple ? (Array.isArray(value) ? value : []).map(String) : null;
+  const isPicked = (o) => !o.isEmpty && (multiple ? picked.includes(String(o.value)) : String(o.value) === String(value ?? ""));
+  const pickedOptions = multiple ? annotated.filter((o) => !o.group && picked.includes(String(o.value))) : [];
+  const selected = multiple
+    ? pickedOptions.length === 1
+      ? pickedOptions[0]
+      : null
+    : annotated.find((o) => !o.group && String(o.value) === String(value ?? ""));
   const selectable = (o) => o && !o.disabled && !o.group;
 
   const measure = () => {
@@ -106,7 +115,7 @@ export default function SelectMenu({
     if (!open) return undefined;
     setQuery("");
     setDraft("");
-    const at = annotated.findIndex((o) => !o.group && String(o.value) === String(value ?? ""));
+    const at = annotated.findIndex((o) => !o.group && isPicked(o));
     setActive(Math.max(0, (emptyLabel ? 1 : 0) + at));
     const onDown = (event) => {
       const inside = rootRef.current?.contains(event.target) || popRef.current?.contains(event.target);
@@ -147,6 +156,15 @@ export default function SelectMenu({
 
   const choose = (option) => {
     if (!selectable(option)) return;
+    if (multiple) {
+      // "All …" clears every tick; any other row toggles its own.
+      if (option.isEmpty) onChange?.([]);
+      else {
+        const key = String(option.value);
+        onChange?.(picked.includes(key) ? picked.filter((v) => v !== key) : [...picked, key]);
+      }
+      return;
+    }
     close();
     if (String(option.value) !== String(value ?? "")) onChange?.(option.value);
   };
@@ -253,7 +271,7 @@ export default function SelectMenu({
               </div>
             ) : null}
 
-            <ul className="select-menu-list" role="listbox" tabIndex={-1} ref={listRef} style={{ maxHeight: listMax }}>
+            <ul className="select-menu-list" role="listbox" aria-multiselectable={multiple || undefined} tabIndex={-1} ref={listRef} style={{ maxHeight: listMax }}>
               {visible.length ? (
                 visible.map((option, index) => {
                   if (option.group) {
@@ -263,13 +281,14 @@ export default function SelectMenu({
                       </li>
                     );
                   }
-                  const isSelected = !option.isEmpty && String(option.value) === String(value ?? "");
+                  const isSelected = isPicked(option);
+                  const checked = multiple && (option.isEmpty ? picked.length === 0 : isSelected);
                   return (
                     <li
                       key={`${option.value}-${index}`}
                       data-index={index}
                       role="option"
-                      aria-selected={isSelected}
+                      aria-selected={multiple ? checked : isSelected}
                       aria-disabled={option.disabled || undefined}
                       className={[
                         "select-menu-option",
@@ -278,6 +297,7 @@ export default function SelectMenu({
                         option.disabled ? "disabled" : "",
                         index === active ? "active" : "",
                         isSelected ? "selected" : "",
+                        multiple ? "multi" : "",
                       ].join(" ")}
                       style={{ paddingLeft: 12 + Math.min(option.depth, 4) * 16 }}
                       onMouseEnter={() => selectable(option) && setActive(index)}
@@ -287,6 +307,15 @@ export default function SelectMenu({
                         choose(option);
                       }}
                     >
+                      {multiple ? (
+                        <span className={`select-menu-check${checked ? " on" : ""}`} aria-hidden="true">
+                          {checked ? (
+                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m5 12.5 4.5 4.5L19 7.5" />
+                            </svg>
+                          ) : null}
+                        </span>
+                      ) : null}
                       <span className="select-menu-label">
                         {query && option.section ? <span className="select-menu-path">{option.section.label} › </span> : null}
                         {option.label}
@@ -306,7 +335,7 @@ export default function SelectMenu({
                           ×
                         </button>
                       ) : null}
-                      {isSelected ? (
+                      {isSelected && !multiple ? (
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="m5 12.5 4.5 4.5L19 7.5" />
                         </svg>
@@ -347,13 +376,15 @@ export default function SelectMenu({
           }
         }}
       >
-        <span className={selected ? "select-menu-value" : "select-menu-placeholder"}>
+        <span className={selected || pickedOptions.length > 1 ? "select-menu-value" : "select-menu-placeholder"}>
           {selected ? (
             <>
               {selected.section ? <span className="select-menu-path">{selected.section.label} › </span> : null}
               {selected.label}
             </>
-          ) : value === "" && emptyLabel ? (
+          ) : multiple && pickedOptions.length > 1 ? (
+            multipleLabel(pickedOptions.length)
+          ) : (multiple ? pickedOptions.length === 0 : value === "") && emptyLabel ? (
             emptyLabel
           ) : (
             placeholder

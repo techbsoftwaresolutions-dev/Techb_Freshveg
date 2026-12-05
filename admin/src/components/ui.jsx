@@ -955,7 +955,7 @@ export function Pagination({ meta, onPage, onLimit }) {
 // One readable payment state for an order: Paid, Cash on delivery, or Not paid.
 export const payStatus = (payment) => {
   const cod = payment?.method === "cod";
-  if (payment?.status === "paid") return { label: cod ? "Paid · Cash" : "Paid · Online", tone: "ok" };
+  if (payment?.status === "paid") return { label: cod ? "Paid · Cash" : payment?.method === "wallet" ? "Paid · Wallet" : "Paid · Online", tone: "ok" };
   if (payment?.status === "refunded" || payment?.status === "partially_refunded") return { label: payment.status === "refunded" ? "Refunded" : "Part refunded", tone: "warn" };
   return cod ? { label: "Cash on delivery", tone: "warn" } : { label: "Not paid", tone: "danger" };
 };

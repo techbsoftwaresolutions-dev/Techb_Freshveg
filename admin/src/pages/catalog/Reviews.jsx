@@ -467,8 +467,7 @@ function RejectModal({ review, busy, onClose, onReject }) {
       }
     >
       <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
-        Rejecting keeps the review on record but hides it from the product page and removes it from
-        the rating. The note is for your team, not the customer.
+        Hides the review and its rating. The note is for your team only.
       </p>
       <blockquote
         style={{

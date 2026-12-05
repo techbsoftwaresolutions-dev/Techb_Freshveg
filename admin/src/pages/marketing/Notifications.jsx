@@ -564,7 +564,7 @@ function Broadcast() {
         {!templates.length ? (
           <Empty
             title="No marketing templates yet"
-            hint="Create one on the Templates tab — only marketing templates can be broadcast."
+            hint="Create a marketing template on the Templates tab."
           />
         ) : (
           <>
@@ -685,9 +685,7 @@ function Broadcast() {
         ) : (
           <Card>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Anyone who has turned offers off is skipped and counted — the
-              difference between the two numbers after a send is your opt-out
-              rate.
+              Customers who turned offers off are skipped.
             </p>
           </Card>
         )}
@@ -775,8 +773,7 @@ function DeliveryLog() {
         </Select>
         <span className="spacer" />
         <span className="muted" style={{ fontSize: 12.5 }}>
-          What was attempted and how it went — read this when someone says they
-          were never told.
+          Every message sent and whether it reached the customer.
         </span>
       </div>
 

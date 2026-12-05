@@ -219,8 +219,7 @@ export default function General() {
               </Field>
               {flag("autoRefundToWallet", "Refund to wallet by default (instant)")}
               <Banner tone="info">
-                With no gateway keys set, checkout falls back to cash on delivery
-                rather than failing.
+                Without gateway keys, checkout falls back to cash on delivery.
               </Banner>
             </FormSection>
           </>
@@ -425,7 +424,7 @@ export default function General() {
           <FormSection step="2" title="Send bill to customer">
             <Field
               label="After a bill is saved, send it to the customer by"
-              help="Tick one, two or all three. None ticked = bills are only printed. WhatsApp opens with the customer's number and the bill typed in (the cashier presses Send). SMS needs an SMS provider connected; email goes out from the server once an email service is set up, and until then opens the mail app with the bill."
+              help="Tick any. None ticked = bills are only printed."
             >
               {(() => {
                 const via = Array.isArray(draft.sendBillVia)
