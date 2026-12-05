@@ -7,7 +7,7 @@ import { colors, radius, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, Loading, Notice, Pill } from "../components/ui";
 
 export default function ProfileScreen() {
-  const { user, signOut, notificationStatus, notificationError, enableNotifications } = useAuth();
+  const { user, signOut, notificationStatus, enableNotifications } = useAuth();
   const [stats, setStats] = useState(null);
   const [week, setWeek] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,18 +90,18 @@ export default function ProfileScreen() {
 
       <Card style={{ padding: spacing.md }}>
         <Text style={type.h3}>Notifications</Text>
-        <Text style={[type.small, { marginTop: spacing.xs }]}>
+        <Text style={[type.small, { marginTop: spacing.xs }]} numberOfLines={1}>
           {notificationStatus === "registered"
-            ? "Push alerts are registered on this device."
+            ? "Notifications are on."
             : notificationStatus === "channel-disabled"
-              ? "Notifications are blocked for this app in Android settings."
+              ? "Notifications are blocked in settings."
               : notificationStatus === "permission-denied"
-                ? "Notification permission is off. Allow it to receive delivery alerts."
+                ? "Notification permission is off."
                 : notificationStatus === "unsupported"
-                  ? "Push notifications need the installed Android or iOS app."
+                  ? "Not supported on this device."
                   : notificationStatus === "error"
-                    ? notificationError || "This device could not register for push alerts."
-                    : "Enable push alerts to hear when a delivery is assigned."}
+                    ? "Couldn't turn on notifications. Try again."
+                    : "Get alerts for new deliveries."}
         </Text>
         {!notificationReady ? (
           <Button
