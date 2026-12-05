@@ -22,4 +22,4 @@ otpSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 3600 });
 otpSchema.statics.hash = (code) =>
   crypto.createHash("sha256").update(String(code)).digest("hex");
 
-module.exports = mongoose.model("Otp", otpSchema);
+module.exports = mongoose.models.Otp || mongoose.model("Otp", otpSchema);

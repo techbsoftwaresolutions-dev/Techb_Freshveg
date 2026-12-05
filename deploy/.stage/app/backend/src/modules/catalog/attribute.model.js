@@ -107,4 +107,4 @@ attributeSchema.pre("validate", function requireOptions(next) {
 
 attributeSchema.statics.INPUT_TYPES = INPUT_TYPES;
 
-module.exports = mongoose.model("Attribute", attributeSchema);
+module.exports = mongoose.models.Attribute || mongoose.model("Attribute", attributeSchema);

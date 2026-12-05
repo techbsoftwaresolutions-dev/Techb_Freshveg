@@ -61,4 +61,4 @@ maintenanceAssetSchema.virtual("isOverdue").get(function isOverdue() {
   return Boolean(this.nextServiceDue && this.nextServiceDue < new Date());
 });
 
-module.exports = mongoose.model("MaintenanceAsset", maintenanceAssetSchema);
+module.exports = mongoose.models.MaintenanceAsset || mongoose.model("MaintenanceAsset", maintenanceAssetSchema);

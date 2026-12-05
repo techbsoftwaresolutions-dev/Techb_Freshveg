@@ -1,7 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { colors, formatAddress, radius, relativeTime, rupees, spacing, type } from "../theme";
+import { colors, formatAddress, radius, relativeTime, payInfo, rupees, spacing, type } from "../theme";
 import { Button, Card, Pill, callNumber, openMaps } from "./ui";
 
 // What the rider should do next, per status. The engine owns the transitions;
@@ -45,10 +45,10 @@ function ContactActions({ address, location, phone }) {
   );
 }
 
-const collectLine = (item) =>
-  item.payment?.method === "cod" && item.payment?.status !== "paid"
-    ? `Collect ${rupees(item.pricing?.total)}`
-    : "Prepaid";
+const collectLine = (item) => {
+  const pay = payInfo(item);
+  return pay.collect ? `${pay.label} · Collect ${rupees(item.pricing?.total)}` : pay.label;
+};
 
 // An order in the rider's hands: store → customer, with the next action.
 export function LiveRunCard({ item, onPress }) {
@@ -112,7 +112,7 @@ export function LiveRunCard({ item, onPress }) {
 
 // An order the store is still preparing: readable, nothing to press yet.
 export function UpcomingRunCard({ item, onPress }) {
-  const cod = item.payment?.method === "cod" && item.payment?.status !== "paid";
+  const pay = payInfo(item);
   const place = item.pickup?.address?.city || item.pickup?.address?.line2 || item.pickup?.address?.line1 || "";
 
   return (
@@ -187,8 +187,8 @@ export function UpcomingRunCard({ item, onPress }) {
           <View style={styles.cell}>
             <MaterialCommunityIcons name="currency-inr" size={22} color={colors.primaryDark} />
             <View style={{ flex: 1 }}>
-              <Text style={type.tiny}>{cod ? "Collect" : "Payment"}</Text>
-              <Text style={styles.cellStrong}>{cod ? rupees(item.pricing?.total) : "Prepaid"}</Text>
+              <Text style={type.tiny}>{pay.collect ? `${pay.label} · Collect` : "Payment"}</Text>
+              <Text style={styles.cellStrong}>{pay.collect ? rupees(item.pricing?.total) : pay.label}</Text>
             </View>
           </View>
         </View>

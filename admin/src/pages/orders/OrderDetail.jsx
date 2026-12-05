@@ -1,8 +1,9 @@
+import DatePicker from "../../components/DatePicker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
-import { Banner, Card, Empty, Field, Loading, Modal, Pill, rupees, useConfirm, when } from "../../components/ui";
+import { Banner, Card, Empty, Field, Loading, Modal, Pill, payStatus, rupees, useConfirm, when } from "../../components/ui";
 import SelectMenu from "../../components/SelectMenu";
 import { toast } from "../../components/toast";
 import { Avatar, statusTone } from "./Orders";
@@ -343,7 +344,7 @@ export default function OrderDetail() {
           <span className="order-sum-label">Payment</span>
           <strong>{(order.payment?.method || "cod").toUpperCase()}</strong>
           <span className="order-sum-foot">
-            <Pill tone={order.payment?.status === "paid" ? "ok" : "warn"}>{order.payment?.status || "pending"}</Pill>
+            <Pill tone={payStatus(order.payment).tone}>{payStatus(order.payment).label}</Pill>
           </span>
         </div>
         <div className="order-sum-tile">
@@ -1069,7 +1070,7 @@ function DelayModal({ busy, items, onClose, onSave }) {
       </ul>
       <div className="grid cols-2">
         <Field label="New delivery date">
-          <input type="date" min={today} value={expectedOn} onChange={(e) => setExpectedOn(e.target.value)} />
+          <DatePicker min={today} value={expectedOn} onChange={setExpectedOn} clearable={false} />
         </Field>
         <Field label="Reason (shown to the customer)">
           <input type="text" maxLength={120} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Out of stock today" />

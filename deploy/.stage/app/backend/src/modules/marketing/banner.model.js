@@ -63,4 +63,4 @@ bannerSchema.methods.isLive = function isLive(at = new Date()) {
   return true;
 };
 
-module.exports = mongoose.model("Banner", bannerSchema);
+module.exports = mongoose.models.Banner || mongoose.model("Banner", bannerSchema);

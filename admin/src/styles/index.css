@@ -2852,7 +2852,7 @@ input.switch:checked::after { transform: translateX(18px); }
 .pick-chip.static:hover { color: #fff; }
 
 /* ---- General settings v2 ---- */
-.settings-main { max-width: 980px; }
+.settings-main { max-width: none; }
 .settings-savebar { position: sticky; bottom: 16px; display: flex; justify-content: flex-end; padding: 12px 16px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow); backdrop-filter: blur(8px); }
 
 /* ---- Users v2 ---- */
@@ -2864,7 +2864,7 @@ input.switch:checked::after { transform: translateX(18px); }
 .type-tile:disabled { opacity: .55; cursor: not-allowed; }
 /* Settings -> Print: template list left, live preview right, the whole panel
    sized to the screen (FitToScreen) so nothing scrolls. */
-.settings-main:has(.print-layout) { max-width: 1240px; }
+.settings-main:has(.print-layout) { max-width: none; }
 /* Templates in a column on the left (scrolls if they don't all fit), the
    preview fills the rest on the right. */
 .print-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; padding: 16px; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); box-sizing: border-box; }
@@ -3466,3 +3466,44 @@ table.data thead th.export-th { position: sticky; right: 0; z-index: 2; backgrou
 }
 .select-menu-check.on { background: var(--accent); border-color: var(--accent); }
 .select-menu-option .select-menu-check.on svg { color: var(--accent-text); }
+/* ---- MultiSelect (tick several: categories / sub-categories on Products) */
+.multi-option.selected { background: transparent; color: var(--text); font-weight: 500; }
+.multi-option.selected:hover { background: var(--surface-2); }
+.multi-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.multi-check.on { background: var(--accent); border-color: var(--accent); }
+.multi-option .multi-check svg { color: #fff; }
+.multi-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.multi-foot span { flex: 1; }
+.multi-clear, .multi-done {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.multi-clear:disabled { opacity: 0.45; cursor: default; }
+.multi-done { background: var(--accent); border-color: var(--accent); color: #fff; }
+.multi-chip { position: relative; display: inline-block; }
+.multi-check.half { background: var(--accent); border-color: var(--accent); }
+.multi-dash { width: 8px; height: 2px; border-radius: 1px; background: #fff; display: block; }

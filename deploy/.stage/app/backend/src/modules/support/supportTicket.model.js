@@ -93,4 +93,4 @@ supportTicketSchema.statics.nextCode = async function nextCode() {
   return `SUP-${String(count + 1001).padStart(4, "0")}`;
 };
 
-module.exports = mongoose.model("SupportTicket", supportTicketSchema);
+module.exports = mongoose.models.SupportTicket || mongoose.model("SupportTicket", supportTicketSchema);

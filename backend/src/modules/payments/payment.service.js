@@ -94,6 +94,9 @@ async function confirm(paymentId, { providerPaymentId, signature }) {
   const payment = await Payment.findById(paymentId);
   if (!payment) throw ApiError.notFound("Payment not found");
   if (payment.status === "captured") return payment; // already done; idempotent
+  // An offline (COD / manual UPI) payment has no signature to check — the
+  // store marks it received; a customer must not be able to self-confirm it.
+  if (payment.provider === "none") throw ApiError.badRequest("This payment is confirmed by the store once received");
 
   const provider = gateways.resolve(payment.provider);
   const result = await provider.verify({

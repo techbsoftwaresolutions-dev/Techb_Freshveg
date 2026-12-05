@@ -3,9 +3,9 @@ import ContactUs from "./ContactUs";
 import CallButton from "./CallButton";
 import OpenCartLink from "./OpenCartLink";
 
-// Only pages that exist are linked. About, careers and FAQs have no route
-// yet — they join these lists when they do, rather than sitting here as
-// links that go nowhere.
+// Only pages that exist are linked. Careers and FAQs have no route yet —
+// they join these lists when they do, rather than sitting here as links
+// that go nowhere.
 export default function Footer({ categories = [] }) {
   return (
     <footer className="footer">
@@ -22,7 +22,7 @@ export default function Footer({ categories = [] }) {
           </div>
 
           <div>
-            <h4>Shop</h4>
+            <h2 className="footer-heading">Shop</h2>
             <ul>
               {categories.slice(0, 6).map((category) => (
                 <li key={category.id}>
@@ -33,18 +33,23 @@ export default function Footer({ categories = [] }) {
           </div>
 
           <div>
-            <h4>Customer Care</h4>
+            <h2 className="footer-heading">Customer Care</h2>
             <ul>
               <li><Link href="/help">Help Center</Link></li>
+              <li><Link href="/delivery-areas">Delivery Areas</Link></li>
+              <li><Link href="/blog">Blog</Link></li>
               <li><Link href="/track-order">Track Order</Link></li>
               <li><Link href="/returns">Returns &amp; Refunds</Link></li>
               <li><ContactUs /></li>
+              <li><Link href="/about">About Us</Link></li>
+              <li><Link href="/contact">Contact Details</Link></li>
               <li><Link href="/terms">Terms &amp; Conditions</Link></li>
+              <li><Link href="/privacy">Privacy Policy</Link></li>
             </ul>
           </div>
 
           <div>
-            <h4>My Account</h4>
+            <h2 className="footer-heading">My Account</h2>
             <ul>
               <li><Link href="/account">Account</Link></li>
               <li><Link href="/orders">My Orders</Link></li>
@@ -54,7 +59,7 @@ export default function Footer({ categories = [] }) {
           </div>
 
           <div>
-            <h4>Get in Touch</h4>
+            <h2 className="footer-heading">Get in Touch</h2>
             <ul className="footer-contact">
               <li>
                 <CallButton phone="+919003597158" label="+91 90035 97158" title="Call Hosur Basket" className="footer-link-btn">

@@ -20,6 +20,7 @@ const emptyProduct = {
   brand: "",
   shortDescription: "",
   description: "",
+  seo: { title: "", description: "" }, // what Google shows; empty = generated from the name and price
   tags: [],
   status: "draft",
   isFeatured: false,
@@ -38,6 +39,14 @@ const VARIANT_SYSTEM_FIELDS = [
 ];
 
 // What the offer dropdown sends: only the fields that belong to the chosen kind.
+// With a "Discount" offer on the product, the MRP is the list price and the selling
+// price is what is left after the discount — worked out here (to the whole rupee,
+// like a shop's price tag) rather than typed twice. Prices are in paise.
+function effectiveSelling(mrp, selling, pct) {
+  if (!(pct > 0) || !(mrp > 0)) return selling;
+  return Math.max(100, Math.round((mrp * (100 - pct)) / 100 / 100) * 100);
+}
+
 function offerPayload(offer = {}) {
   const kind = offer.kind || "";
   if (!kind) return { kind: "", title: "", details: "" };
@@ -156,7 +165,8 @@ export default function ProductForm() {
   // Once the product has loaded (or just been saved) its current state is the baseline.
   useEffect(() => {
     if (isNew || loading || !baselineTick) return;
-    lastSavedRef.current = JSON.stringify(buildPayload(false));
+    // Raw: the prices as stored, so a discount not yet applied still counts as a change.
+    lastSavedRef.current = JSON.stringify(buildPayload(false, true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baselineTick, loading]);
 
@@ -192,6 +202,10 @@ export default function ProductForm() {
   }
 
   const axes = schema?.variantAxes || [];
+  // The product's "Discount" offer %, when one is switched on — it sets every
+  // variant's selling price from its MRP.
+  const discountPct =
+    product.offer?.kind === "discount" ? Math.min(99, Math.max(0, Number(product.offer.discountPct) || 0)) : 0;
 
   // The mandatory checklist. Returns { name, category, ..., variants: {i: {...}},
   // attributes: {code: msg} } — empty when everything required is filled in.
@@ -206,8 +220,9 @@ export default function ProductForm() {
     variants.forEach((v, i) => {
       const row = {};
       if (!v.mrp || v.mrp <= 0) row.mrp = "Enter MRP";
-      if (!v.sellingPrice || v.sellingPrice <= 0) row.sellingPrice = "Enter selling price";
-      else if (v.mrp > 0 && v.sellingPrice > v.mrp) row.sellingPrice = "Cannot be more than MRP";
+      const selling = effectiveSelling(v.mrp, v.sellingPrice, discountPct);
+      if (!selling || selling <= 0) row.sellingPrice = "Enter selling price";
+      else if (v.mrp > 0 && selling > v.mrp) row.sellingPrice = "Cannot be more than MRP";
       if (Object.keys(row).length) errs.variants[i] = row;
     });
 
@@ -231,13 +246,14 @@ export default function ProductForm() {
 
   // Everything the server is sent for this product, as one object. Also what
   // "has anything changed since the last save?" compares.
-  function buildPayload(publish) {
+  function buildPayload(publish, raw = false) {
     return {
       name: product.name,
       category: product.category,
       brand: product.brand || null,
       shortDescription: product.shortDescription,
       description: product.description,
+      seo: { title: (product.seo?.title || "").trim(), description: (product.seo?.description || "").trim() },
       tags: product.tags,
       isFeatured: product.isFeatured,
       offer: offerPayload(product.offer),
@@ -262,7 +278,7 @@ export default function ProductForm() {
         return {
           ...v,
           mrp: v.mrp ?? 0,
-          sellingPrice: v.sellingPrice ?? 0,
+          sellingPrice: raw ? v.sellingPrice ?? 0 : effectiveSelling(v.mrp, v.sellingPrice ?? 0, discountPct),
           costPrice: v.costPrice ?? 0,
           weightGrams: v.weightGrams ?? 0,
           axisValues,
@@ -563,6 +579,25 @@ export default function ProductForm() {
                 disabled={!editable}
               />
             </Field>
+            <Field label="Google search title" help={`${(product.seo?.title || "").length}/60 characters. Leave empty to use \"Buy ${product.name || "this product"} online in Hosur\".`}>
+              <input
+                type="text"
+                maxLength={70}
+                value={product.seo?.title || ""}
+                placeholder={`Buy ${product.name || "…"} online in Hosur`}
+                onChange={(e) => setProduct({ ...product, seo: { ...(product.seo || {}), title: e.target.value } })}
+                disabled={!editable}
+              />
+            </Field>
+            <Field label="Google search description" help={`${(product.seo?.description || "").length}/160 characters. Leave empty to use the short description with the price and delivery line. Write it yourself, not copied from another site.`}>
+              <textarea
+                rows={2}
+                maxLength={200}
+                value={product.seo?.description || ""}
+                onChange={(e) => setProduct({ ...product, seo: { ...(product.seo || {}), description: e.target.value } })}
+                disabled={!editable}
+              />
+            </Field>
             <OfferField
               offer={{ ...emptyProduct.offer, ...(product.offer || {}) }}
               editable={editable}
@@ -584,7 +619,9 @@ export default function ProductForm() {
             requiredError={formErrors.photos}
             name={product.name}
             editable={editable}
-            onChange={(media) => setProduct((p) => ({ ...p, media }))}
+            onChange={(next) =>
+              setProduct((p) => ({ ...p, media: typeof next === "function" ? next(p.media || []) : next }))
+            }
           />
 
           {schema && (
@@ -608,6 +645,7 @@ export default function ProductForm() {
               schema={schema}
               editable={editable}
               errors={formErrors}
+              discountPct={discountPct}
               onChange={setVariants}
             />
           )}
@@ -872,6 +910,7 @@ function OfferField({ offer, editable, onChange }) {
 
 function MediaUploader({ media, name, editable, onChange, requiredError }) {
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
   // Index of the photo whose options popup is open, or null.
   const [picked, setPicked] = useState(null);
@@ -906,29 +945,59 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [picked]);
 
+  // Any number of photos at once. Each file is checked and uploaded on its own,
+  // a few at a time, so one bad file (wrong type, too big, a failed upload) is
+  // reported by name and the rest are still added — it no longer throws away
+  // the whole selection.
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []);
     if (!files.length) return;
 
     setError("");
     setUploading(true);
-    const uploaded = [];
-    try {
-      for (const file of files) {
-        if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
-          throw new Error(`${file.name}: only JPEG, PNG, WebP and GIF images are accepted`);
+    setProgress({ done: 0, total: files.length });
+
+    const slots = new Array(files.length).fill(null);
+    const problems = [];
+    let done = 0;
+    let next = 0;
+
+    async function worker() {
+      while (next < files.length) {
+        const index = next;
+        next += 1;
+        const file = files[index];
+        try {
+          if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
+            throw new Error("only JPEG, PNG, WebP and GIF images are accepted");
+          }
+          if (file.size > MAX_UPLOAD_BYTES) throw new Error("larger than 5 MB");
+          const result = await api.upload(file, "products");
+          slots[index] = { url: result.url, alt: name || "", type: "image" };
+        } catch (err) {
+          problems.push(`${file.name}: ${err.message}`);
+        } finally {
+          done += 1;
+          setProgress({ done, total: files.length });
         }
-        if (file.size > MAX_UPLOAD_BYTES) {
-          throw new Error(`${file.name}: file is larger than 5 MB`);
-        }
-        const result = await api.upload(file, "products");
-        uploaded.push({ url: result.url, alt: name || "", type: "image" });
       }
-      onChange([...media, ...uploaded]);
-    } catch (err) {
-      setError(err.message);
+    }
+
+    try {
+      await Promise.all(Array.from({ length: Math.min(3, files.length) }, worker));
+      const uploaded = slots.filter(Boolean);
+      // Functional update: add to whatever is there now, in the order picked.
+      if (uploaded.length) onChange((current) => [...current, ...uploaded]);
+      if (problems.length) {
+        setError(
+          `${uploaded.length ? `${uploaded.length} photo${uploaded.length === 1 ? "" : "s"} added. ` : ""}Not added — ${problems.join("; ")}`
+        );
+      } else if (uploaded.length > 1) {
+        toast.success(`${uploaded.length} photos added`);
+      }
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   }
 
@@ -1153,7 +1222,7 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
               }}
             >
               <span>{uploading ? "…" : addOver ? "⤓" : "＋"}</span>
-              {uploading ? "Uploading" : addOver ? (dragIndex !== null ? "Move to end" : "Drop to add") : "Add"}
+              {uploading ? (progress ? `${progress.done}/${progress.total}` : "Uploading") : addOver ? (dragIndex !== null ? "Move to end" : "Drop to add") : "Add"}
               <input
                 type="file"
                 accept={ACCEPTED_IMAGE_TYPES.join(",")}
@@ -1175,7 +1244,7 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
             <rect x="3" y="4" width="18" height="16" rx="3" />
             <circle cx="9" cy="9" r="1.3" />
           </svg>
-          <strong>{uploading ? "Uploading…" : "Drag photos here, or click to choose"}</strong>
+          <strong>{uploading ? `Uploading${progress ? ` ${progress.done} of ${progress.total}` : ""}…` : "Drag photos here, or click to choose (you can select many)"}</strong>
           <span>JPEG, PNG, WebP or GIF · the first photo is the primary one</span>
           <input
             type="file"
@@ -1198,9 +1267,11 @@ function MediaUploader({ media, name, editable, onChange, requiredError }) {
 
 // Variants are a table, not a form: the axes are columns because the category
 // decided what they are, so the editor has no fixed shape either.
-function VariantEditor({ axes, variants, schema, editable, onChange, errors = { variants: {} } }) {
+function VariantEditor({ axes, variants, schema, editable, onChange, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
+  // Selling price above the MRP: flagged live, and Save refuses it.
+  const overMrp = (v) => v.mrp > 0 && effectiveSelling(v.mrp, v.sellingPrice, discountPct) > v.mrp;
 
   // Picking a pack size ("500 g", "1 Litre", "Pack of 6") also fills the Pack
   // box (what the website shows on the card) and, for g / kg sizes, the
@@ -1331,16 +1402,29 @@ function VariantEditor({ axes, variants, schema, editable, onChange, errors = { 
                 <td className="num">
                   <input
                     type="number"
-                    value={variant.sellingPrice === null || variant.sellingPrice === undefined ? "" : variant.sellingPrice / 100}
+                    value={(() => {
+                      const shown = effectiveSelling(variant.mrp, variant.sellingPrice, discountPct);
+                      return shown === null || shown === undefined ? "" : shown / 100;
+                    })()}
                     onChange={money(index, "sellingPrice")}
+                    readOnly={discountPct > 0 && variant.mrp > 0}
+                    title={discountPct > 0 ? `MRP less the ${discountPct}% discount` : undefined}
                     disabled={!editable}
                     style={{ width: 92 }}
-                    className={errors.variants?.[index]?.sellingPrice ? "invalid" : undefined}
+                    className={errors.variants?.[index]?.sellingPrice || overMrp(variant) ? "invalid" : undefined}
                     placeholder="Required"
                   />
-                  {errors.variants?.[index]?.sellingPrice && (
+                  {discountPct > 0 && variant.mrp > 0 ? (
+                    <div className="hint" style={{ fontSize: 11, color: "var(--text-faint)", marginTop: 3 }}>
+                      MRP − {discountPct}%
+                    </div>
+                  ) : null}
+                  {errors.variants?.[index]?.sellingPrice ? (
                     <div className="variant-error">{errors.variants[index].sellingPrice}</div>
-                  )}
+                  ) : overMrp(variant) ? (
+                    // Shown as soon as it is typed, not only after a failed save.
+                    <div className="variant-error">Cannot be more than MRP (₹{variant.mrp / 100})</div>
+                  ) : null}
                 </td>
                 <td className="num">
                   <input

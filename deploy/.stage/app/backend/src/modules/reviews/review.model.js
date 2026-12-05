@@ -49,4 +49,4 @@ const reviewSchema = new mongoose.Schema(
 reviewSchema.index({ order: 1, product: 1 }, { unique: true, sparse: true });
 reviewSchema.index({ product: 1, status: 1, createdAt: -1 });
 
-module.exports = mongoose.model("Review", reviewSchema);
+module.exports = mongoose.models.Review || mongoose.model("Review", reviewSchema);

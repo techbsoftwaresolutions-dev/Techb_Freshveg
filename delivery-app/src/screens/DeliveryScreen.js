@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, uploadImage } from "../api/client";
-import { colors, clockTime, formatAddress, radius, rupees, spacing, type } from "../theme";
+import { colors, clockTime, formatAddress, payInfo, radius, rupees, spacing, type } from "../theme";
 import QrScanModal from "../components/QrScanModal";
 import PhotoCaptureModal from "../components/PhotoCaptureModal";
 import {
@@ -177,7 +177,8 @@ export default function DeliveryScreen({ route, navigation }) {
       };
 
   const otpReady = !QR_STEP || Boolean(scanned);
-  const collectCash = order.payment?.method === "cod" && order.payment?.status !== "paid";
+  const pay = payInfo(order);
+  const collectCash = pay.collect;
 
   return (
     <View style={styles.screen}>
@@ -232,10 +233,14 @@ export default function DeliveryScreen({ route, navigation }) {
 
         {/* Payment — the thing a rider must not get wrong */}
         <Card style={[styles.payCard, collectCash ? styles.payCash : styles.payPrepaid]}>
-          <Text style={styles.payLabel}>{collectCash ? "COLLECT CASH" : "PREPAID"}</Text>
+          <Text style={styles.payLabel}>{collectCash ? `${pay.label.toUpperCase()} · COLLECT` : pay.label.toUpperCase()}</Text>
           <Text style={styles.payAmount}>{collectCash ? rupees(order.pricing?.total) : "Nothing to collect"}</Text>
           {collectCash ? (
-            <Text style={type.tiny}>Hand the order over only after taking the cash.</Text>
+            <Text style={type.tiny}>
+              {order.payment?.method === "cod"
+                ? "Hand the order over only after taking the cash."
+                : "The online payment did not go through. Collect the amount before handing the order over."}
+            </Text>
           ) : (
             <Text style={type.tiny}>The customer has already paid online.</Text>
           )}

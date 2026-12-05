@@ -35,4 +35,4 @@ deliveryTrackingSchema.index({ location: "2dsphere" });
 // Pings are useful for a few days, not forever.
 deliveryTrackingSchema.index({ createdAt: 1 }, { expireAfterSeconds: 7 * 24 * 3600 });
 
-module.exports = mongoose.model("DeliveryTracking", deliveryTrackingSchema);
+module.exports = mongoose.models.DeliveryTracking || mongoose.model("DeliveryTracking", deliveryTrackingSchema);

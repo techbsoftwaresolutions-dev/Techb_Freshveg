@@ -21,18 +21,33 @@ const { Socket } = require("net");
 
 const state = globalThis.__hosurBasketApi || (globalThis.__hosurBasketApi = { ready: null, app: null });
 
+// Loading the backend runs once: a second try would re-register the Mongoose models and fail
+// with "Cannot overwrite model", hiding the real error. Only the database connection is retried.
+function loadApp() {
+  if (!state.loaded) {
+    try {
+      state.loaded = { app: require("./src/app") };
+    } catch (err) {
+      state.loaded = { error: err };
+      console.error("[api] backend failed to load", err);
+    }
+  }
+  if (state.loaded.error) throw state.loaded.error;
+  return state.loaded.app;
+}
+
 function ensureReady() {
   if (!state.ready) {
     state.ready = (async () => {
-      const app = require("./src/app");
+      const app = loadApp();
       const { connectDb } = require("./src/config/db");
       await connectDb();
       // Scheduled jobs belong to the running site, not to a build.
       if (process.env.NEXT_PHASE !== "phase-production-build") require("./src/jobs/scheduler").start();
       state.app = app;
     })().catch((err) => {
-      // Try again on the next request (the database may simply have been slow).
-      state.ready = null;
+      // The database may simply have been slow: try the connection again on the next request.
+      if (!state.loaded?.error) state.ready = null;
       throw err;
     });
   }

@@ -65,4 +65,4 @@ paymentSchema.virtual("isSettled").get(function isSettled() {
   return ["captured", "refunded", "partially_refunded"].includes(this.status);
 });
 
-module.exports = mongoose.model("Payment", paymentSchema);
+module.exports = mongoose.models.Payment || mongoose.model("Payment", paymentSchema);

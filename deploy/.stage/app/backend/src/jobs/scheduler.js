@@ -19,7 +19,10 @@ const JOBS = [
   { name: "purgeNotifications", everyMinutes: 60, run: rules.purgeNotifications },
 ];
 
-const timers = [];
+const STAGGER_MS = 47 * 1000;
+const STARTUP_PURGE_MS = 2 * 60 * 1000;
+
+const timers = []; // intervals and the timeouts that start them; stop() clears both
 const running = new Set();
 const lastRun = new Map();
 
@@ -55,23 +58,37 @@ function start() {
     return;
   }
 
-  for (const job of JOBS) {
+  JOBS.forEach((job, index) => {
     const interval = job.everyMinutes * 60 * 1000;
-    const timer = setInterval(() => runJob(job), interval);
-    // Do not hold the process open for a timer — a shutdown should not wait
-    // twelve hours for the next low-stock sweep.
-    timer.unref?.();
-    timers.push(timer);
-  }
+    // Each job gets its own offset (~47 s apart), so sweeps whose intervals
+    // line up (10, 15 and 60 min all meet on the hour) never hit the database
+    // at the same moment as each other — or as a burst of shoppers.
+    const offset = (index + 1) * STAGGER_MS;
+    const delay = setTimeout(() => {
+      const timer = setInterval(() => runJob(job), interval);
+      // Do not hold the process open for a timer — a shutdown should not wait
+      // twelve hours for the next low-stock sweep.
+      timer.unref?.();
+      timers.push(timer);
+    }, offset);
+    delay.unref?.();
+    timers.push(delay);
+  });
 
-  // Clear what has already expired now, not an hour from now.
-  trigger("purgeNotifications").catch(() => {});
+  // Clear what has already expired soon, not an hour from now — but not in the
+  // same moment as the request that just woke the process up.
+  const purge = setTimeout(() => trigger("purgeNotifications").catch(() => {}), STARTUP_PURGE_MS);
+  purge.unref?.();
+  timers.push(purge);
 
   console.log(`[jobs] ${JOBS.length} scheduled rules running`);
 }
 
 function stop() {
-  for (const timer of timers) clearInterval(timer);
+  for (const timer of timers) {
+    clearTimeout(timer);
+    clearInterval(timer);
+  }
   timers.length = 0;
 }
 

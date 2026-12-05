@@ -289,4 +289,4 @@ orderSchema.methods.reachedAt = function reachedAt(status) {
   return this.statusHistory.find((h) => h.status === status)?.at || null;
 };
 
-module.exports = mongoose.model("Order", orderSchema);
+module.exports = mongoose.models.Order || mongoose.model("Order", orderSchema);

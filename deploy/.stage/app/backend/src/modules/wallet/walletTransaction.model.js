@@ -40,4 +40,4 @@ walletTransactionSchema.index({ user: 1, createdAt: -1 });
 
 walletTransactionSchema.statics.REASONS = REASONS;
 
-module.exports = mongoose.model("WalletTransaction", walletTransactionSchema);
+module.exports = mongoose.models.WalletTransaction || mongoose.model("WalletTransaction", walletTransactionSchema);

@@ -87,3 +87,12 @@ export const formatAddress = (address = {}) =>
   [address.line1, address.line2, address.landmark, address.city, address.pincode]
     .filter(Boolean)
     .join(", ");
+
+// What the rider must do about money. Anything not marked paid is collected at
+// the door — including a UPI order whose payment never went through.
+export const payInfo = (order) => {
+  const paid = order?.payment?.status === "paid";
+  const cod = order?.payment?.method === "cod";
+  if (paid) return { collect: false, label: cod ? "Cash collected" : "Paid online" };
+  return { collect: true, label: cod ? "Cash on delivery" : "Not paid" };
+};

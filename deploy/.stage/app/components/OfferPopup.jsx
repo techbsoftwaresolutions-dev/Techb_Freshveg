@@ -4,11 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
+import { useAuth } from "@/components/Providers";
 import { img, rupees } from "@/lib/format";
 
-// The new-offer popup: shown once when someone opens the website (on any
-// screen size), for 2 seconds, then it hides by itself. It has a close button
-// for anyone who wants it gone sooner.
+// The new-offer popup: a big banner that stays until the shopper closes it
+// (the close button, or Esc). It appears:
+//  - once when someone opens the website (once per browser session), and
+//  - again right after they log in (on the first page after the login screen).
 //
 // What it shows, in order:
 // 1. A live "App launch" banner from the admin (Marketing -> Banners), so the
@@ -17,7 +19,8 @@ import { img, rupees } from "@/lib/format";
 //    header strip shows.
 // Nothing live -> no popup.
 
-const SHOW_FOR_MS = 2000;
+// Picture for a coupon with none of its own: the fresh fruit & vegetable basket.
+const COUPON_ART = "/banner-art/banner-1.webp";
 const SEEN_KEY = "offerPopup:seen"; // once per browser session (tab group)
 // Pages where a popup would get in the way of something being done.
 const QUIET = ["/checkout", "/login", "/cart", "/orders/"];
@@ -31,67 +34,84 @@ function hrefFor(target) {
   return null;
 }
 
+async function findOffer() {
+  try {
+    const { banners = [] } = await api.get("/banners/live", { placement: "app_launch" });
+    if (banners[0]) return { kind: "banner", banner: banners[0] };
+  } catch {
+    // no banner service: try the coupon
+  }
+  try {
+    const { coupon } = await api.get("/storefront/latest-coupon");
+    if (coupon?.code) return { kind: "coupon", coupon };
+  } catch {
+    // nothing to show
+  }
+  return null;
+}
+
 export default function OfferPopup() {
   const pathname = usePathname();
+  const { ready, signedIn } = useAuth();
   const [offer, setOffer] = useState(null); // { kind: "banner", banner } | { kind: "coupon", coupon }
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const timer = useRef(null);
-
-  useEffect(() => {
+  // Why it should show next: "open" (first visit this session) or "login".
+  const [want, setWant] = useState(() => {
     try {
-      if (sessionStorage.getItem(SEEN_KEY)) return undefined;
+      return sessionStorage.getItem(SEEN_KEY) ? null : "open";
     } catch {
-      // storage blocked: still show it, just possibly again next page
+      return "open"; // storage blocked: still show it
     }
-    if (QUIET.some((p) => pathname?.startsWith(p))) return undefined;
+  });
 
-    let alive = true;
-    (async () => {
-      let found = null;
-      try {
-        const { banners = [] } = await api.get("/banners/live", { placement: "app_launch" });
-        if (banners[0]) found = { kind: "banner", banner: banners[0] };
-      } catch {
-        // no banner service: try the coupon
-      }
-      if (!found) {
-        try {
-          const { coupon } = await api.get("/storefront/latest-coupon");
-          if (coupon?.code) found = { kind: "coupon", coupon };
-        } catch {
-          // nothing to show
-        }
-      }
-      if (!alive || !found) return;
-      try {
-        sessionStorage.setItem(SEEN_KEY, "1");
-      } catch {
-        // ignore
-      }
+  // A login in this tab (signed out -> signed in after the session was read)
+  // asks for the banner again.
+  const wasSignedIn = useRef(null);
+  useEffect(() => {
+    if (!ready) return;
+    if (wasSignedIn.current === false && signedIn) setWant("login");
+    wasSignedIn.current = signedIn;
+  }, [ready, signedIn]);
+
+  // Show it on the first page where it will not get in the way.
+  useEffect(() => {
+    if (!want) return;
+    // After a login it shows on whatever page the login leads to (cart,
+    // checkout included); on a plain visit it waits for a page where it
+    // will not get in the way.
+    const quiet = want === "login" ? ["/login"] : QUIET;
+    if (quiet.some((p) => pathname?.startsWith(p))) return;
+    setWant(null);
+    try {
+      sessionStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // ignore
+    }
+    findOffer().then((found) => {
+      if (!mounted.current || !found) return;
+      setCopied(false);
       setOffer(found);
       setOpen(true);
       if (found.kind === "banner") {
         api.post(`/banners/${found.banner.id}/track`, { event: "impression" }).catch(() => {});
       }
-    })();
+    });
+  }, [want, pathname]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
     return () => {
-      alive = false;
+      mounted.current = false;
     };
-    // Only on the first page of the visit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Hide by itself after 2 seconds.
+  // Stays open until closed; Esc closes it too.
   useEffect(() => {
     if (!open) return undefined;
-    timer.current = setTimeout(() => setOpen(false), SHOW_FOR_MS);
     const onKey = (event) => event.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(timer.current);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   if (!open || !offer) return null;
@@ -138,7 +158,6 @@ export default function OfferPopup() {
           ) : (
             <div className="op-body">{body}</div>
           )}
-          <span className="op-timer" style={{ animationDuration: `${SHOW_FOR_MS}ms` }} aria-hidden="true" />
         </div>
       </div>
     );
@@ -146,11 +165,29 @@ export default function OfferPopup() {
 
   const c = offer.coupon;
   const copy = async () => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(c.code);
-      setCopied(true);
+      ok = true;
     } catch {
-      // clipboard blocked: the code is on screen to type
+      // No clipboard API (e.g. the site opened over plain http): copy through
+      // a hidden text box instead.
+      try {
+        const box = document.createElement("textarea");
+        box.value = c.code;
+        box.setAttribute("readonly", "");
+        box.style.cssText = "position:fixed;top:-1000px;opacity:0";
+        document.body.appendChild(box);
+        box.select();
+        ok = document.execCommand("copy");
+        box.remove();
+      } catch {
+        // clipboard blocked: the code is on screen to type
+      }
+    }
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => mounted.current && setCopied(false), 2000);
     }
   };
   return (
@@ -160,7 +197,6 @@ export default function OfferPopup() {
           ×
         </button>
         <div className="op-body">
-          <span className="op-badge" aria-hidden="true">%</span>
           <span className="op-copy">
             <span className="op-tag">{(c.badge || "").trim() ? `${c.badge.trim()} offer` : "New offer"}</span>
             {/* The coupon's value only when it reads like a saving ("₹50 off",
@@ -168,16 +204,47 @@ export default function OfferPopup() {
             <strong>{/[\d%₹]/.test(c.value || "") ? c.value.trim() : (c.title || "Special offer").trim()}</strong>
             <span>
               Use code{" "}
-              <button type="button" className="op-code" onClick={copy} title="Copy code">
-                {copied ? "Copied!" : c.code}
+              <button
+                type="button"
+                className={`op-code${copied ? " copied" : ""}`}
+                onClick={copy}
+                title="Copy code"
+                aria-label={copied ? `Code ${c.code} copied` : `Copy code ${c.code}`}
+              >
+                <span>{c.code}</span>
+                <span className="op-code-icon" aria-hidden="true">
+                  {copied ? <IconCheck /> : <IconCopy />}
+                </span>
+                <span className="op-code-hint">{copied ? "Copied" : "Copy"}</span>
               </button>{" "}
               at checkout
             </span>
             {c.minCartValue > 0 ? <small className="op-min">On orders above {rupees(c.minCartValue)}</small> : null}
           </span>
+          {/* The offer's own picture, or the fresh-basket art, on the right. */}
+          <span className="op-art" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={c.image ? img(c.image, 600) : COUPON_ART} alt="" />
+          </span>
         </div>
-        <span className="op-timer" style={{ animationDuration: `${SHOW_FOR_MS}ms` }} aria-hidden="true" />
       </div>
     </div>
+  );
+}
+
+function IconCopy() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </svg>
+  );
+}
+
+function IconCheck() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
   );
 }

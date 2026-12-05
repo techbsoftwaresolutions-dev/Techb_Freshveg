@@ -129,4 +129,4 @@ storeSchema.methods.isOpenNow = function isOpenNow(at = new Date()) {
   return !(today && today.closed);
 };
 
-module.exports = mongoose.model("Store", storeSchema);
+module.exports = mongoose.models.Store || mongoose.model("Store", storeSchema);

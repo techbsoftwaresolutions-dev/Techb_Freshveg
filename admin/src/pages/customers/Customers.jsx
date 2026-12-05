@@ -14,7 +14,7 @@ export default function Customers() {
   const { can } = useAuth();
   const canManage = can("customers.manage");
 
-  const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
+  const [filters, setFilters] = useState({ search: "", status: "", activeWithin: "", page: 1 });
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(null);
@@ -38,6 +38,11 @@ export default function Customers() {
       <div className="page-head">
         <div>
           <h1>Customers</h1>
+          {listQ.data?.activeNow != null ? (
+            <p className="muted">
+              <Pill tone={listQ.data.activeNow ? "ok" : undefined}>{listQ.data.activeNow} active now</Pill> signed in and using the site or app in the last 15 minutes
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -54,6 +59,7 @@ export default function Customers() {
           />
         </span>
         <ChipDropdown ariaLabel="Status" options={[{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "blocked", label: "Blocked" }]} value={filters.status} onChange={(v) => set("status", v)} />
+        <ChipDropdown ariaLabel="Activity" options={[{ value: "", label: "Any activity" }, { value: "15", label: "Active now (15 min)" }, { value: "60", label: "Last hour" }, { value: "1440", label: "Today (24 h)" }, { value: "10080", label: "This week" }]} value={filters.activeWithin} onChange={(v) => set("activeWithin", v)} />
       </div>
 
       <Card tight>
@@ -102,6 +108,11 @@ export default function Customers() {
                   key: "lastOrderAt",
                   label: "Last order",
                   render: (row) => <span className="muted">{row.lastOrderAt ? when(row.lastOrderAt) : "Never"}</span>,
+                },
+                {
+                  key: "lastActiveAt",
+                  label: "Last active",
+                  render: (row) => <span className="muted">{row.lastActiveAt ? when(row.lastActiveAt) : "—"}</span>,
                 },
                 {
                   key: "walletBalance",

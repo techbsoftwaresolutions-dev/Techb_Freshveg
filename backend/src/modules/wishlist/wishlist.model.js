@@ -27,4 +27,4 @@ const wishlistSchema = new mongoose.Schema(
 
 wishlistSchema.index({ "items.product": 1 });
 
-module.exports = mongoose.model("Wishlist", wishlistSchema);
+module.exports = mongoose.models.Wishlist || mongoose.model("Wishlist", wishlistSchema);

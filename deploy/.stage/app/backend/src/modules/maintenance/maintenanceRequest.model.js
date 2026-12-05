@@ -90,4 +90,4 @@ maintenanceRequestSchema.pre("save", function totalCosts(next) {
   next();
 });
 
-module.exports = mongoose.model("MaintenanceRequest", maintenanceRequestSchema);
+module.exports = mongoose.models.MaintenanceRequest || mongoose.model("MaintenanceRequest", maintenanceRequestSchema);

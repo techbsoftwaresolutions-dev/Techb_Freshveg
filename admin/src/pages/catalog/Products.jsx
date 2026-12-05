@@ -1,11 +1,11 @@
 import QRCode from "qrcode";
 import Select from "../../components/Select";
-import SelectMenu from "../../components/SelectMenu";
-import { useEffect, useState } from "react";
+import MultiSelect from "../../components/MultiSelect";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
-import { Banner, Card, Empty, Loading, Pagination, Pill, Switch, Table, rupees, useConfirm, ChipExpand } from "../../components/ui";
+import { Banner, Card, Empty, Loading, Pagination, Pill, Switch, Table, rupees, useConfirm } from "../../components/ui";
 
 const OFFER_LABEL = { discount: "Discount", special: "Special offer", combo: "Combo offer" };
 // QR pictures by value, kept for the page's life so the table and the Word /
@@ -46,15 +46,18 @@ export default function Products() {
 
   const [data, setData] = useState({ items: [], meta: null });
   const [roots, setRoots] = useState([]);
-  // Tab = a main (top-level) category; the dropdown then narrows to one of its
-  // sub-categories. The API gets whichever is most specific as `category`.
-  const [tab, setTab] = useState("");
+  // Ticked categories and sub-categories, in ONE shared selection: the chip at the
+  // top and the sub-category dropdown are two views of the same ticks. Ticking a
+  // category ticks everything under it; a category shows ticked when all of its
+  // sub-categories are, and half-ticked (—) when only some are.
+  const [picked, setPicked] = useState([]);
   // A search typed into the admin's topbar lands here as ?search=, so that
   // box is a real shortcut into this page rather than a decoration.
   const [filters, setFilters] = useState({
     search: searchParams.get("search") || "",
     category: "",
     status: "",
+    offer: "",
     page: 1,
   });
   const [loading, setLoading] = useState(true);
@@ -85,15 +88,49 @@ export default function Products() {
     return () => clearTimeout(timer);
   }, [filters, reloadKey]);
 
-  const pickTab = (id) => {
-    setTab(id);
-    setFilters((f) => ({ ...f, category: id, page: 1 }));
+  const tree = useMemo(() => buildTree(roots), [roots]);
+  const ticked = useMemo(() => new Set(picked), [picked]);
+  const partial = (id) => !ticked.has(id) && (tree.descendants.get(id) || []).some((d) => ticked.has(d));
+
+  const commit = (next) => {
+    setPicked([...next]);
+    // The API gets the biggest ticked branches: a ticked category covers its whole subtree.
+    const ids = [];
+    const walk = (nodes) => {
+      for (const n of nodes) {
+        if (next.has(n.id)) ids.push(n.id);
+        else walk(n.children || []);
+      }
+    };
+    walk(roots);
+    setFilters((f) => ({ ...f, category: ids.join(","), page: 1 }));
   };
-  const subcategories = flatten(tab ? roots.find((r) => r.id === tab)?.children || [] : roots);
-  // The ticked categories. None ticked means the whole tab (or everything); the
-  // API takes them comma-joined and matches any of them, subtrees included.
-  const pickedCategories = filters.category && filters.category !== tab ? filters.category.split(",") : [];
-  const pickCategories = (ids) => set("category", ids.length ? ids.join(",") : tab);
+  const toggleNode = (id, on) => {
+    const next = new Set(picked);
+    for (const x of [id, ...(tree.descendants.get(id) || [])]) (on ? next.add(x) : next.delete(x));
+    // Parents follow their children, nearest first.
+    for (let p = tree.parentOf.get(id); p; p = tree.parentOf.get(p)) {
+      const kids = tree.childrenOf.get(p) || [];
+      if (kids.length && kids.every((k) => next.has(k))) next.add(p);
+      else next.delete(p);
+    }
+    commit(next);
+  };
+
+  const treeRows = treeOptions(roots).map((o) => ({ ...o, partial: partial(o.value) }));
+  const rootRows = roots.map((r) => ({ value: r.id, label: r.name, partial: partial(r.id) }));
+  const nameOf = new Map(treeRows.map((o) => [o.value, o.label]));
+  const summarize = (names, none) => (!names.length ? none : names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`);
+  // Chip: the main categories that are ticked or half-ticked. Dropdown: the branches that are ticked.
+  const chipSummary = summarize(rootRows.filter((r) => ticked.has(r.value) || r.partial).map((r) => r.label), "All categories");
+  const branchNames = [];
+  (function walkNames(nodes) {
+    for (const n of nodes) {
+      if (ticked.has(n.id)) branchNames.push(n.name);
+      else walkNames(n.children || []);
+    }
+  })(roots);
+  const subSummary = summarize(branchNames, "All sub-categories");
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: key === "page" ? value : 1 }));
 
@@ -180,7 +217,16 @@ export default function Products() {
 
       <Banner tone="error">{error}</Banner>
 
-      <ChipExpand ariaLabel="Category" options={[{ value: "", label: "All categories" }, ...roots.map((r) => ({ value: r.id, label: r.name }))]} value={tab} onChange={pickTab} />
+      <MultiSelect
+        variant="chip"
+        ariaLabel="Categories"
+        allLabel="All categories"
+        summary={chipSummary}
+        options={rootRows}
+        value={picked}
+        onToggle={toggleNode}
+        onChange={() => commit(new Set())}
+      />
 
       <div className="toolbar products-filters">
         <span className="search-field">
@@ -192,15 +238,14 @@ export default function Products() {
             onChange={(e) => set("search", e.target.value)}
           />
         </span>
-        <SelectMenu
-          multiple
-          ariaLabel="Categories"
-          value={pickedCategories}
-          onChange={pickCategories}
-          emptyLabel={tab ? "All sub-categories" : "All categories"}
-          multipleLabel={(n) => `${n} categories`}
-          searchable
-          options={subcategories.map((c) => ({ value: c.id, label: c.name, depth: c.depth }))}
+        <MultiSelect
+          ariaLabel="Sub-categories"
+          allLabel="All sub-categories"
+          summary={subSummary}
+          options={treeRows}
+          value={picked}
+          onToggle={toggleNode}
+          onChange={() => commit(new Set())}
         />
         <Select value={filters.status} onChange={(e) => set("status", e.target.value)}>
           <option value="">All statuses</option>
@@ -208,6 +253,14 @@ export default function Products() {
           <option value="draft">Draft</option>
           <option value="hidden">Hidden</option>
           <option value="archived">Archived</option>
+        </Select>
+        <Select value={filters.offer} onChange={(e) => set("offer", e.target.value)}>
+          <option value="">All offers</option>
+          <option value="any">Any offer</option>
+          <option value="none">No offer</option>
+          <option value="discount">Discount</option>
+          <option value="special">Special offer</option>
+          <option value="combo">Combo offer</option>
         </Select>
       </div>
 
@@ -537,10 +590,29 @@ function IconImagePlaceholder() {
   );
 }
 
-function flatten(nodes, depth = 0, out = []) {
+// Flattens the category tree into rows with a depth for the indent.
+function treeOptions(nodes, depth = 0, out = []) {
   for (const node of nodes) {
-    out.push({ id: node.id, name: node.name, depth });
-    if (node.children?.length) flatten(node.children, depth + 1, out);
+    out.push({ value: node.id, label: node.name, depth });
+    if (node.children?.length) treeOptions(node.children, depth + 1, out);
   }
   return out;
+}
+
+// Parent / child lookups over the category tree.
+function buildTree(roots) {
+  const parentOf = new Map();
+  const childrenOf = new Map();
+  const descendants = new Map();
+  const visit = (node, parent) => {
+    if (parent) parentOf.set(node.id, parent);
+    const kids = node.children || [];
+    childrenOf.set(node.id, kids.map((k) => k.id));
+    const all = [];
+    for (const kid of kids) all.push(kid.id, ...visit(kid, node.id));
+    descendants.set(node.id, all);
+    return all;
+  };
+  roots.forEach((r) => visit(r, null));
+  return { parentOf, childrenOf, descendants };
 }

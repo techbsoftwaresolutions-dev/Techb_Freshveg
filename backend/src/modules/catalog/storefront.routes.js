@@ -22,7 +22,21 @@ const resolveCategorySchema = (id) => memo(`schema:${id}`, 60000, () => schemaSe
 const categoryTree = (maxDepth) =>
   memo(`tree:${maxDepth}`, 60000, () => categoryService.buildTree({ status: "active", maxDepth }));
 const descendantIds = (id) => memo(`desc:${id}`, 60000, () => categoryService.descendantIds(id));
-const categoryBySlug = (slug) => memo(`cat:${slug}`, 60000, () => Category.findOne({ slug, status: "active" }));
+// A category is only reachable while it and every category above it are active.
+const categoryBySlug = (slug) =>
+  memo(`cat:${slug}`, 60000, async () => {
+    const category = await Category.findOne({ slug, status: "active" });
+    if (!category || !category.ancestors?.length) return category;
+    const live = await Category.countDocuments({ _id: { $in: category.ancestors }, status: "active" });
+    return live === category.ancestors.length ? category : null;
+  });
+// Products inside a switched-off category (or any category under one) stay out of
+// the shop's lists and search, as a `categoryPath` condition — empty when nothing is off.
+const hiddenCategoryIds = () => memo("hidden-cats", 60000, () => categoryService.hiddenCategoryIds());
+const notInHidden = async () => {
+  const ids = await hiddenCategoryIds();
+  return ids.length ? { categoryPath: { $nin: ids } } : {};
+};
 
 const { infoFor: deliveryTimeInfo, afterHours } = require("../stores/deliveryTime");
 // What the apps show once the cut-off has passed: { message } or null.
@@ -464,6 +478,7 @@ router.get(
     const storeFor = resolveStore(req);
     storeFor.catch(() => {}); // awaited below; a failure surfaces there
     storeFor.then(cardData).catch(() => {}); // warm the card snapshot alongside
+    const live = await notInHidden();
 
     // Product cards for a rail, before their per-store details are added.
     const cards = (query) => query.select(PRODUCT_CARD_FIELDS).lean().then((rows) => rows.map(leanToApi));
@@ -479,7 +494,7 @@ router.get(
       memo("offers", 30000, () => Offer.find({ status: "active" }).sort({ editedAt: -1, createdAt: -1 }).limit(12)).then(
         (rows) => rows.filter((o) => o.isLive())
       ),
-      cards(Product.find({ status: "active", isFeatured: true }).limit(12)),
+      cards(Product.find({ status: "active", isFeatured: true, ...live }).limit(12)),
       // One rail per top-level department, so the home screen grows by itself
       // when a new department is added.
       Category.find({ status: "active", level: 0, showInNav: true })
@@ -504,7 +519,7 @@ router.get(
           kind,
           title: OFFER_RAIL_TITLES[kind],
           products: await cards(
-            Product.find({ status: "active", "offer.kind": kind }).sort({ sortOrder: 1, createdAt: -1 }).limit(12)
+            Product.find({ status: "active", "offer.kind": kind, ...live }).sort({ sortOrder: 1, createdAt: -1 }).limit(12)
           ),
         }))
       ),
@@ -746,7 +761,7 @@ router.get(
       rx ? Brand.find({ name: rx }).distinct("_id") : [],
       rx ? Category.find({ name: rx, status: "active" }).distinct("_id") : [],
     ]);
-    const filter = { status: "active", ...attrs };
+    const filter = { status: "active", ...attrs, ...(await notInHidden()) };
 
     if (req.query.category) {
       if (!category) throw ApiError.notFound("Category not found");
@@ -838,6 +853,7 @@ router.get(
 
     // Text index first; if it returns nothing, fall back to a substring match
     // so partial words ("toma") still find something.
+    const live = await notInHidden();
     const categoryList = Category.find({ status: "active", name: new RegExp(escapeRegex(term), "i") })
       .select("name slug icon")
       .limit(5)
@@ -848,7 +864,7 @@ router.get(
     try {
       result = await paginate(
         Product,
-        { status: "active", $text: { $search: term } },
+        { status: "active", $text: { $search: term }, ...live },
         req.query,
         { defaultSort: { score: { $meta: "textScore" } }, select: PRODUCT_CARD_FIELDS, lean: true }
       );
@@ -863,7 +879,7 @@ router.get(
       const rx = new RegExp(escapeRegex(term), "i");
       result = await paginate(
         Product,
-        { status: "active", $or: [{ name: rx }, { tags: rx }, { searchKeywords: rx }] },
+        { status: "active", $or: [{ name: rx }, { tags: rx }, { searchKeywords: rx }], ...live },
         req.query,
         { select: PRODUCT_CARD_FIELDS, lean: true }
       );
