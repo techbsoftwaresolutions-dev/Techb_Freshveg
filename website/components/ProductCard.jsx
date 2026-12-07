@@ -63,6 +63,11 @@ export default function ProductCard({ product }) {
         <h3 className="card-name" title={product.name}>
           {product.name}
         </h3>
+        {product.nameTa ? (
+          <span className="card-name-ta" lang="ta" title={product.nameTa}>
+            {product.nameTa}
+          </span>
+        ) : null}
       </NameWrap>
       <div className="card-meta">
         <span className="card-pack">{size}</span>

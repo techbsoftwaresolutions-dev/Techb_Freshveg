@@ -9101,3 +9101,10 @@ span.edit-profile-photo { cursor: default; }
   .addr-item .amap-canvas { height: 280px; }
 }
 .co-areas .pincode-area[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 2px var(--brand-mist); }
+
+/* The product's Tamil name, under the English one (card and product page). */
+.card-name-ta {
+  display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.35; height: 1.35em;
+  color: var(--text-muted, #5f6b5a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pdp-title-ta { display: block; margin-top: 2px; font-size: 0.68em; font-weight: 600; color: var(--text-muted, #5f6b5a); }

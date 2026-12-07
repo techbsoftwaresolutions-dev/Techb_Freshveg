@@ -27,6 +27,24 @@ router.use(requireAuth);
 const canView = requirePermission("catalog.view");
 const canManage = requirePermission("catalog.manage");
 
+// ---------------------------------------------------------------- translate
+
+// English → Tamil for a product name (the admin's "Tamil name" box).
+const { translateText } = require("../../core/translate");
+
+router.get(
+  "/translate",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const text = String(req.query.text || "").trim().slice(0, 200);
+    const to = /^[a-z]{2}$/.test(req.query.to || "") ? req.query.to : "ta";
+    if (!text) throw ApiError.badRequest("Nothing to translate");
+    const result = await translateText(text, to);
+    if (!result) throw new ApiError(502, "Couldn't translate right now. Type the Tamil name instead.");
+    res.json({ success: true, text: result });
+  })
+);
+
 // ---------------------------------------------------------------- attributes
 
 router.get(

@@ -51,7 +51,7 @@ router.use(optionalAuth);
 // What a customer app or the website reads. Draft products, cost prices and
 // internal notes never leave through here.
 const PRODUCT_CARD_FIELDS =
-  "name slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock variantCount defaultVariant tags isFeatured offer";
+  "name nameTa slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock variantCount defaultVariant tags isFeatured offer";
 
 /** 1 -> "1", 1.5 -> "1.5". Trailing zeroes on a shelf label read as noise. */
 function trimNumber(value) {
@@ -825,6 +825,7 @@ router.get(
         {
           $or: [
             { name: rx },
+            { nameTa: rx }, // searching in Tamil ("வெங்காயம்") finds Onion
             { tags: rx },
             { searchKeywords: rx },
             { shortDescription: rx },
