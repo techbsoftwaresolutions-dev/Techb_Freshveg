@@ -20,7 +20,10 @@ export function useApi(path, query, { refreshMs = 0, enabled = true } = {}) {
     queryFn: () => api.get(path, query, { force: true }),
     enabled,
     placeholderData: keepPreviousData,
-    refetchInterval: refreshMs ? () => (document.hidden ? false : refreshMs) : false,
+    // On the server (rendering the page) there is no `document`: no polling there.
+    refetchInterval: refreshMs
+      ? () => (typeof document === "undefined" || document.hidden ? false : refreshMs)
+      : false,
   });
   return {
     data: q.data,

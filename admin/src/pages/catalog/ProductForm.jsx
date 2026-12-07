@@ -16,6 +16,7 @@ import { toast } from "../../components/Toaster";
 
 const emptyProduct = {
   name: "",
+  nameTa: "", // Tamil name, translated from the name
   category: "",
   brand: "",
   shortDescription: "",
@@ -63,6 +64,7 @@ function duplicateOf({ product, variants }) {
   const copy = {
     ...emptyProduct,
     name: product.name,
+    nameTa: product.nameTa || "",
     category: product.category?.id || product.category,
     brand: product.brand?.id || product.brand || "",
     shortDescription: product.shortDescription || "",
@@ -249,6 +251,7 @@ export default function ProductForm() {
   function buildPayload(publish, raw = false) {
     return {
       name: product.name,
+      nameTa: (product.nameTa || "").trim(),
       category: product.category,
       brand: product.brand || null,
       shortDescription: product.shortDescription,
@@ -532,6 +535,15 @@ export default function ProductForm() {
                   placeholder="e.g. Tomato"
                 />
               </Field>
+              <TamilName
+                name={product.name}
+                value={product.nameTa || ""}
+                onChange={(nameTa) => setProduct((p) => ({ ...p, nameTa }))}
+                disabled={!editable}
+              />
+            </div>
+
+            <div className="grid cols-2">
               <Field label={<>Category<Req /></>} error={formErrors.category}>
                 <SelectMenu
                   value={product.category}
@@ -554,6 +566,9 @@ export default function ProductForm() {
                   options={brands.map((b) => ({ value: b.id, label: b.name }))}
                 />
               </Field>
+            </div>
+
+            <div className="grid">
               <Field label="Tags">
                 <input
                   type="text"
@@ -1532,4 +1547,83 @@ function flatten(nodes, depth = 0, out = []) {
     if (node.children?.length) flatten(node.children, depth + 1, out);
   }
   return out;
+}
+
+// "Tamil name", next to the product name: translated automatically as the
+// English name is typed (Onion → வெங்காயம்). Once the admin types their own
+// Tamil name it is left alone; "Translate again" brings the automatic one back.
+function TamilName({ name, value, onChange, disabled }) {
+  const [state, setState] = useState(""); // "" | "busy" | "error"
+  const typed = useRef(false); // the admin wrote it themselves
+  const lastName = useRef(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  async function translate(text) {
+    const english = text.trim();
+    if (!english) return;
+    setState("busy");
+    try {
+      const { text: tamil } = await api.get("/catalog/translate", { text: english, to: "ta" });
+      if (lastName.current === text) {
+        onChangeRef.current(tamil);
+        setState("");
+      }
+    } catch {
+      if (lastName.current === text) setState("error");
+    }
+  }
+
+  // Follow the English name (a short pause after typing). An existing
+  // product's saved Tamil name is kept; an empty one is filled in.
+  useEffect(() => {
+    const first = lastName.current === null;
+    lastName.current = name;
+    if (disabled || typed.current || !name.trim()) return undefined;
+    if (first && value) return undefined;
+    const t = setTimeout(() => translate(name), first ? 0 : 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, disabled]);
+
+  return (
+    <Field
+      label={
+        <span className="ta-name-label">
+          Tamil name <span className="faint">(தமிழ்)</span>
+          {!disabled && name.trim() ? (
+            <button
+              type="button"
+              className="ta-name-again"
+              onClick={() => {
+                typed.current = false;
+                lastName.current = name;
+                translate(name);
+              }}
+              disabled={state === "busy"}
+            >
+              {state === "busy" ? "Translating…" : "↻ Translate again"}
+            </button>
+          ) : null}
+        </span>
+      }
+      help={
+        state === "error"
+          ? "Couldn't translate right now — type the Tamil name, or try again."
+          : ""
+      }
+    >
+      <input
+        type="text"
+        lang="ta"
+        value={value}
+        onChange={(e) => {
+          typed.current = e.target.value.trim() !== "";
+          onChange(e.target.value);
+        }}
+        disabled={disabled}
+        placeholder={state === "busy" ? "Translating…" : "e.g. தக்காளி"}
+      />
+    </Field>
+  );
 }
