@@ -33,6 +33,8 @@ const EVENTS = [
   // for an order placed after the cut-off.
   "DELIVERY_TIME_SET",
   "AFTER_HOURS_ORDER",
+  // The morning of an after-hours order: "it's being packed, arriving by 7 am".
+  "MORNING_DELIVERY_REMINDER",
 
   // Automated rules.
   "ABANDONED_CART_1",

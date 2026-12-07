@@ -16,6 +16,7 @@ import PromoShopLink from "@/components/PromoShopLink";
 import FlashDeal from "@/components/FlashDeal";
 import TrustStrip from "@/components/TrustStrip";
 import AppDownload from "@/components/AppDownload";
+import AfterHoursBanner from "@/components/AfterHoursBanner";
 
 // Flip to true to bring the left department sidebar back on the homepage —
 // see the comment beside its render call for what else that involves.
@@ -88,6 +89,7 @@ export default async function HomePage() {
         ) : null}
 
         <div className="home-main">
+          <AfterHoursBanner />
           <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
 
           {/* Departments as tiles — the one grid a returning shopper scans

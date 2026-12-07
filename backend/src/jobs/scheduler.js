@@ -13,6 +13,9 @@ const JOBS = [
   // Online orders left unpaid for an hour are cancelled (stock goes back).
   { name: "unpaidOrders", everyMinutes: 10, run: () => require("../modules/payments/payment.service").expireUnpaidOrders() },
   { name: "qrPayments", everyMinutes: 1, run: () => require("../modules/payments/payment.service").sweepOpenQrPayments() },
+  // Orders taken after the cut-off: an hour before the morning run the
+  // customer is reminded ("arriving by 7:00 am") and the owner gets the list.
+  { name: "morningDeliveryReminders", everyMinutes: 5, run: () => require("../modules/orders/order.service").morningReminders() },
   { name: "abandonedCarts", everyMinutes: 15, run: rules.abandonedCarts },
   { name: "wishlistWatches", everyMinutes: 60, run: rules.wishlistWatches },
   // "Notify me" on out-of-stock items: tell customers once it is back.

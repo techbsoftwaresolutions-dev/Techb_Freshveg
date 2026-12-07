@@ -152,6 +152,8 @@ function OrderDetail() {
     url.searchParams.delete("placed");
     url.searchParams.delete("paid");
     window.history.replaceState(window.history.state, "", url.pathname + (url.search || ""));
+    // The delivery-time message (e.g. "tomorrow morning at 7:00 am") follows in a moment.
+    window.dispatchEvent(new Event("order:placed"));
   }, [justPlaced]);
 
   const [tracking, setTracking] = useState(null);
@@ -381,6 +383,25 @@ function OrderDetail() {
               ) : null}
             </div>
           </div>
+
+          {tracking.etaOption === "next_morning" && !CLOSED.includes(tracking.status) && tracking.expectedBy ? (
+            <div className="after-hours-banner compact order-morning-note" role="note">
+              <span className="after-hours-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v2M5.6 5.6l1.4 1.4M3 12h2M19 12h2M17 7l1.4-1.4" />
+                  <path d="M7 16a5 5 0 0 1 10 0" />
+                  <path d="M3 20h18" />
+                </svg>
+              </span>
+              <div className="after-hours-text">
+                <strong>
+                  Early-morning delivery ·{" "}
+                  {new Date(tracking.expectedBy).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}
+                </strong>
+                <span>{tracking.etaReason || "Your order came in after the day's last delivery run, so it will be packed fresh and delivered first thing in the morning."}</span>
+              </div>
+            </div>
+          ) : null}
 
           {tracking.otp ? (
             <div className="otp-card">

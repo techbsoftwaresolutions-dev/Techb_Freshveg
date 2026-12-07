@@ -26,8 +26,10 @@ async function tellOpenOrders(store, key) {
   const orderService = require("../orders/order.service");
   const open = await Order.find({
     store: store._id,
-    status: { $nin: FINISHED },
-    "delivery.etaOption": { $ne: key },
+    // Unpaid orders hear nothing yet; orders taken after the cut-off keep
+    // their early-morning promise.
+    status: { $nin: [...FINISHED, "PAYMENT_PENDING"] },
+    "delivery.etaOption": { $nin: [key, "next_morning"] },
   }).limit(500);
   for (const order of open) {
     await orderService.setDeliveryTime(order, key, store.settings).catch((err) => console.warn("[store] notice:", err.message));
@@ -52,6 +54,18 @@ function syncAreas(body) {
         ...(Number.isInteger(charge) && charge >= 0 ? { deliveryCharge: charge } : {}),
         // Order value from which delivery to this area is free (whole paise, above zero).
         ...(Number.isInteger(above) && above > 0 ? { freeAbove: above } : {}),
+        // Where the area is on the map: [lat, lng].
+        ...(Array.isArray(r?.point) &&
+        r.point.length === 2 &&
+        r.point.every((n) => Number.isFinite(Number(n))) &&
+        Math.abs(Number(r.point[0])) <= 90 &&
+        Math.abs(Number(r.point[1])) <= 180
+          ? { point: [Number(r.point[0]), Number(r.point[1])] }
+          : {}),
+        // How far around that point the area reaches, in metres (50 m – 10 km).
+        ...(Number.isFinite(Number(r?.radius)) && Number(r.radius) >= 50 && Number(r.radius) <= 10000
+          ? { radius: Math.round(Number(r.radius)) }
+          : {}),
       };
     })
     .filter((r) => /^\d{6}$/.test(r.pincode) && r.area && (!served || served.includes(r.pincode)))

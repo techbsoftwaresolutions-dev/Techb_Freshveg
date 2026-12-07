@@ -416,6 +416,21 @@ router.get(
       // The area this pincode stands for, when the admin has named it.
       areas: (store.pincodeAreas || []).filter((r) => r.pincode === pincode).map((r) => r.area),
       area: (store.pincodeAreas || []).find((r) => r.pincode === pincode)?.area || "",
+      // Where each area is on the map ([lat, lng]), where the admin set it.
+      areaPoints: Object.fromEntries(
+        (store.pincodeAreas || [])
+          .filter((r) => r.pincode === pincode && Array.isArray(r.point) && r.point.length === 2)
+          .map((r) => [r.area, [r.point[0], r.point[1]]])
+      ),
+      // How far each area reaches around its point (metres), where the admin set it.
+      areaRadius: Object.fromEntries(
+        (store.pincodeAreas || [])
+          .filter((r) => r.pincode === pincode && Number.isFinite(r.radius) && r.radius > 0)
+          .map((r) => [r.area, r.radius])
+      ),
+      storePoint: Array.isArray(store.location?.coordinates) && store.location.coordinates.length === 2
+        ? [store.location.coordinates[1], store.location.coordinates[0]]
+        : null,
       // Per-area delivery charge where the admin set one (paise; 0 = free).
       areaCharges: Object.fromEntries(
         (store.pincodeAreas || [])
@@ -437,6 +452,24 @@ router.get(
       deliveryTime: deliveryTimeInfo(store.settings).key,
       deliveryTimeLabel: afterHoursOf(store.settings) ? "Tomorrow morning" : deliveryTimeInfo(store.settings).label,
       afterHours: afterHoursOf(store.settings),
+    });
+  })
+);
+
+// The website's "ordering after the cut-off" banner: tiny, so it can be
+// re-checked every minute and appear (or go) right at the cut-off time.
+router.get(
+  "/after-hours",
+  asyncHandler(async (req, res) => {
+    const store = await resolveStore(req);
+    if (!store) return res.json({ success: true, afterHours: null });
+    const info = afterHours(store.settings);
+    res.json({
+      success: true,
+      isOpen: store.isOpenNow(),
+      afterHours: info
+        ? { when: info.when, message: info.reason, cutoff: info.cutoff, morning: info.morning }
+        : null,
     });
   })
 );

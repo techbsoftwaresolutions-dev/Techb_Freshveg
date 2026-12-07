@@ -1,4 +1,5 @@
 import Select from "../../components/Select";
+import AreaRadiusMap from "../../components/AreaRadiusMap";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
@@ -268,7 +269,8 @@ export function StoreFormPage() {
                 defaultArea: draft.defaultArea || "",
                 settings: draft.settings,
               });
-              return `/settings/stores?saved=${encodeURIComponent(draft.name)}`;
+              // Stay on the store's page: areas and radii are tuned a few at a time.
+              return { stay: `${draft.name} saved` };
             })
           }
         />
@@ -517,6 +519,34 @@ function StoreModal({ value, saving, onClose, onSave }) {
         const { freeAbove, ...rest } = r;
         const rupees = text === "" ? null : Math.max(0, Math.round(Number(text)));
         return rupees === null || Number.isNaN(rupees) || rupees === 0 ? rest : { ...rest, freeAbove: rupees * 100 };
+      }),
+    }));
+  // Where the area is: "12.7469, 77.8395" (as copied from Google Maps). The
+  // website's checkout shows it on the map, and a delivery pin within 1.5 km of
+  // it counts as this area. Blank = found by its name instead.
+  const setAreaPoint = (index, text) =>
+    setForm((f) => ({
+      ...f,
+      pincodeAreas: (f.pincodeAreas || []).map((r, i) => {
+        if (i !== index) return r;
+        const { point, ...rest } = r;
+        const nums = String(text || "").match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+        const ok = nums.length === 2 && Math.abs(nums[0]) <= 90 && Math.abs(nums[1]) <= 180;
+        return ok ? { ...rest, point: nums } : rest;
+      }),
+    }));
+  // How far the area reaches around its location, in metres. Blank = 1500 m.
+  // Any number while typing (so "750" can be typed through "7" and "75");
+  // kept between 50 m and 10 km once the box is left.
+  const setAreaRadius = (index, text, { final = false } = {}) =>
+    setForm((f) => ({
+      ...f,
+      pincodeAreas: (f.pincodeAreas || []).map((r, i) => {
+        if (i !== index) return r;
+        const { radius, ...rest } = r;
+        const m = text === "" ? null : Math.round(Number(text));
+        if (m === null || Number.isNaN(m) || m <= 0) return rest;
+        return { ...rest, radius: final ? Math.min(10000, Math.max(50, m)) : Math.min(10000, m) };
       }),
     }));
   const renameArea = (index, name) =>
@@ -777,6 +807,37 @@ function StoreModal({ value, saving, onClose, onSave }) {
                                   aria-label={`Free delivery above, for ${entry.area}`}
                                 />
                               </label>
+                              {/* Where the area is on the map — paste "lat, lng" from Google Maps. */}
+                              <label className={`pin-area-fee${entry.point ? " free" : ""}`} title="Area location for the checkout map — paste “lat, lng” from Google Maps. Blank = found by name.">
+                                <small className="pin-fee-label">Location</small>
+                                <span>📍</span>
+                                <input
+                                  key={`${index}:${entry.point ? entry.point.join(",") : ""}`}
+                                  type="text"
+                                  placeholder="lat, lng"
+                                  style={{ width: 130 }}
+                                  defaultValue={entry.point ? entry.point.join(", ") : ""}
+                                  onBlur={(e) => setAreaPoint(index, e.target.value)}
+                                  aria-label={`Map location for ${entry.area}`}
+                                />
+                              </label>
+                              {/* How far around the location the area reaches. */}
+                              <label className={`pin-area-fee${entry.radius ? " free" : ""}`} title="How far the area reaches around its location, in metres. Blank = 1500 m.">
+                                <small className="pin-fee-label">Radius</small>
+                                <input
+                                  type="number"
+                                  min="50"
+                                  max="10000"
+                                  step="50"
+                                  inputMode="numeric"
+                                  placeholder="1500"
+                                  value={entry.radius || ""}
+                                  onChange={(e) => setAreaRadius(index, e.target.value)}
+                                  onBlur={(e) => setAreaRadius(index, e.target.value, { final: true })}
+                                  aria-label={`Area radius in metres for ${entry.area}`}
+                                />
+                                <span>m</span>
+                              </label>
                               <span className="pick-chip on static pin-chip">{entry.pincode}</span>
                               <button type="button" className="pin-area-remove" aria-label={`Remove ${entry.area}`} onClick={() => removeArea(entry)}>
                                 ×
@@ -795,6 +856,22 @@ function StoreModal({ value, saving, onClose, onSave }) {
                             </div>
                           ))}
                       </div>
+                    ) : null}
+                    {areaEntries.length ? (
+                      <AreaRadiusMap
+                        areas={areaEntries.filter((r) => form.servicePincodes.includes(r.pincode))}
+                        focus={focusEntry?.area || ""}
+                        near={
+                          Array.isArray(form.location?.coordinates) && form.location.coordinates.length === 2
+                            ? [form.location.coordinates[1], form.location.coordinates[0]]
+                            : null
+                        }
+                        // "Use this location": copy the spot found by name into the area's Location box.
+                        onUseLocation={(name, point) => {
+                          const i = areaEntries.findIndex((r) => r.area === name);
+                          if (i >= 0) setAreaPoint(i, `${point[0]}, ${point[1]}`);
+                        }}
+                      />
                     ) : null}
                   </div>
                 ) : null}

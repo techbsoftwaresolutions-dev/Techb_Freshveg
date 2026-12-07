@@ -91,6 +91,24 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
     throw ApiError.conflict(`${store.name} does not deliver to ${address.pincode}`);
   }
 
+  // Where the admin has named the areas served inside this pincode, only
+  // those areas are delivered to. The area is the one the address mentions
+  // ("near Hosur Bastand"), else the one saved on it, else the location the
+  // shopper set in the app. None of them, or one not served: not delivered.
+  const pinAreas = (store.pincodeAreas || []).filter((r) => r.pincode === address.pincode).map((r) => r.area);
+  const { findArea, addressText } = require("../../core/areaMatch");
+  const chosenArea =
+    (pinAreas.length && findArea(addressText(address), pinAreas)) ||
+    address.area ||
+    require("../../core/requestContext").current().area ||
+    "";
+  if (pinAreas.length && !pinAreas.includes(chosenArea)) {
+    throw ApiError.conflict(
+      `Sorry, we can't deliver to your location. In ${address.pincode} we deliver only to ${pinAreas.join(", ")}.`,
+      { reason: "area_not_served", areas: pinAreas }
+    );
+  }
+
   const summary = await cartService.summarise(cart, { paymentMethod });
 
   if (!summary.items.length) throw ApiError.badRequest("Your cart is empty");
@@ -189,6 +207,7 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
         contactPhone: address.contactPhone || customer.phone,
         line1: address.line1, line2: address.line2, landmark: address.landmark,
         city: address.city, state: address.state, pincode: address.pincode,
+        area: pinAreas.includes(chosenArea) ? chosenArea : "",
         location: address.location,
       },
       slot: slot || cart.deliverySlot,
@@ -270,14 +289,32 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
   // (15 min, 30 min, 1 hour, next day or a name the admin added). Sent after
   // the confirmation so it reads as the last word. It also stamps the order,
   // so tracking shows the same promise.
-  try {
-    if (afterHoursInfo) await tellAfterHours(order, afterHoursInfo);
-    else await setDeliveryTime(order, require("../stores/deliveryTime").infoFor(store.settings).key, store.settings);
-  } catch (err) {
-    console.warn("[order] delivery time notice:", err.message);
+  // An online order that is not paid yet is only stamped now (so its page
+  // already says "tomorrow morning"); the customer hears about it once the
+  // payment lands (see PAYMENT_CONFIRMED in transition) — never "confirmed"
+  // for an order that was not paid.
+  if (awaitsOnlinePayment) {
+    if (afterHoursInfo) await stampAfterHours(order, afterHoursInfo).catch(() => {});
+  } else {
+    await promiseDelivery(order, store);
   }
 
   return order;
+}
+
+// Tells the customer when the order will arrive: early next morning when it
+// came in after the cut-off, otherwise the store's Delivery time.
+async function promiseDelivery(order, store) {
+  try {
+    const dt = require("../stores/deliveryTime");
+    store = store || (await Store.findById(order.store));
+    if (!store) return;
+    const info = dt.afterHours(store.settings);
+    if (info) await tellAfterHours(order, info);
+    else await setDeliveryTime(order, dt.infoFor(store.settings).key, store.settings);
+  } catch (err) {
+    console.warn("[order] delivery time notice:", err.message);
+  }
 }
 
 // The only way an order's status changes. Guards the move against the state
@@ -408,6 +445,10 @@ async function transition(order, to, actor = {}, note = "") {
       { status: "converted", convertedOrder: order._id, pendingOrder: null }
     );
     await announce(order, "ORDER_PLACED");
+    // The delivery promise ("tomorrow morning at 7 am" after the cut-off)
+    // is worked out now that it is a real order, so the owner's alert below
+    // already carries it.
+    await promiseDelivery(order);
     notifyOwnerNewOrder(order).catch(() => {});
   }
   if (!silent) await announce(order, to);
@@ -508,29 +549,64 @@ async function announceDeliveryPartner(order) {
   );
 }
 
+// The owner's WhatsApp number, or null while WhatsApp is not set up.
+async function ownerWhatsApp() {
+  let settings = null;
+  const mongoose = require("mongoose");
+  if (mongoose.connection.readyState === 1) {
+    try {
+      const Settings = require("../settings/settings.model");
+      settings = await Settings.load();
+    } catch {
+      // In dev/demo or if settings not yet seeded
+    }
+  }
+
+  const callmebotKey = process.env.CALLMEBOT_API_KEY || "";
+  const isWhatsAppOn =
+    settings?.notifications?.channels?.whatsapp ||
+    process.env.WHATSAPP_DRY_RUN === "true" ||
+    (callmebotKey.trim() !== "" && !callmebotKey.includes("←") && !callmebotKey.includes("paste"));
+  if (!isWhatsAppOn) return null;
+  return settings?.notifications?.ownerWhatsApp || process.env.OWNER_WHATSAPP_NUMBER || "+919003597158";
+}
+
+// "7:00 am" in India time.
+const istClock = (date) =>
+  new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toLowerCase();
+
+// The morning reminder to the owner: the after-hours orders that go out in
+// the coming morning run, so packing can start on time.
+async function notifyOwnerMorningRun(orders) {
+  if (!orders.length) return;
+  try {
+    const ownerPhone = await ownerWhatsApp();
+    if (!ownerPhone) return;
+    const channels = require("../notifications/channels");
+    const by = istClock(orders[0].delivery.expectedBy);
+    const lines = orders
+      .slice(0, 15)
+      .map((o) => `• #${o.code} · ${o.customerSnapshot?.name || "Customer"} · ₹${((o.pricing?.total || 0) / 100).toFixed(0)}${o.payment?.method === "cod" ? " (COD)" : ""}`)
+      .join("\n");
+    await channels.whatsapp(
+      {
+        event: "OWNER_MORNING_RUN",
+        title: `🌅 FreshVeg - ${orders.length} morning deliver${orders.length === 1 ? "y" : "ies"} due by ${by}`,
+        body: `Orders placed after last night's cut-off — please pack and dispatch:\n${lines}${orders.length > 15 ? `\n…and ${orders.length - 15} more` : ""}\n\n🔗 Admin Link: http://localhost:5180/orders`,
+      },
+      { phone: ownerPhone }
+    );
+  } catch (err) {
+    console.warn("[order] notifyOwnerMorningRun error:", err.message);
+  }
+}
+
 // Sends owner-tailored WhatsApp notifications on key order lifecycle stages
 async function notifyOwnerStatusUpdate(order, status) {
   try {
     const channels = require("../notifications/channels");
-    let settings = null;
-    const mongoose = require("mongoose");
-    if (mongoose.connection.readyState === 1) {
-      try {
-        const Settings = require("../settings/settings.model");
-        settings = await Settings.load();
-      } catch {
-        // In dev/demo or if settings not yet seeded
-      }
-    }
-
-    const callmebotKey = process.env.CALLMEBOT_API_KEY || "";
-    const isWhatsAppOn =
-      settings?.notifications?.channels?.whatsapp ||
-      process.env.WHATSAPP_DRY_RUN === "true" ||
-      (callmebotKey.trim() !== "" && !callmebotKey.includes("←") && !callmebotKey.includes("paste"));
-    if (!isWhatsAppOn) return;
-
-    const ownerPhone = settings?.notifications?.ownerWhatsApp || process.env.OWNER_WHATSAPP_NUMBER || "+919003597158";
+    const ownerPhone = await ownerWhatsApp();
+    if (!ownerPhone) return;
     const isCOD = order.payment?.method === "cod";
     const totalFormatted = `₹${((order.pricing?.total || 0) / 100).toFixed(0)}`;
     const customerName = order.customerSnapshot?.name || "Customer";
@@ -575,7 +651,9 @@ ${itemsSummary || "• Order items"}
 
 💰 Payment Amount: ${totalFormatted}
 💳 Payment Mode: ${paymentModeText}
-⏱️ To Deliver In: ~${minsToDeliver} mins
+${order.delivery?.etaOption === "next_morning" && order.delivery?.expectedBy
+  ? `🌅 Deliver: Morning run, by ${istClock(order.delivery.expectedBy)} (placed after cut-off)`
+  : `⏱️ To Deliver In: ~${minsToDeliver} mins`}
 📦 Status: ⏳ NOT DELIVERED (Pending)
 
 👤 Customer: ${customerName} (📞 ${customerPhone})
@@ -619,7 +697,7 @@ const notifyOwnerNewOrder = (order) => notifyOwnerStatusUpdate(order, "ORDER_CON
 // sends them (an admin can reword them afterwards like any other).
 const NotificationTemplate = require("../notifications/notificationTemplate.model");
 const deferredTemplates = require("../../seed/notificationTemplates").filter((tpl) =>
-  ["ITEMS_DELAYED", "DELAYED_ITEMS_DELIVERED", "DELIVERY_TIME_SET", "AFTER_HOURS_ORDER"].includes(tpl.event)
+  ["ITEMS_DELAYED", "DELAYED_ITEMS_DELIVERED", "DELIVERY_TIME_SET", "AFTER_HOURS_ORDER", "MORNING_DELIVERY_REMINDER"].includes(tpl.event)
 );
 
 const shortDate = (date) =>
@@ -668,12 +746,17 @@ async function ensureTemplate(event) {
 
 // An order placed after the cut-off: confirmed now, delivered early next
 // morning, and the customer is told why.
-async function tellAfterHours(order, info) {
+async function stampAfterHours(order, info) {
   order.delivery.expectedBy = info.expectedBy;
   order.delivery.etaOption = "next_morning";
   order.delivery.etaLabel = info.label;
+  order.delivery.etaReason = info.reason;
   order.delivery.etaSetAt = new Date();
   await order.save();
+}
+
+async function tellAfterHours(order, info) {
+  await stampAfterHours(order, info);
   await ensureTemplate("AFTER_HOURS_ORDER");
   await notificationService.notify(order.customer, "AFTER_HOURS_ORDER", {
     code: order.code,
@@ -682,6 +765,62 @@ async function tellAfterHours(order, info) {
     when: info.when,
     reason: info.reason,
   });
+}
+
+// The morning after: an hour before the morning run, every after-hours order
+// that has not left yet gets a "good morning, it's being packed, arriving by
+// 7:00 am" (push, SMS, in-app — which the website shows too), and the owner
+// gets one WhatsApp listing that morning's orders. Each order is reminded once.
+const MORNING_REMINDER_LEAD_MIN = 60;
+const BEFORE_DISPATCH = [
+  "ORDER_PLACED", "PAYMENT_CONFIRMED", "ORDER_CONFIRMED", "ORDER_ACCEPTED",
+  "PICKING", "PACKING", "READY_FOR_PICKUP", "ASSIGNED_TO_DELIVERY",
+];
+
+// The after-hours orders due in the coming (or current) morning run.
+function morningRunFilter(now = new Date()) {
+  return {
+    "delivery.etaOption": "next_morning",
+    status: { $in: BEFORE_DISPATCH },
+    "delivery.expectedBy": {
+      $gte: new Date(now.getTime() - 3 * 3600000),
+      $lte: new Date(now.getTime() + MORNING_REMINDER_LEAD_MIN * 60000),
+    },
+  };
+}
+
+async function morningReminders(now = new Date()) {
+  const due = await Order.find({ ...morningRunFilter(now), "delivery.morningReminderAt": null })
+    .sort({ "delivery.expectedBy": 1 })
+    .limit(200);
+  if (!due.length) return { reminded: 0 };
+
+  await ensureTemplate("MORNING_DELIVERY_REMINDER");
+  const sent = [];
+  for (const order of due) {
+    // Claimed first, so two sweeps can never remind the same order twice.
+    const claim = await Order.updateOne(
+      { _id: order._id, "delivery.morningReminderAt": null },
+      { $set: { "delivery.morningReminderAt": now } }
+    );
+    if (!claim.modifiedCount) continue;
+    await notificationService.notify(order.customer, "MORNING_DELIVERY_REMINDER", {
+      code: order.code,
+      orderId: order._id.toString(),
+      items: itemSummary(order),
+      time: istClock(order.delivery.expectedBy),
+    });
+    sent.push(order);
+  }
+
+  const byStore = new Map();
+  for (const order of sent) {
+    const key = String(order.store);
+    byStore.set(key, [...(byStore.get(key) || []), order]);
+  }
+  for (const orders of byStore.values()) await notifyOwnerMorningRun(orders);
+
+  return { reminded: sent.length };
 }
 
 // Tells the customer when to expect the order and records it as the order's
@@ -699,6 +838,7 @@ async function setDeliveryTime(order, optionKey, settings) {
   order.delivery.expectedBy = expectedBy;
   order.delivery.etaOption = choice.key;
   order.delivery.etaLabel = choice.label;
+  order.delivery.etaReason = "";
   order.delivery.etaSetAt = new Date();
   await order.save();
 
@@ -839,6 +979,7 @@ function trackingView(order) {
     etaOption: order.delivery.etaOption || "",
     etaLabel: order.delivery.etaLabel || "",
     etaSetAt: order.delivery.etaSetAt || null,
+    etaReason: order.delivery.etaReason || "",
     partner: order.delivery.partner
       ? { name: order.delivery.partnerName, phone: order.delivery.partnerPhone }
       : null,
@@ -859,4 +1000,7 @@ module.exports = {
   nextOrderCode,
   creditRewards,
   notifyOwnerStatusUpdate,
+  morningReminders,
+  morningRunFilter,
+  MORNING_REMINDER_LEAD_MIN,
 };
