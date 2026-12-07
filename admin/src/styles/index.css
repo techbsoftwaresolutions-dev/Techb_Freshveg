@@ -3548,3 +3548,25 @@ table.data thead th.export-th { position: sticky; right: 0; z-index: 2; backgrou
 input.no-spin::-webkit-outer-spin-button,
 input.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input.no-spin { -moz-appearance: textfield; appearance: textfield; }
+
+/* Settings → Stores: live map of the delivery areas (circle = Radius). */
+.area-radius-map { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.area-radius-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.area-radius-head strong { font-size: 14px; }
+.area-radius-head .faint { font-size: 12.5px; }
+.area-radius-canvas { height: 340px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: #eef3ea; z-index: 0; position: relative; }
+.area-radius-canvas.failed { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 13px; }
+.area-radius-note { margin: 8px 0 0; font-size: 12.5px; color: var(--text-muted); }
+.leaflet-tooltip.area-radius-label { background: rgba(255, 255, 255, 0.94); color: #1b5e20; border: 1px solid #a5d6a7; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+.leaflet-tooltip.area-radius-label.on { background: #1b5e20; border-color: #1b5e20; color: #fff; }
+.leaflet-tooltip.area-radius-label::before { display: none; }
+
+.leaflet-tooltip.area-radius-label.guess { color: #e65100; border-color: #ffcc80; }
+.area-radius-guess { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.area-radius-guess li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: #fff8e1; border: 1px solid #ffe0b2; }
+
+/* "Saved" note in a form's footer, for forms that stay open after saving. */
+.form-page-saved {
+  margin-right: auto; align-self: center; padding: 6px 12px; border-radius: 999px;
+  background: var(--chip-green-bg); color: var(--chip-green-fg); font-weight: 600; font-size: 13px;
+}

@@ -383,6 +383,26 @@ router.post(
 
 // ---------------------------------------------------------------- addresses
 
+// An address may only name a delivery area the store serves in its pincode
+// (Settings → Stores → areas) — the same list Check delivery and checkout show.
+// When no area is given, the one the address text mentions is filled in.
+async function assertServedArea(pincode, area, body = {}) {
+  if (!pincode) return;
+  const Store = require("../stores/store.model");
+  const store = await Store.findOne({ status: "active", servicePincodes: String(pincode) }).select("pincodeAreas");
+  const areas = (store?.pincodeAreas || []).filter((r) => r.pincode === String(pincode)).map((r) => r.area);
+  if (!areas.length) return;
+  if (!area) {
+    const { findArea, addressText } = require("../../core/areaMatch");
+    const found = findArea(addressText(body), areas);
+    if (found) body.area = found;
+    return;
+  }
+  if (!areas.includes(area)) {
+    throw ApiError.badRequest(`Sorry, we can't deliver to ${area}. In ${pincode} we deliver only to ${areas.join(", ")}.`);
+  }
+}
+
 router.post(
   "/me/addresses",
   requireAuth,
@@ -390,6 +410,7 @@ router.post(
     const user = await User.findById(req.user.id);
     if (!user) throw ApiError.notFound("Account not found");
 
+    await assertServedArea(req.body.pincode, req.body.area, req.body);
     user.addresses.push(req.body);
     // The first address saved is the default, so checkout always has one.
     if (user.addresses.length === 1 || req.body.isDefault) {
@@ -408,6 +429,17 @@ router.patch(
     const address = user?.addresses.id(req.params.addressId);
     if (!address) throw ApiError.notFound("Address not found");
 
+    if (req.body.line1 !== undefined || req.body.landmark !== undefined || req.body.pincode !== undefined || req.body.area !== undefined) {
+      const probe = {
+        line1: req.body.line1 ?? address.line1,
+        line2: req.body.line2 ?? address.line2,
+        landmark: req.body.landmark ?? address.landmark,
+      };
+      await assertServedArea(req.body.pincode || address.pincode, req.body.area, probe);
+      if (!req.body.area && probe.area) req.body.area = probe.area;
+    }
+    // A new pincode drops an area that belonged to the old one.
+    if (req.body.pincode && req.body.pincode !== address.pincode && !("area" in req.body)) req.body.area = "";
     Object.assign(address, req.body);
     if (req.body.isDefault) user.setDefaultAddress(address._id);
     await user.save();

@@ -145,20 +145,20 @@ const PageModeContext = createContext(null);
 
 // `error` is a save failure the page itself owns (forms that used to report
 // errors through the list behind them); it shows under the page title.
-export function AsPage({ backLabel = "Back", error = "", children }) {
-  return <PageModeContext.Provider value={{ backLabel, error }}>{children}</PageModeContext.Provider>;
+export function AsPage({ backLabel = "Back", error = "", notice = "", children }) {
+  return <PageModeContext.Provider value={{ backLabel, error, notice }}>{children}</PageModeContext.Provider>;
 }
 
 export function Modal(props) {
   const page = useContext(PageModeContext);
   return page ? (
-    <ModalAsPage {...props} backLabel={page.backLabel} pageError={page.error} />
+    <ModalAsPage {...props} backLabel={page.backLabel} pageError={page.error} pageNotice={page.notice} />
   ) : (
     <ModalDialog {...props} />
   );
 }
 
-function ModalAsPage({ title, onClose, children, footer, backLabel, pageError }) {
+function ModalAsPage({ title, onClose, children, footer, backLabel, pageError, pageNotice }) {
   return (
     <PageModeContext.Provider value={null}>
       <div className="page form-page">
@@ -172,7 +172,16 @@ function ModalAsPage({ title, onClose, children, footer, backLabel, pageError })
         <section className="card form-page-card">
           <div className="card-body">{children}</div>
         </section>
-        {footer && <div className="form-page-foot">{footer}</div>}
+        {footer && (
+          <div className="form-page-foot">
+            {pageNotice ? (
+              <span className="form-page-saved" role="status">
+                ✓ {pageNotice}
+              </span>
+            ) : null}
+            {footer}
+          </div>
+        )}
       </div>
     </PageModeContext.Provider>
   );

@@ -311,9 +311,39 @@ router.get(
     const summary = req.query.view === "summary";
     const result = await paginate(Order, filter, req.query, {
       defaultSort: { placedAt: -1 },
-      ...(summary ? { select: "code customerSnapshot pricing.total status placedAt source payment.status payment.method", lean: true } : {}),
+      ...(summary ? { select: "code customerSnapshot pricing.total status placedAt source payment.status payment.method delivery.etaOption delivery.expectedBy", lean: true } : {}),
     });
     res.json({ success: true, ...result });
+  })
+);
+
+// The admin bell's "Morning deliveries": orders taken after last night's
+// cut-off that go out in the coming morning run and have not left yet.
+// `remindNow` turns true from an hour before the run, when the bell rings.
+router.get(
+  "/morning-run",
+  requirePermission("orders.view"),
+  asyncHandler(async (req, res) => {
+    const now = new Date();
+    const filter = {
+      "delivery.etaOption": "next_morning",
+      status: orderService.morningRunFilter(now).status,
+      // Anything due from three hours ago up to the next day and a half.
+      "delivery.expectedBy": { $gte: new Date(now.getTime() - 3 * 3600000), $lte: new Date(now.getTime() + 36 * 3600000) },
+    };
+    if (req.query.store) filter.store = req.query.store;
+    const items = await Order.find(filter)
+      .sort({ "delivery.expectedBy": 1 })
+      .limit(100)
+      .select("code customerSnapshot pricing.total status placedAt payment.method delivery.expectedBy")
+      .lean();
+    const first = items[0]?.delivery?.expectedBy;
+    res.json({
+      success: true,
+      items: items.map((o) => ({ ...o, id: String(o._id) })),
+      dueBy: first || null,
+      remindNow: Boolean(first && new Date(first).getTime() - now.getTime() <= orderService.MORNING_REMINDER_LEAD_MIN * 60000),
+    });
   })
 );
 

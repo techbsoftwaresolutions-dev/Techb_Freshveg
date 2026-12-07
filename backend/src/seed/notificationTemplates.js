@@ -139,6 +139,13 @@ module.exports = [
     sms: t("", "Hosur Basket: order {{code}} confirmed. Delivery {{when}}. {{reason}}"),
   },
   {
+    event: "MORNING_DELIVERY_REMINDER",
+    name: "Morning delivery reminder",
+    channels: ["push", "sms", "inapp"],
+    default: t("Good morning! Your order arrives by {{time}}", "Your order {{code}} is being packed fresh and will be delivered by {{time}} today.", "order:{{orderId}}"),
+    sms: t("", "Hosur Basket: good morning! Order {{code}} is being packed and will be delivered by {{time}} today."),
+  },
+  {
     event: "DELAYED_ITEMS_DELIVERED",
     name: "Remaining items delivered",
     channels: ["push", "inapp"],

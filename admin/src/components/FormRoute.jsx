@@ -16,6 +16,13 @@ export default function FormRoute({ load, render, backTo, backLabel }) {
   // A save failure, for forms that hand saving to the page (see `tools` below).
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
+  // "Saved" note for forms that stay open after saving (see `tools` below).
+  const [savedNote, setSavedNote] = useState("");
+  useEffect(() => {
+    if (!savedNote) return undefined;
+    const t = setTimeout(() => setSavedNote(""), 4000);
+    return () => clearTimeout(t);
+  }, [savedNote]);
 
   useEffect(() => {
     let live = true;
@@ -54,15 +61,18 @@ export default function FormRoute({ load, render, backTo, backLabel }) {
 
   // For forms whose save used to live in the list page: run the request,
   // show its error on this page, and go back once it succeeds — to the path
-  // the request returns, if it returns one.
+  // the request returns, if it returns one. A request that returns
+  // { stay: "message" } keeps the form open and shows that message instead.
   const tools = {
     saving,
     save: async (request) => {
       setSaving(true);
       setSaveError("");
+      setSavedNote("");
       try {
         const next = await request();
-        back(next);
+        if (next && typeof next === "object" && next.stay) setSavedNote(next.stay);
+        else back(next);
       } catch (err) {
         setSaveError(err.message);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -73,7 +83,7 @@ export default function FormRoute({ load, render, backTo, backLabel }) {
   };
 
   return (
-    <AsPage backLabel={backLabel} error={saveError}>
+    <AsPage backLabel={backLabel} error={saveError} notice={savedNote}>
       {render(state.data, back, tools)}
     </AsPage>
   );

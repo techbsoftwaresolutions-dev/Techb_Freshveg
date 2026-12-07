@@ -13,7 +13,14 @@ import { rupees } from "./ui";
 // the audio is "unlocked" by the first click or key press anywhere.
 
 const POLL_MS = 20000;
+const MORNING_POLL_MS = 5 * 60 * 1000;
 const SOUND_KEY = "hb.notificationSound";
+// Remembers (per day) that the morning-run reminder already rang in this browser.
+const MORNING_RANG_KEY = "hb.morningRunRang";
+
+const clock = (date) =>
+  new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toLowerCase();
+const dayKey = (date) => new Date(date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 function loadSoundPref() {
   try {
@@ -53,6 +60,8 @@ export default function NotificationBell() {
   const [lowStock, setLowStock] = useState(null);
   const [soundOn, setSoundOn] = useState(loadSoundPref);
   const [toast, setToast] = useState(null);
+  // Orders taken after last night's cut-off, due in the morning run.
+  const [morning, setMorning] = useState({ items: [], dueBy: null, remindNow: false });
 
   const box = useRef(null);
   const ctxRef = useRef(null);
@@ -128,7 +137,11 @@ export default function NotificationBell() {
             play();
             const first = added[0];
             showToast({
-              text: `New order ${first.code} · ${rupees(first.pricing?.total)}`,
+              text: `New order ${first.code} · ${rupees(first.pricing?.total)}${
+                first.delivery?.etaOption === "next_morning" && first.delivery?.expectedBy
+                  ? ` · 🌅 morning delivery by ${clock(first.delivery.expectedBy)}`
+                  : ""
+              }`,
               to: `/orders/${first.id}`,
             });
           }
@@ -153,6 +166,44 @@ export default function NotificationBell() {
       }
     }
   }, [can, play, showToast]);
+
+  // The morning run: checked every 5 minutes. From an hour before it is due
+  // the bell rings once (per day, per browser) with how many orders to pack.
+  const pollMorning = useCallback(async () => {
+    if (!can("orders.view")) return;
+    try {
+      const res = await api.get("/orders/morning-run");
+      const next = { items: res.items || [], dueBy: res.dueBy || null, remindNow: Boolean(res.remindNow) };
+      setMorning(next);
+      if (next.remindNow && next.items.length && next.dueBy) {
+        const key = dayKey(next.dueBy);
+        let rang = false;
+        try {
+          rang = window.localStorage.getItem(MORNING_RANG_KEY) === key;
+          if (!rang) window.localStorage.setItem(MORNING_RANG_KEY, key);
+        } catch {
+          // ignore
+        }
+        if (!rang) {
+          play();
+          showToast({
+            text: `🌅 ${next.items.length} morning deliver${next.items.length === 1 ? "y" : "ies"} due by ${clock(next.dueBy)} — start packing`,
+            to: "/orders",
+          });
+        }
+      }
+    } catch {
+      // Offline or signed out — try again next tick.
+    }
+  }, [can, play, showToast]);
+
+  useEffect(() => {
+    pollMorning();
+    const timer = setInterval(() => { if (!document.hidden) pollMorning(); }, MORNING_POLL_MS);
+    const onVisible = () => { if (!document.hidden) pollMorning(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, [pollMorning]);
 
   useEffect(() => {
     poll();
@@ -204,7 +255,8 @@ export default function NotificationBell() {
     if (next) play(); // a short preview, which also unlocks audio
   };
 
-  const count = fresh.length + tickets;
+  const morningDue = morning.remindNow ? morning.items.length : 0;
+  const count = fresh.length + tickets + morningDue;
 
   return (
     <div className="notif-wrap" ref={box}>
@@ -242,7 +294,10 @@ export default function NotificationBell() {
                   <span className="notif-dot" />
                   <span className="notif-text">
                     <strong>{order.code}</strong>
-                    <span className="faint">{order.customerSnapshot?.name || "Customer"}</span>
+                    <span className="faint">
+                      {order.customerSnapshot?.name || "Customer"}
+                      {order.delivery?.etaOption === "next_morning" ? " · 🌅 morning delivery" : ""}
+                    </span>
                   </span>
                   <strong>{rupees(order.pricing?.total)}</strong>
                 </button>
@@ -251,6 +306,33 @@ export default function NotificationBell() {
           ) : (
             <div className="notif-empty">No new orders</div>
           )}
+
+          {morning.items.length ? (
+            <>
+              <div className="notif-section">
+                🌅 Morning deliveries{morning.dueBy ? ` · due by ${clock(morning.dueBy)}` : ""}
+              </div>
+              {morning.items.slice(0, 6).map((order) => (
+                <button key={order.id} type="button" className="notif-item" onClick={() => go(`/orders/${order.id}`)}>
+                  <span className={`notif-dot${morning.remindNow ? " warn" : ""}`} />
+                  <span className="notif-text">
+                    <strong>{order.code}</strong>
+                    <span className="faint">
+                      {order.customerSnapshot?.name || "Customer"} · placed after cut-off
+                    </span>
+                  </span>
+                  <strong>{rupees(order.pricing?.total)}</strong>
+                </button>
+              ))}
+              {morning.items.length > 6 ? (
+                <button type="button" className="notif-item" onClick={() => go("/orders")}>
+                  <span className="notif-dot off" />
+                  <span className="notif-text">and {morning.items.length - 6} more</span>
+                  <span className="faint">›</span>
+                </button>
+              ) : null}
+            </>
+          ) : null}
 
           <div className="notif-section">Needs attention</div>
           {can("customers.view") ? (

@@ -176,6 +176,7 @@ const orderSchema = new mongoose.Schema(
         city: String,
         state: String,
         pincode: String,
+        area: String,
         location: {
           type: { type: String, enum: ["Point"], default: "Point" },
           coordinates: { type: [Number], default: undefined },
@@ -199,6 +200,10 @@ const orderSchema = new mongoose.Schema(
       etaOption: { type: String, default: "" },
       etaLabel: { type: String, default: "" },
       etaSetAt: Date,
+      // After-hours orders: why it goes out in the morning, and when the
+      // morning reminder went to the customer (so it is sent once).
+      etaReason: { type: String, default: "" },
+      morningReminderAt: Date,
 
       // Proof of delivery.
       otp: { type: String, default: "" },

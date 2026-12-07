@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { api, loadSession, saveSession } from "@/lib/client-api";
 import { makeQueryClient } from "@/lib/query-client";
 import DeliveredToast from "./DeliveredToast";
+import OrderNoticeToast from "./OrderNoticeToast";
 import BackInStockToast from "./BackInStockToast";
 
 const AuthContext = createContext(null);
@@ -323,6 +324,7 @@ export function Providers({ children }) {
           <WishlistContext.Provider value={wishlistApi}>
             {children}
             <DeliveredToast signedIn={Boolean(user)} />
+            <OrderNoticeToast signedIn={Boolean(user)} />
             <BackInStockToast signedIn={Boolean(user)} />
             {wishlistToast ? (
               <div className="wishlist-toast" role="status">

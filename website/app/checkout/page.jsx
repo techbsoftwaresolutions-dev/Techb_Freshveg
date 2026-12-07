@@ -5,12 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { storeOpen } from "@/lib/launch";
 import ComingSoonPage from "@/components/ComingSoonPage";
 import { useAuth, useCart } from "@/components/Providers";
-import AddressAreaSync from "@/components/AddressAreaSync";
+import DeliveryAreaPicker from "@/components/DeliveryAreaPicker";
 import { api } from "@/lib/client-api";
 import { rupees } from "@/lib/format";
 import { pendingCoupon, forgetCoupon } from "@/lib/pending-coupon";
 import { payWithRazorpay } from "@/lib/razorpay";
 import SavedAddresses from "@/components/SavedAddresses";
+import AfterHoursBanner from "@/components/AfterHoursBanner";
 import ScanQrDialog from "@/components/ScanQrDialog";
 import { useServiceability } from "@/lib/use-serviceability";
 
@@ -118,7 +119,12 @@ function CheckoutInner() {
   const addresses = user?.addresses || [];
   const selectedAddress = addresses.find((a) => a.id === addressId) || null;
   const pincodeServiceable = useServiceability(selectedAddress ? [selectedAddress.pincode] : []);
-  const addressUnserviceable = Boolean(selectedAddress) && pincodeServiceable(selectedAddress.pincode) === false;
+  // The delivery area inside the pincode (see DeliveryAreaPicker): only the
+  // store's listed areas can take an order.
+  const [areaStatus, setAreaStatus] = useState("loading");
+  const areaBlocked = Boolean(selectedAddress) && areaStatus !== "ok";
+  const addressUnserviceable =
+    (Boolean(selectedAddress) && pincodeServiceable(selectedAddress.pincode) === false) || areaStatus === "unserviceable";
 
   useEffect(() => {
     if (!addressId && addresses.length) {
@@ -246,7 +252,7 @@ function CheckoutInner() {
 
   // Scan QR places the order the moment it is picked (when the order is
   // ready to place), so its QR can show straight away.
-  const canPlace = Boolean(addressId) && !addressUnserviceable && summary?.meetsMinimum;
+  const canPlace = Boolean(addressId) && !addressUnserviceable && !areaBlocked && summary?.meetsMinimum;
   async function placeOrder(choice) {
     const payMethod = choice?.method || method;
     const tab = choice?.tab || upiTab;
@@ -322,6 +328,8 @@ function CheckoutInner() {
 
       {error ? <p className="notice error">{error}</p> : null}
 
+      <AfterHoursBanner />
+
       <div className="split cart">
         <div className="stack">
           <section className="panel">
@@ -337,7 +345,11 @@ function CheckoutInner() {
                 Add an address to continue.
               </p>
             ) : null}
-            <SavedAddresses selectedId={addressId} onSelect={setAddressId} />
+            <SavedAddresses
+              selectedId={addressId}
+              onSelect={setAddressId}
+              renderMap={(shown) => <DeliveryAreaPicker address={shown} onStatus={setAreaStatus} />}
+            />
           </section>
 
           <section className="panel">
@@ -460,7 +472,6 @@ function CheckoutInner() {
         <div className="sticky">
           <div className="panel">
             <h3>Order summary</h3>
-            <AddressAreaSync address={selectedAddress} />
             <div className="bill">
               <div className="bill-row">
                 <span className="label">
@@ -593,6 +604,22 @@ function CheckoutInner() {
               <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
                 Add an address to place your order.
               </p>
+            ) : addressUnserviceable || areaStatus === "outside" ? (
+              <p className="notice error" style={{ marginTop: 14, marginBottom: 0 }}>
+                Sorry, we can&apos;t deliver to your location. Move the pin into a delivery area, or choose another address.
+              </p>
+            ) : areaStatus === "unsaved" ? (
+              <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+                Tap “Save location” on the map to place your order.
+              </p>
+            ) : areaStatus === "choose" ? (
+              <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+                Select your delivery area to place your order.
+              </p>
+            ) : areaStatus === "mismatch" ? (
+              <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
+                Your pin is in a different area — select that area, or move the pin.
+              </p>
             ) : !method && !paidByWallet ? (
               <p className="notice warn" style={{ marginTop: 14, marginBottom: 0 }}>
                 Choose a payment method to place your order.
@@ -606,7 +633,7 @@ function CheckoutInner() {
 
             <button
               className="co-place"
-              disabled={!addressId || addressUnserviceable || !summary.meetsMinimum || (!method && !paidByWallet) || placing || Boolean(qrOrderId)}
+              disabled={!addressId || addressUnserviceable || areaBlocked || !summary.meetsMinimum || (!method && !paidByWallet) || placing || Boolean(qrOrderId)}
               onClick={() => placeOrder()}
             >
               <span>{qrOrderId ? "Scan the QR to pay" : placing ? "Placing order…" : method === "upi" && upiTab === "razorpay" ? "Pay & place order" : "Place order"}</span>

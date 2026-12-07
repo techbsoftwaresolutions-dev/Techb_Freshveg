@@ -16,7 +16,10 @@ const fullAddress = (a) => [a.line1, a.line2, a.landmark, a.city, a.pincode].fil
 //
 // On checkout it is controlled: `selectedId` / `onSelect` decide which address
 // the order goes to (picking one there does not change the account default).
-export default function SavedAddresses({ selectedId, onSelect }) {
+// `renderMap` (checkout) replaces the plain map under the chosen address — the
+// delivery-area chips, map and "we deliver here" line. Only while the address
+// is shown, not while it is being edited.
+export default function SavedAddresses({ selectedId, onSelect, renderMap = null }) {
   const { user, refreshUser } = useAuth();
   const addresses = user?.addresses || [];
   const controlled = typeof onSelect === "function";
@@ -121,7 +124,12 @@ export default function SavedAddresses({ selectedId, onSelect }) {
               const selected = current?.id === address.id;
               return (
                 <div key={address.id} className={`ap-item${selected ? " on" : ""}${blocked ? " blocked" : ""}`}>
-                  {blocked ? <span className="ap-unserv">Unserviceable</span> : null}
+                  {blocked ? (
+                    <>
+                      <span className="ap-unserv">Unserviceable</span>
+                      <span className="ap-break" aria-hidden="true" />
+                    </>
+                  ) : null}
                   <button type="button" className="ap-pick" disabled={blocked} onClick={() => choose(address.id)} aria-pressed={selected}>
                     <span className="ap-copy">
                       <strong>
@@ -134,7 +142,6 @@ export default function SavedAddresses({ selectedId, onSelect }) {
                         <span className="ap-phone">+91 {address.contactPhone.replace(/\D/g, "").slice(-10)}</span>
                       ) : null}
                     </span>
-                    <span className={`ap-radio${selected ? " on" : ""}`} aria-hidden="true" />
                   </button>
 
                   {confirmId === address.id ? (
@@ -155,11 +162,26 @@ export default function SavedAddresses({ selectedId, onSelect }) {
                           <path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z" />
                         </svg>
                       </button>
-                      <button type="button" className="ap-link danger" onClick={() => setConfirmId(address.id)}>
-                        Delete
+                      <button type="button" className="ap-link ap-icon danger" onClick={() => setConfirmId(address.id)} aria-label="Delete address" title="Delete address">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                          <path d="M9 3h6l1 2h4v2H4V5h4l1-2Z" />
+                          <path d="M6 9h12l-1 11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 9Zm4 2v8h1.6v-8H10Zm2.4 0v8H14v-8h-1.6Z" />
+                        </svg>
                       </button>
                     </div>
                   )}
+
+                  {/* The selection circle, last in the row. */}
+                  <button
+                    type="button"
+                    className="ap-radio-btn"
+                    disabled={blocked}
+                    onClick={() => choose(address.id)}
+                    aria-label={selected ? "Selected address" : "Deliver to this address"}
+                    aria-pressed={selected}
+                  >
+                    <span className={`ap-radio${selected ? " on" : ""}`} aria-hidden="true" />
+                  </button>
                 </div>
               );
             })}
@@ -191,7 +213,7 @@ export default function SavedAddresses({ selectedId, onSelect }) {
               ) : null}
               <span className="addr-text">{fullAddress(current)}</span>
             </div>
-            <AddressMap address={current} onSaved={refreshUser} />
+            {renderMap ? renderMap(current) : <AddressMap address={current} onSaved={refreshUser} />}
           </div>
         ) : (
           <>
