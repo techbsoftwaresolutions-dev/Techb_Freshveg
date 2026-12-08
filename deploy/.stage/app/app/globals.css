@@ -8580,7 +8580,9 @@ body:has(.auth-page) .crumbs { display: none !important; }
 /* Saved addresses: Edit is a pencil icon. */
 .ap-link.ap-icon { color: var(--brand); display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 8px; }
 .ap-link.ap-icon:hover { background: var(--brand-soft); }
-.ap-actions { align-items: center; }
+.ap-actions { align-items: center; justify-content: flex-end; gap: 6px; }
+.ap-link.ap-icon.danger { color: var(--danger); }
+.ap-link.ap-icon.danger:hover { background: var(--danger-soft); }
 
 /* ---------- New-offer popup (OfferPopup) ----------
    Shown once when the website opens, for 2 seconds, with a close button.
@@ -8921,3 +8923,188 @@ span.edit-profile-photo { cursor: default; }
 .scan-qr-placed { color: var(--brand, #1f7a3a); font-weight: 700; font-size: 14px; }
 .scan-qr-paid { color: var(--brand, #1f7a3a); font-weight: 700; font-size: 16px; }
 .scan-qr-inline { max-width: 480px; margin-left: auto; margin-right: auto; }
+
+
+/* After the store's order cut-off: "You can still order now — delivery is
+   tomorrow morning at 7:00 am". Green, friendly, not an error. Also used on
+   the order page for an early-morning order. */
+.after-hours-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #cfe6c3;
+  background: linear-gradient(100deg, #f1f9ec 0%, #e6f4dc 100%);
+  color: #24480e;
+  box-shadow: 0 4px 14px rgba(48, 90, 18, 0.08);
+}
+.after-hours-icon {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--btn-gradient, linear-gradient(100deg, #305a12 0%, #547f1a 55%, #6c961e 100%));
+}
+.after-hours-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.after-hours-text strong { font-size: 15px; font-weight: 700; line-height: 1.35; }
+.after-hours-text span { font-size: 13px; line-height: 1.45; color: #3d6022; }
+.after-hours-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #cfe6c3;
+  color: #305a12;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.after-hours-banner.compact { padding: 11px 14px; gap: 12px; }
+.after-hours-banner.compact .after-hours-icon { flex-basis: 34px; width: 34px; height: 34px; }
+.after-hours-banner.compact .after-hours-icon svg { width: 18px; height: 18px; }
+.after-hours-banner.compact .after-hours-text strong { font-size: 14px; }
+.order-morning-note { margin: 0 0 14px; }
+@media (max-width: 720px) {
+  .after-hours-banner { padding: 12px; gap: 10px; border-radius: 12px; }
+  .after-hours-icon { flex-basis: 34px; width: 34px; height: 34px; }
+  .after-hours-text strong { font-size: 13.5px; }
+  .after-hours-text span { font-size: 12px; }
+  .after-hours-pill { display: none; }
+}
+
+/* Delivery-time messages (after-hours confirmation, morning reminder) sit
+   below the order page's own status toast rather than on top of it. */
+.placed-toast.order-notice-toast { top: 100px; }
+@media (max-width: 720px) {
+  .placed-toast.order-notice-toast { top: calc(92px + env(safe-area-inset-top)); }
+}
+
+
+/* Checkout: "Choose your delivery area" — the same areas as Check delivery.
+   Only listed areas can order; anything else says so plainly. */
+.area-picker { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); }
+.area-picker-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
+.area-picker-head strong { font-size: 14.5px; }
+.area-picker-head span { font-size: 13px; color: var(--text-muted); }
+.area-picker-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.pincode-area.not-listed { border-style: dashed; color: var(--text-muted); }
+.pincode-area.not-listed.on { background: var(--danger-soft); border-color: var(--danger); border-style: solid; color: var(--danger); }
+.area-result { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; border: 1px solid transparent; font-size: 13px; line-height: 1.45; }
+.area-result strong { font-size: 14px; }
+.area-result.good { background: var(--brand-mist); border-color: #d3eadb; color: var(--brand-dark); }
+.area-result.warn { background: var(--accent-soft); border-color: #f3dfbf; color: var(--accent); }
+.area-result.bad { background: var(--danger-soft); border-color: #f5cfcf; color: var(--danger); margin-top: 12px; }
+.area-picker .area-result.bad { margin-top: 0; }
+
+/* Address form: delivery area under the pincode. */
+.ae-area { margin: 4px 0 16px; }
+.area-result.ae-area-note { margin: 4px 0 16px; }
+
+/* Checkout: the "we deliver here / can't deliver" line under the address. */
+.area-result.co-area-note { margin: 12px 0 4px; }
+
+/* Checkout: delivery-area chips above the map, one result line below it. */
+.co-areas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 12px; }
+.co-areas-label { font-size: 13.5px; font-weight: 700; color: var(--text); margin-right: 4px; }
+.co-area-line { margin: 8px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.co-area-line.good { background: var(--brand-mist); color: var(--brand-dark); }
+.co-area-line.warn { background: var(--accent-soft); color: var(--accent); }
+.co-area-line.bad { background: var(--danger-soft); color: var(--danger); }
+.leaflet-tooltip.amap-area-label {
+  background: rgba(47, 107, 26, 0.92);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.leaflet-tooltip.amap-area-label::before { display: none; }
+
+/* Address form: pincode + area on the left, the area map on the right, the
+   address below (locked until the area and pin are right). */
+.ae-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 20px; align-items: stretch; }
+.ae-split-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ae-split-right { min-width: 0; display: flex; }
+.ae-select { display: flex; flex-direction: column; gap: 6px; }
+.ae-select > span { font-size: 11.5px; color: var(--brand); }
+.ae-select select {
+  height: 44px;
+  padding: 0 36px 0 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23547f1a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text);
+  appearance: none;
+  cursor: pointer;
+}
+.ae-select select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-mist); }
+.ae-select select:disabled { background-color: #f4f6f2; color: var(--text-faint); cursor: not-allowed; }
+.ae-split-left .ae-relocate { align-self: flex-start; }
+.ae-area-line { margin: auto 0 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; line-height: 1.4; background: #f4f6f2; color: var(--text-muted); }
+.ae-area-line.good { background: var(--brand-mist); color: var(--brand-dark); }
+.ae-area-line.warn { background: var(--accent-soft); color: var(--accent); }
+.ae-area-line.bad { background: var(--danger-soft); color: var(--danger); }
+
+.area-map { position: relative; flex: 1; min-height: 320px; border-radius: 14px; overflow: hidden; border: 1px solid #dfe8d6; }
+.area-map-canvas { position: absolute; inset: 0; background: #eef3ea; z-index: 0; }
+.area-map.failed { display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font-size: 13px; color: var(--text-muted); background: #f4f6f2; }
+.area-map .leaflet-control-attribution { font-size: 9px; }
+.area-dot-wrap { background: none; border: 0; }
+.area-dot { display: block; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #8aa86b; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.area-dot.on { border-color: #2f6b1a; background: #6c961e; }
+.leaflet-tooltip.area-map-label { background: #fff; color: #2f4d0c; border: 1px solid #cfdcc3; border-radius: 999px; padding: 2px 8px; font-size: 11.5px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.leaflet-tooltip.area-map-label.on { background: #2f6b1a; border-color: #2f6b1a; color: #fff; }
+.leaflet-tooltip.area-map-label::before { display: none; }
+
+.ae-fields { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.ae-address.locked .ae-fields { opacity: 0.45; pointer-events: none; }
+.ae-lock-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f4f6f2; color: var(--text-muted); font-size: 13px; font-weight: 600; }
+
+@media (max-width: 760px) {
+  .ae-split { grid-template-columns: 1fr; }
+  .area-map { min-height: 260px; }
+}
+
+/* Address list: name, address and phone, then edit · delete · select — all in
+   one row (the address text wraps within its own column). */
+.addr-inline-list .ap-item { display: flex; align-items: flex-start; gap: 10px; }
+.addr-inline-list .ap-item .ap-pick { flex: 1; min-width: 0; }
+.addr-inline-list .ap-item .ap-actions { flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: 50%; padding-top: 0; margin-top: -4px; }
+.ap-radio-btn { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-top: -4px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ap-radio-btn:disabled { cursor: not-allowed; opacity: 0.45; }
+.ap-radio-btn .ap-radio { margin-top: 0; }
+.addr-inline-list .ap-item { flex-wrap: wrap; padding-bottom: 14px; }
+.addr-inline-list .ap-item .ap-unserv { margin-bottom: 0; }
+.ap-break { flex-basis: 100%; height: 0; }
+
+/* Checkout map: every delivery area outlined; the address's own one stronger. */
+.leaflet-tooltip.amap-area-label.dim { background: rgba(255, 255, 255, 0.92); color: #2f6b1a; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+.pincode-area.seen { border-color: var(--brand); color: var(--brand); }
+
+/* The delivery-area map under the chosen address: tall enough to see the areas. */
+.addr-item .amap-canvas { height: 360px; }
+@media (max-width: 720px) {
+  .addr-item .amap-canvas { height: 280px; }
+}
+.co-areas .pincode-area[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 2px var(--brand-mist); }
+
+/* The product's Tamil name, under the English one (card and product page). */
+.card-name-ta {
+  display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.35; height: 1.35em;
+  color: var(--text-muted, #5f6b5a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.pdp-title-ta { display: block; margin-top: 2px; font-size: 0.68em; font-weight: 600; color: var(--text-muted, #5f6b5a); }

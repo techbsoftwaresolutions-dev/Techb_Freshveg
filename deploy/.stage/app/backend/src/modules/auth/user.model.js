@@ -13,6 +13,9 @@ const addressSchema = new mongoose.Schema(
     city: { type: String, required: true, trim: true },
     state: { type: String, default: "", trim: true },
     pincode: { type: String, required: true, trim: true, match: /^\d{6}$/ },
+    // The named delivery area inside the pincode ("Basthi"), one of the
+    // store's areas for that pincode (Settings → Stores).
+    area: { type: String, default: "", trim: true },
     country: { type: String, default: "IN" },
     // [longitude, latitude] — GeoJSON order, so this field can back a 2dsphere
     // index for "which store serves this address" lookups.

@@ -438,10 +438,13 @@ function PincodeBar({ onDone, setPincode, store, pincode, area, setArea }) {
   const [value, setValue] = useState("");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
+  // "My area isn't listed": only the listed areas are delivered to.
+  const [notListed, setNotListed] = useState(false);
 
   const check = async (event) => {
     event.preventDefault();
     setBusy(true);
+    setNotListed(false);
     try {
       const data = await setPincode(value);
       setResult(data);
@@ -499,18 +502,27 @@ function PincodeBar({ onDone, setPincode, store, pincode, area, setArea }) {
               <button
                 key={name}
                 type="button"
-                className={`pincode-area${area === name ? " on" : ""}`}
-                onClick={() => { setArea(name); setTimeout(onDone, 300); }}
+                className={`pincode-area${!notListed && area === name ? " on" : ""}`}
+                onClick={() => { setNotListed(false); setArea(name); setTimeout(onDone, 300); }}
               >
                 {name}
               </button>
             ))}
+            <button
+              type="button"
+              className={`pincode-area not-listed${notListed ? " on" : ""}`}
+              onClick={() => { setNotListed(true); setArea(""); }}
+            >
+              My area isn&apos;t listed
+            </button>
           </div>
         ) : null}
 
         {result ? (
-          <p className={`notice ${result.serviceable ? "save" : "error"} pincode-result`}>
-            {result.serviceable
+          <p className={`notice ${result.serviceable && !notListed ? "save" : "error"} pincode-result`}>
+            {result.serviceable && notListed
+              ? `Sorry, we can't deliver to your location yet. In ${result.pincode || value} we deliver only to ${(result.areas || []).join(", ")}.`
+              : result.serviceable
               ? `We deliver to ${result.pincode || value}${area ? ` · ${area}` : ""} — ${result.store.name}, about ${result.prepTimeMinutes} minutes.`
               : result.message || "We don't deliver to this pincode yet."}
           </p>

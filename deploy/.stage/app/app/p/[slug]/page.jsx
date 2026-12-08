@@ -166,7 +166,14 @@ export default async function ProductPage({ params }) {
             <div className="pdp-summary">
               <ShareRow name={product.name} />
               {product.brand?.name ? <span className="pdp-brand">{product.brand.name}</span> : null}
-              <h1 className="pdp-title">{product.name}</h1>
+              <h1 className="pdp-title">
+                {product.name}
+                {product.nameTa ? (
+                  <span className="pdp-title-ta" lang="ta">
+                    {product.nameTa}
+                  </span>
+                ) : null}
+              </h1>
               {breadcrumb.length ? (
                 <Link className="pdp-similar-link" href={`/c/${breadcrumb[breadcrumb.length - 1].slug}`}>
                   View all similar products

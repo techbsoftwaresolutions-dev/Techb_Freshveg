@@ -40,7 +40,7 @@ const storeSchema = new mongoose.Schema(
     // The area each pincode covers, by name: [{ pincode: "635109", area: "NGGO Colony" }].
     // deliveryCharge (paise) is optional: unset = the store's normal charge, 0 = free delivery to that area.
     // freeAbove (paise) is optional too: an order at or above it gets free delivery to that area; below it pays the area's charge.
-    pincodeAreas: { type: [{ _id: false, pincode: String, area: String, deliveryCharge: { type: Number, min: 0, default: undefined }, freeAbove: { type: Number, min: 0, default: undefined } }], default: [] },
+    pincodeAreas: { type: [{ _id: false, pincode: String, area: String, deliveryCharge: { type: Number, min: 0, default: undefined }, freeAbove: { type: Number, min: 0, default: undefined }, point: { type: [Number], default: undefined }, radius: { type: Number, min: 0, default: undefined } }], default: [] },
     // The named area whose delivery charge applies to a shopper who has not given
     // an area of their own. Empty = the store's normal charge.
     defaultArea: { type: String, default: "", trim: true },

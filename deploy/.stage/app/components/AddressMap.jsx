@@ -23,10 +23,17 @@ function pinIcon(L) {
 
 const sameSpot = (a, b) => a && b && Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
 
-export default function AddressMap({ address, onSaved }) {
+// `focus` (checkout): a delivery area to show — { name, center: [lat, lng], radius }
+// in metres. The map moves there and outlines it; anywhere inside is delivered to.
+// `onPinChange` hears every move of the pin (dragged, tapped, "Use my
+// location") before it is saved, so checkout can say at once whether that
+// spot is delivered to.
+export default function AddressMap({ address, onSaved, focus = null, areas = null, onPinChange = null, onLocated = null }) {
   const box = useRef(null);
   const map = useRef(null);
   const marker = useRef(null);
+  const ring = useRef(null);
+  const [ready, setReady] = useState(false);
 
   // Saved pin as [lat, lng] (the server keeps GeoJSON [lng, lat]).
   const coords = address?.location?.coordinates;
@@ -37,6 +44,13 @@ export default function AddressMap({ address, onSaved }) {
   const [busy, setBusy] = useState(""); // "" | "locating" | "saving"
   const [note, setNote] = useState({ tone: "", text: "" });
   const dirty = pos && !sameSpot(pos, saved);
+  const onLocatedRef = useRef(onLocated);
+  onLocatedRef.current = onLocated;
+  const onPinRef = useRef(onPinChange);
+  onPinRef.current = onPinChange;
+  useEffect(() => {
+    onPinRef.current?.(pos || null);
+  }, [pos?.[0], pos?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Put the pin somewhere (and move the map to it).
   function place(latlng, { pan = true } = {}) {
@@ -48,6 +62,7 @@ export default function AddressMap({ address, onSaved }) {
       marker.current = L.marker(latlng, { draggable: true, icon: pinIcon(L), autoPan: true }).addTo(map.current);
       marker.current.on("dragend", () => {
         const p = marker.current.getLatLng();
+        onLocatedRef.current?.(null);
         setPos([p.lat, p.lng]);
         setNote({ tone: "", text: "" });
       });
@@ -70,8 +85,12 @@ export default function AddressMap({ address, onSaved }) {
           attribution: "&copy; OpenStreetMap",
         }).addTo(map.current);
         if (saved) place(saved, { pan: false });
+        setReady(true);
         // A tap on the map moves the pin there.
-        map.current.on("click", (e) => place([e.latlng.lat, e.latlng.lng], { pan: false }));
+        map.current.on("click", (e) => {
+          onLocatedRef.current?.(null);
+          place([e.latlng.lat, e.latlng.lng], { pan: false });
+        });
       })
       .catch((err) => !cancelled && setFailed(err.message));
     return () => {
@@ -80,6 +99,8 @@ export default function AddressMap({ address, onSaved }) {
         map.current.remove();
         map.current = null;
         marker.current = null;
+        ring.current = null;
+        setReady(false);
       }
     };
     // Rebuilt only when the address changes, not on every pin move.
@@ -93,6 +114,43 @@ export default function AddressMap({ address, onSaved }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address?.id, coords?.[0], coords?.[1]]);
 
+  // Show the chosen delivery area: outline it and fit it (and the pin) in view.
+  // `areas` (checkout): every delivery area as a circle; the one in `focus`
+  // (by name) is highlighted and brought into view with the pin.
+  const areasKey = JSON.stringify(areas || []);
+  const focusName = focus?.name || "";
+  useEffect(() => {
+    const L = window.L;
+    if (!ready || !map.current || !L) return;
+    if (ring.current) {
+      ring.current.remove();
+      ring.current = null;
+    }
+    const list = (areas || []).filter((a) => Array.isArray(a.center));
+    if (!list.length) return;
+    ring.current = L.layerGroup().addTo(map.current);
+    let focused = null;
+    for (const a of list) {
+      const on = a.name === focusName;
+      const circle = L.circle(a.center, {
+        radius: a.radius || 1500,
+        color: on ? "#2f6b1a" : "#6c961e",
+        weight: on ? 2.5 : 1.5,
+        fillColor: "#6c961e",
+        fillOpacity: on ? 0.2 : 0.08,
+      })
+        .addTo(ring.current)
+        .bindTooltip(a.name, { permanent: true, direction: "center", className: `amap-area-label${on ? "" : " dim"}` });
+      if (on) focused = circle;
+    }
+    const bounds = focused
+      ? focused.getBounds()
+      : L.latLngBounds(list.map((a) => a.center));
+    if (pos) bounds.extend(pos);
+    map.current.fitBounds(bounds.pad(focused ? 0 : 0.15), { padding: [20, 20], maxZoom: 16 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, areasKey, focusName]);
+
   function useMyLocation() {
     if (!navigator.geolocation) {
       setNote({ tone: "error", text: "Your browser can't share its location." });
@@ -102,7 +160,9 @@ export default function AddressMap({ address, onSaved }) {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setBusy("");
-        place([p.coords.latitude, p.coords.longitude]);
+        const here = [p.coords.latitude, p.coords.longitude];
+        place(here);
+        onLocated?.(here);
       },
       (err) => {
         setBusy("");
