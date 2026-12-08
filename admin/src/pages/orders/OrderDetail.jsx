@@ -287,6 +287,13 @@ export default function OrderDetail() {
     setPicked((list) => (list.includes(itemId) ? list.filter((x) => x !== itemId) : [...list, itemId]));
 
   const address = order.delivery?.address || {};
+  const receiverName = String(address.contactName || "").trim() || order.customerSnapshot?.name || "";
+  const receiverPhone = address.contactPhone || order.customerSnapshot?.phone || "";
+  const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  const accountDiffers =
+    Boolean(order.customerSnapshot?.phone || order.customerSnapshot?.name) &&
+    (digits(order.customerSnapshot?.phone) !== digits(receiverPhone) ||
+      (order.customerSnapshot?.name && order.customerSnapshot.name !== receiverName));
   // weightGrams is per the same reference unit unitPrice is quoted against,
   // so it multiplies by quantity exactly like unitPrice does. Lines whose
   // variant never had a weight set contribute 0, same as an unset price would.
@@ -356,8 +363,8 @@ export default function OrderDetail() {
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Customer</span>
-          <strong>{order.customerSnapshot?.name || "—"}</strong>
-          <span className="order-sum-foot">{order.customerSnapshot?.phone || ""}</span>
+          <strong>{address.contactName || order.customerSnapshot?.name || "—"}</strong>
+          <span className="order-sum-foot">{address.contactPhone || order.customerSnapshot?.phone || ""}</span>
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Delivery</span>
@@ -653,16 +660,24 @@ export default function OrderDetail() {
           </Card>
 
           <Card title="Customer">
+            {/* Who to call and deliver to: the name and number saved on the
+                delivery address; the account's own, when they differ, below. */}
             <div className="person-cell person-big">
-              <Avatar name={order.customerSnapshot?.name} size={44} />
+              <Avatar name={receiverName || receiverPhone || "?"} size={44} />
               <div className="stack">
-                <strong>{order.customerSnapshot?.name || "—"}</strong>
-                <span className="muted">{order.customerSnapshot?.phone}</span>
+                <strong>{receiverName || "—"}</strong>
+                <span className="muted">{receiverPhone}</span>
               </div>
-              {order.customerSnapshot?.phone ? (
-                <a className="btn sm person-call" href={`tel:${order.customerSnapshot.phone}`}>Call</a>
+              {receiverPhone ? (
+                <a className="btn sm person-call" href={`tel:${receiverPhone}`}>Call</a>
               ) : null}
             </div>
+            {accountDiffers ? (
+              <p className="faint" style={{ fontSize: 12.5, margin: "8px 0 0" }}>
+                Ordered by {order.customerSnapshot?.name || "account"}
+                {order.customerSnapshot?.phone ? ` · ${order.customerSnapshot.phone}` : ""}
+              </p>
+            ) : null}
             <div className="divider" />
             <div className="section-label">Delivery address</div>
             <div className="stack muted" style={{ fontSize: 13 }}>

@@ -159,10 +159,18 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
 
   const code = await nextOrderCode();
 
+  // An OTP sign-up has no name on the account; the name typed on the delivery
+  // address is who the order is for, and becomes the account's name too.
+  const addressName = String(address.contactName || "").trim();
+  const customerName = String(customer.name || "").trim() || addressName;
+  if (!String(customer.name || "").trim() && addressName) {
+    User.updateOne({ _id: customer._id }, { $set: { name: addressName } }).catch(() => {});
+  }
+
   const order = new Order({
     code,
     customer: userId,
-    customerSnapshot: { name: customer.name, phone: customer.phone, email: customer.email },
+    customerSnapshot: { name: customerName, phone: customer.phone, email: customer.email },
     store: store._id,
     source,
     status: "ORDER_PLACED",

@@ -17,18 +17,16 @@ export const listingKey = () =>
   typeof window === "undefined" ? "" : `listing:${window.location.pathname}${window.location.search}`;
 const RETURN_KEY = "listing:return";
 
-// The element the product list scrolls in: the column box on wide screens,
-// otherwise the page.
+// The box the product cards scroll in on wide screens: the column that holds
+// the product grid (not the Categories sidebar beside it, which scrolls too).
+// null on a phone, where the page itself scrolls.
 function scroller() {
-  const box = document.querySelector(".split.cat-layout.has-rail > div");
-  if (box) {
-    const style = getComputedStyle(box);
-    if ((style.overflowY === "auto" || style.overflowY === "scroll") && box.scrollHeight > box.clientHeight) return box;
-  }
-  return null; // the window
+  const grid = document.querySelector(".split.cat-layout .product-grid");
+  const box = grid?.closest(".split.cat-layout > div");
+  if (!box) return null;
+  const overflow = getComputedStyle(box).overflowY;
+  return overflow === "auto" || overflow === "scroll" ? box : null;
 }
-const getY = (box) => (box ? box.scrollTop : window.scrollY);
-const setY = (box, y) => (box ? (box.scrollTop = y) : window.scrollTo(0, y));
 
 const read = (key) => {
   try {
@@ -67,7 +65,8 @@ export default function ListingScrollMemory() {
       if (!href.startsWith("/p/")) return;
       const here = listingKey(); // filters may have changed since this mounted
       const box = scroller();
-      write(`${here}:scroll`, { y: getY(box), box: Boolean(box) });
+      // Both: the page (header partly scrolled away) and the product box.
+      write(`${here}:scroll`, { page: window.scrollY, box: box ? box.scrollTop : 0 });
       try {
         sessionStorage.setItem(RETURN_KEY, here);
       } catch {
@@ -84,7 +83,9 @@ export default function ListingScrollMemory() {
       stop = true;
     };
     if (isReturning()) {
-      const target = read(`${key}:scroll`)?.y || 0;
+      const saved = read(`${key}:scroll`) || {};
+      const pageY = Number(saved.page) || 0;
+      const boxY = Number(saved.box) || 0;
       const started = performance.now();
       window.addEventListener("wheel", cancel, { passive: true, once: true });
       window.addEventListener("touchstart", cancel, { passive: true, once: true });
@@ -92,8 +93,10 @@ export default function ListingScrollMemory() {
       const tick = () => {
         if (stop) return;
         const box = scroller();
-        setY(box, target);
-        const reached = Math.abs(getY(box) - target) < 2;
+        if (box) box.scrollTop = boxY;
+        window.scrollTo(0, pageY);
+        const reached =
+          Math.abs(window.scrollY - pageY) < 2 && (!box || Math.abs(box.scrollTop - boxY) < 2);
         if (performance.now() - started < 2500 && !(reached && performance.now() - started > 600)) {
           requestAnimationFrame(tick);
         } else {

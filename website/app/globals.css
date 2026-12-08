@@ -9103,8 +9103,41 @@ span.edit-profile-photo { cursor: default; }
 .co-areas .pincode-area[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 2px var(--brand-mist); }
 
 /* The product's Tamil name, under the English one (card and product page). */
-.card-name-ta {
-  display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.35; height: 1.35em;
-  color: var(--text-muted, #5f6b5a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* Inline after the English name, same line: "Onion / வெங்காயம்". */
+/* Same size, weight and colour as the English name, everywhere a card shows. */
+.card-name .card-name-ta { display: inline; font: inherit; color: inherit; }
+/* Product page title: "Ladies Finger / வெண்டைக்காய்" — the Tamil part in the
+   same size, weight and colour as the English name, on the same line. */
+.pdp-title-ta { display: inline; font: inherit; color: inherit; }
+
+/* Address form: a field's label stays on one line, also in a narrow half
+   column on phones ("Landmark (optional)" used to wrap over the line). */
+.ae-field span { right: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) {
+  .ae-field span { font-size: 14px; }
+  .ae-row { gap: 14px; }
 }
-.pdp-title-ta { display: block; margin-top: 2px; font-size: 0.68em; font-weight: 600; color: var(--text-muted, #5f6b5a); }
+
+/* Checkout: the delivery-charge line and the WhatsApp note — full sentence on
+   wide screens, one short line on phones. */
+.co-short { display: none; }
+@media (max-width: 640px) {
+  .co-delivery-rule .co-long, .co-note .co-long { display: none; }
+  .co-delivery-rule .co-short, .co-note .co-short {
+    display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  .co-note { align-items: center; }
+}
+/* A card name with its Tamil part stays on one line everywhere (long ones end
+   in "…"; the full name is in the tooltip and on the product page). */
+.card .card-name:has(.card-name-ta),
+.product-grid .card-name:has(.card-name-ta) {
+  display: block !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  -webkit-line-clamp: unset !important;
+  line-clamp: unset !important;
+  height: auto !important;
+  min-height: 0 !important;
+}

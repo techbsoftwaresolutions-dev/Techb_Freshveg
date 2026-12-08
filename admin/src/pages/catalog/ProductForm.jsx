@@ -17,6 +17,7 @@ import { toast } from "../../components/Toaster";
 const emptyProduct = {
   name: "",
   nameTa: "", // Tamil name, translated from the name
+  nameTanglish: "", // the Tamil name in English letters ("vengaayam")
   category: "",
   brand: "",
   shortDescription: "",
@@ -65,6 +66,7 @@ function duplicateOf({ product, variants }) {
     ...emptyProduct,
     name: product.name,
     nameTa: product.nameTa || "",
+    nameTanglish: product.nameTanglish || "",
     category: product.category?.id || product.category,
     brand: product.brand?.id || product.brand || "",
     shortDescription: product.shortDescription || "",
@@ -101,6 +103,10 @@ export default function ProductForm() {
   const [basedOn, setBasedOn] = useState("");
 
   const [product, setProduct] = useState(emptyProduct);
+
+  // The Tamil name was set from the typed Tanglish name: don't translate over it.
+
+  const [tamilFromTanglish, setTamilFromTanglish] = useState(false);
   const [variants, setVariants] = useState([]);
   const [schema, setSchema] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -252,6 +258,7 @@ export default function ProductForm() {
     return {
       name: product.name,
       nameTa: (product.nameTa || "").trim(),
+      nameTanglish: (product.nameTanglish || "").trim(),
       category: product.category,
       brand: product.brand || null,
       shortDescription: product.shortDescription,
@@ -363,6 +370,25 @@ export default function ProductForm() {
       // After creating a product we leave this page; keep the lock until then.
       if (!(isNew && savedIdRef.current)) savingRef.current = false;
       setSaving(false);
+    }
+  }
+
+  // Choosing the Default pack of a saved product saves at once (it decides which
+  // pack the website shows first), without saving any other edit on the page.
+  async function saveDefaultPack(variant) {
+    if (isNew || !variant?.id) return;
+    try {
+      await api.patch(`/catalog/products/${id}/default-variant`, { variant: variant.id });
+      // The saved state now has this default; other unsaved edits still count.
+      if (lastSavedRef.current) {
+        const base = JSON.parse(lastSavedRef.current);
+        base.variants = (base.variants || []).map((v) => ({ ...v, isDefault: v.id === variant.id }));
+        lastSavedRef.current = JSON.stringify(base);
+      }
+      const label = [variant.packSize?.value, variant.packSize?.unit].filter(Boolean).join(" ") || variant.name || "This pack";
+      toast.success(`${label} is now the default — shown first on the website`);
+    } catch (err) {
+      toast.error(err.message);
     }
   }
 
@@ -525,7 +551,8 @@ export default function ProductForm() {
                 <span>{autoNote.state === "loading" ? "Looking up product details…" : autoNote.text}</span>
               </div>
             ) : null}
-            <div className="grid cols-2">
+            {/* English, Tamil and Tanglish names side by side, one line. */}
+            <div className="grid cols-3">
               <Field label={<>Product name<Req /></>} error={formErrors.name}>
                 <input
                   type="text"
@@ -535,7 +562,19 @@ export default function ProductForm() {
                   placeholder="e.g. Tomato"
                 />
               </Field>
+              <TanglishName
+                tamil={product.nameTa || ""}
+                value={product.nameTanglish || ""}
+                onChange={(nameTanglish) => setProduct((p) => ({ ...p, nameTanglish }))}
+                onTamil={(nameTa) => {
+                  setTamilFromTanglish(true);
+                  setProduct((p) => ({ ...p, nameTa }));
+                }}
+                disabled={!editable}
+              />
               <TamilName
+                keep={tamilFromTanglish}
+                onTranslate={() => setTamilFromTanglish(false)}
                 name={product.name}
                 value={product.nameTa || ""}
                 onChange={(nameTa) => setProduct((p) => ({ ...p, nameTa }))}
@@ -667,6 +706,7 @@ export default function ProductForm() {
               errors={formErrors}
               discountPct={discountPct}
               onChange={setVariants}
+              onDefault={saveDefaultPack}
             />
           )}
         </div>
@@ -748,6 +788,42 @@ function StockCard({ productId, variants, editable }) {
       .finally(() => setLoading(false));
   }, [store, productId]);
 
+  // "− Remove": takes stock off (counted short, spoiled, taken back) through
+  // the same stock adjustment the Inventory page uses, so it is logged as
+  // usual. Stock held for open orders can't be removed.
+  async function remove(variantId) {
+    const quantity = Number(qty[variantId]);
+    if (!quantity || quantity <= 0) return;
+    const row = rows[variantId];
+    const onHand = row?.onHand ?? 0;
+    const free = row?.available ?? Math.max(0, onHand - (row?.reserved ?? 0));
+    if (quantity > free) {
+      setError(
+        free > 0
+          ? `Only ${free} can be removed — the rest is held for open orders.`
+          : "Nothing to remove — there is no free stock."
+      );
+      return;
+    }
+    setReceiving(variantId);
+    setError("");
+    try {
+      const { inventory } = await api.post("/inventory/adjust", {
+        store,
+        variant: variantId,
+        quantity: onHand - quantity,
+        reason: "Stock removed",
+        note: `Removed ${quantity} from the product page`,
+      });
+      setRows((prev) => ({ ...prev, [variantId]: inventory }));
+      setQty((prev) => ({ ...prev, [variantId]: "" }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReceiving(null);
+    }
+  }
+
   async function receive(variantId) {
     const quantity = Number(qty[variantId]);
     if (!quantity || quantity <= 0) return;
@@ -815,12 +891,25 @@ function StockCard({ productId, variants, editable }) {
                       onChange={(e) => setQty((prev) => ({ ...prev, [rowKey]: e.target.value }))}
                       style={{ width: 70 }}
                     />
+                    {row ? (
+                      <button
+                        type="button"
+                        className="btn sm stock-minus"
+                        title="Remove this many from stock"
+                        disabled={receiving === rowKey || !qty[rowKey] || available <= 0}
+                        onClick={() => remove(variant.id)}
+                      >
+                        − Remove
+                      </button>
+                    ) : null}
                     <button
-                      className="btn sm"
+                      type="button"
+                      className="btn sm stock-plus"
+                      title="Add this many to stock"
                       disabled={receiving === rowKey || !qty[rowKey]}
                       onClick={() => receive(variant.id)}
                     >
-                      {receiving === rowKey ? "…" : row ? "Add stock" : "Receive"}
+                      {receiving === rowKey ? "…" : row ? "+ Add" : "Receive"}
                     </button>
                   </div>
                 ) : editable ? (
@@ -1295,12 +1384,20 @@ const PACK_UNITS = [
   "packet", "pouch", "jar", "can", "tray", "bag", "nos", "pair", "sachet", "tin",
   "cup", "kit", "set",
 ];
+// Shown spelled out in the admin ("Kilogram (kg)"); the short form is what is
+// stored and what the website prints ("1 kg").
+const UNIT_NAMES = {
+  g: "Gram (g)", kg: "Kilogram (kg)", ml: "Millilitre (ml)", l: "Litre (l)", pcs: "Piece (pcs)",
+  dozen: "Dozen", pack: "Pack", bunch: "Bunch", box: "Box", bottle: "Bottle", packet: "Packet",
+  pouch: "Pouch", jar: "Jar", can: "Can", tray: "Tray", bag: "Bag", nos: "Numbers (nos)", pair: "Pair",
+  sachet: "Sachet", tin: "Tin", cup: "Cup", kit: "Kit", set: "Set",
+};
 function unitOptions(current) {
   const units = current && !PACK_UNITS.includes(current) ? [...PACK_UNITS, current] : PACK_UNITS;
-  return units.map((u) => ({ value: u, label: u }));
+  return units.map((u) => ({ value: u, label: UNIT_NAMES[u] || u }));
 }
 
-function VariantEditor({ axes, variants, schema, editable, onChange, discountPct = 0, errors = { variants: {} } }) {
+function VariantEditor({ axes, variants, schema, editable, onChange, onDefault = null, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
   // Selling price above the MRP: flagged live, and Save refuses it.
@@ -1349,7 +1446,10 @@ function VariantEditor({ axes, variants, schema, editable, onChange, discountPct
       title={<h2>Variants & pricing<Req /></h2>}
       actions={
         editable && (
-          <button className="btn sm" onClick={() => onChange([...variants, blankVariant(schema)])}>
+          <button className="btn sm" onClick={() =>
+            // A new pack is never the default when there already is one.
+            onChange([...variants, { ...blankVariant(schema), isDefault: !variants.some((v) => v.isDefault) }])
+          }>
             + Add variant
           </button>
         )
@@ -1516,9 +1616,10 @@ function VariantEditor({ axes, variants, schema, editable, onChange, discountPct
                     type="radio"
                     name="defaultVariant"
                     checked={Boolean(variant.isDefault)}
-                    onChange={() =>
-                      onChange(variants.map((v, i) => ({ ...v, isDefault: i === index })))
-                    }
+                    onChange={() => {
+                      onChange(variants.map((v, i) => ({ ...v, isDefault: i === index })));
+                      onDefault?.(variant);
+                    }}
                     disabled={!editable}
                   />
                 </td>
@@ -1549,13 +1650,19 @@ function flatten(nodes, depth = 0, out = []) {
   return out;
 }
 
-// "Tamil name", next to the product name: translated automatically as the
-// English name is typed (Onion → வெங்காயம்). Once the admin types their own
-// Tamil name it is left alone; "Translate again" brings the automatic one back.
-function TamilName({ name, value, onChange, disabled }) {
+// "Tamil name", next to the product name. Two ways to fill it:
+//   - Translate: the meaning of the English name (Onion → வெங்காயம்). Done
+//     automatically as the name is typed, until the admin types their own.
+//   - Type it in English letters, the way it sounds ("sakkaravalli kizhangu"),
+//     and pick the Tamil spelling from the choices (சக்கரவள்ளி கிழங்கு).
+const LATIN = /[A-Za-z]/;
+function TamilName({ name, value, onChange, disabled, keep = false, onTranslate }) {
   const [state, setState] = useState(""); // "" | "busy" | "error"
+  const [options, setOptions] = useState([]); // Tamil spellings of what was typed
+  const [converting, setConverting] = useState(false);
   const typed = useRef(false); // the admin wrote it themselves
   const lastName = useRef(null);
+  const lastAsk = useRef("");
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -1563,6 +1670,7 @@ function TamilName({ name, value, onChange, disabled }) {
     const english = text.trim();
     if (!english) return;
     setState("busy");
+    setOptions([]);
     try {
       const { text: tamil } = await api.get("/catalog/translate", { text: english, to: "ta" });
       if (lastName.current === text) {
@@ -1579,12 +1687,43 @@ function TamilName({ name, value, onChange, disabled }) {
   useEffect(() => {
     const first = lastName.current === null;
     lastName.current = name;
-    if (disabled || typed.current || !name.trim()) return undefined;
+    if (disabled || typed.current || keep || !name.trim()) return undefined;
     if (first && value) return undefined;
     const t = setTimeout(() => translate(name), first ? 0 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, disabled]);
+
+  // English letters in the box: offer the Tamil spellings as it is typed.
+  const hasLatin = LATIN.test(value);
+  useEffect(() => {
+    if (disabled || !hasLatin) {
+      setOptions([]);
+      return undefined;
+    }
+    const text = value.trim();
+    const t = setTimeout(async () => {
+      lastAsk.current = text;
+      setConverting(true);
+      try {
+        const { options: found } = await api.get("/catalog/transliterate", { text });
+        if (lastAsk.current === text) setOptions(found || []);
+      } catch {
+        if (lastAsk.current === text) setOptions([]);
+      } finally {
+        if (lastAsk.current === text) setConverting(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [value, hasLatin, disabled]);
+
+  function pick(tamil) {
+    typed.current = true;
+    lastAsk.current = "";
+    setOptions([]);
+    setConverting(false);
+    onChange(tamil);
+  }
 
   return (
     <Field
@@ -1595,14 +1734,16 @@ function TamilName({ name, value, onChange, disabled }) {
             <button
               type="button"
               className="ta-name-again"
+              title={`Translate "${name.trim()}" to Tamil`}
               onClick={() => {
                 typed.current = false;
                 lastName.current = name;
+                onTranslate?.();
                 translate(name);
               }}
               disabled={state === "busy"}
             >
-              {state === "busy" ? "Translating…" : "↻ Translate again"}
+              {state === "busy" ? "Translating…" : "↻ Translate name"}
             </button>
           ) : null}
         </span>
@@ -1621,8 +1762,149 @@ function TamilName({ name, value, onChange, disabled }) {
           typed.current = e.target.value.trim() !== "";
           onChange(e.target.value);
         }}
+        onKeyDown={(e) => {
+          // Enter takes the first Tamil spelling (and doesn't submit the form).
+          if (e.key === "Enter" && hasLatin) {
+            e.preventDefault();
+            if (options[0]) pick(options[0]);
+          }
+        }}
         disabled={disabled}
-        placeholder={state === "busy" ? "Translating…" : "e.g. தக்காளி"}
+        placeholder={state === "busy" ? "Translating…" : "Type in Tamil, or in English letters: sakkaravalli kizhangu"}
+      />
+      {!disabled && hasLatin ? (
+        <div className="ta-options" role="listbox" aria-label="Tamil spellings">
+          <span className="ta-options-label">{converting && !options.length ? "Converting to Tamil…" : "Pick the Tamil spelling:"}</span>
+          {options.map((tamil, i) => (
+            <button
+              key={tamil}
+              type="button"
+              role="option"
+              aria-selected={i === 0}
+              className={`ta-option${i === 0 ? " first" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(tamil)}
+              lang="ta"
+            >
+              {tamil}
+            </button>
+          ))}
+          {options.length ? <span className="ta-options-hint">Enter = first</span> : null}
+        </div>
+      ) : (
+        !disabled ? (
+          <span className="ta-name-tip">
+            Or type in English letters (e.g. vengayam) to get Tamil.
+          </span>
+        ) : null
+      )}
+    </Field>
+  );
+}
+
+// "Tanglish name": the Tamil name in English letters (வெங்காயம் → vengaayam).
+// Follows the Tamil name as it changes, until the admin types their own;
+// "↻ From Tamil" brings the automatic one back.
+// What the admin types here is trusted over the translation: it is turned
+// into Tamil (vendakkai → வெண்டைக்காய்) and, if that differs from the Tamil
+// name, replaces it.
+function TanglishName({ tamil, value, onChange, onTamil, disabled }) {
+  const typed = useRef(false);
+  const [note, setNote] = useState(""); // "" | "busy" | "same" | "changed"
+  const tamilRef = useRef(tamil);
+  tamilRef.current = tamil;
+  const onTamilRef = useRef(onTamil);
+  onTamilRef.current = onTamil;
+  const lastAsk = useRef("");
+
+  useEffect(() => {
+    const text = value.trim();
+    if (disabled || !typed.current || !text) {
+      if (!text) setNote("");
+      return undefined;
+    }
+    const t = setTimeout(async () => {
+      lastAsk.current = text;
+      setNote("busy");
+      try {
+        const { options } = await api.get("/catalog/transliterate", { text });
+        if (lastAsk.current !== text) return;
+        const fromTanglish = (options || [])[0] || "";
+        if (!fromTanglish) return setNote("");
+        if (fromTanglish === tamilRef.current.trim()) return setNote("same");
+        onTamilRef.current?.(fromTanglish);
+        setNote("changed");
+      } catch {
+        if (lastAsk.current === text) setNote("");
+      }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [value, disabled]);
+  const lastTamil = useRef(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  async function generate(text) {
+    if (!text.trim()) return;
+    try {
+      const { text: latin } = await api.get("/catalog/tanglish", { text });
+      if (lastTamil.current === text) onChangeRef.current(latin);
+    } catch {
+      /* leave it to be typed */
+    }
+  }
+
+  useEffect(() => {
+    const first = lastTamil.current === null;
+    lastTamil.current = tamil;
+    if (disabled || typed.current || !tamil.trim()) return undefined;
+    if (first && value) return undefined; // a saved Tanglish name is kept
+    const t = setTimeout(() => generate(tamil), first ? 0 : 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tamil, disabled]);
+
+  return (
+    <Field
+      help={
+        note === "busy"
+          ? "Checking the Tamil name…"
+          : note === "same"
+            ? "✓ Matches the Tamil name"
+            : note === "changed"
+              ? "Tamil name updated to match"
+              : ""
+      }
+      label={
+        <span className="ta-name-label">
+          Tanglish name
+          {!disabled && tamil.trim() ? (
+            <button
+              type="button"
+              className="ta-name-again"
+              onClick={() => {
+                typed.current = false;
+                lastAsk.current = "";
+                setNote("");
+                lastTamil.current = tamil;
+                generate(tamil);
+              }}
+            >
+              ↻ From Tamil
+            </button>
+          ) : null}
+        </span>
+      }
+    >
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => {
+          typed.current = e.target.value.trim() !== "";
+          onChange(e.target.value);
+        }}
+        disabled={disabled}
+        placeholder="e.g. vengaayam"
       />
     </Field>
   );

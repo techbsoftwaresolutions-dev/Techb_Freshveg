@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import FormRoute from "../../components/FormRoute";
-import SelectMenu from "../../components/SelectMenu";
 import { useAuth } from "../../context/AuthContext";
 import { Banner, Card, Empty, Field, Loading, Modal, Pill, useConfirm } from "../../components/ui";
 import { IconChevronDown, IconSearch } from "../../components/Icons";
@@ -40,7 +39,7 @@ function CatAvatar({ name, image, size = 30 }) {
   );
 }
 
-function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false }) {
+function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false, onAddChild = null }) {
   const [open, setOpen] = useState(depth < 1);
   const hasChildren = node.children?.length > 0;
   const expanded = forceOpen || open;
@@ -72,6 +71,20 @@ function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false }) 
         <span className="tree-name">{node.name}</span>
         {node.status !== "active" && <Pill tone="warn">{node.status}</Pill>}
         <span className="count">{node.productCount || 0}</span>
+        {onAddChild ? (
+          <button
+            type="button"
+            className="tree-add"
+            title={`Add subcategory in ${node.name}`}
+            aria-label={`Add subcategory in ${node.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddChild(node);
+            }}
+          >
+            +
+          </button>
+        ) : null}
       </div>
       {expanded && hasChildren && (
         <div className="tree-children">
@@ -83,6 +96,7 @@ function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false }) 
               onSelect={onSelect}
               depth={depth + 1}
               forceOpen={forceOpen}
+              onAddChild={onAddChild}
             />
           ))}
         </div>
@@ -435,12 +449,11 @@ export default function Categories() {
                     <div className="inline" style={{ gap: 8 }}>
                       <button
                         type="button"
-                        className="icon-edit cat-icon-btn"
-                        title="Add subcategory"
-                        aria-label="Add subcategory"
+                        className="btn primary cat-add-sub"
+                        title={`Add a subcategory inside ${detail.name}`}
                         onClick={() => navigate(`/catalog/categories/new?parent=${detail.id}`)}
                       >
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" /><path d="M12 10v6" /><path d="M9 13h6" /></svg>
+                        + Add subcategory
                       </button>
                       <button
                         type="button"
@@ -534,6 +547,7 @@ export default function Categories() {
                   selectedId={selectedId}
                   onSelect={(n) => setSelectedId(n.id)}
                   forceOpen={Boolean(treeQuery.trim())}
+                  onAddChild={editable ? (n) => navigate(`/catalog/categories/new?parent=${n.id}`) : null}
                 />
               ))
             ) : (
@@ -659,15 +673,13 @@ function DetailsTab({ detail, tree, onSave, saving, editable }) {
         <Field label="Name">
           <input type="text" value={form.name} onChange={set("name")} disabled={!editable} />
         </Field>
-        <Field label="Parent category" >
-          <Select value={form.parent} onChange={set("parent")} disabled={!editable}>
-            <option value="">— Top level —</option>
-            {parentOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </Select>
+        {/* Where the category sits is shown, not changed here (same as New category). */}
+        <Field label="Main category">
+          <div className="cat-parent-fixed" aria-readonly="true">
+            {form.parent
+              ? (parentOptions.find((o) => o.id === form.parent)?.name || "…").replace(/^(— )+/, "")
+              : "This is a main category"}
+          </div>
         </Field>
       </div>
       <div className="grid cols-2">
@@ -1006,7 +1018,9 @@ function NewCategoryModal({ parentId, tree, saving, onClose, onCreate }) {
   // What the typed name matched: { categoryId, categoryName, source, image }.
   // The parent is filled in from it until the person picks one themselves.
   const [match, setMatch] = useState(null);
-  const [parentTouched, setParentTouched] = useState(Boolean(parentId));
+  // The main category is fixed by where "New" was pressed (a category's "+" →
+  // inside it; "+ New category" → a new main category), never guessed.
+  const [parentTouched] = useState(true);
   const [useImage, setUseImage] = useState(true);
 
   useEffect(() => {
@@ -1063,7 +1077,6 @@ function NewCategoryModal({ parentId, tree, saving, onClose, onCreate }) {
     setForm((f) => ({ ...f, parent: match?.categoryId || "" }));
   }, [match, parentTouched]);
 
-  const autoParent = !parentTouched && match?.categoryId && form.parent === match.categoryId;
   const previewImage = useImage && match?.image ? match.image : "";
 
   return (
@@ -1097,24 +1110,12 @@ function NewCategoryModal({ parentId, tree, saving, onClose, onCreate }) {
             />
           </Field>
           <div className="grid cols-2">
-            <Field
-              label="Parent"
-              help={
-                autoParent
-                  ? `Picked automatically from ${match.source}. Change it if it's wrong.`
-                  : "Leave empty to create a new department."
-              }
-            >
-              <SelectMenu
-                value={form.parent}
-                onChange={(parent) => {
-                  setParentTouched(true);
-                  setForm({ ...form, parent });
-                }}
-                emptyLabel="Top level (a new department)"
-                searchable
-                options={options.map((option) => ({ value: option.id, label: option.rawName, depth: option.depth }))}
-              />
+            <Field label="Main category">
+              <div className="cat-parent-fixed" aria-readonly="true">
+                {form.parent
+                  ? options.find((o) => o.id === form.parent)?.rawName || "…"
+                  : "None — this will be a new main category"}
+              </div>
             </Field>
             <Field label="Icon" help="Optional: one emoji, e.g. 🍎">
               <input

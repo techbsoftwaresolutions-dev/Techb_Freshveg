@@ -90,6 +90,12 @@ const settingsSchema = new mongoose.Schema(
         inactiveDays: { type: Number, default: 30 },
       },
       lowStockAlerts: { type: Boolean, default: true },
+      // The admin's new-order alert: which sound, how loud (10–100 %), how many times.
+      alertSound: {
+        sound: { type: String, default: "bell" },
+        volume: { type: Number, default: 100, min: 10, max: 100 },
+        repeat: { type: Number, default: 3, min: 1, max: 5 },
+      },
     },
 
     app: {
@@ -149,6 +155,15 @@ const settingsSchema = new mongoose.Schema(
       tagline: { type: String, default: "Fresh from the market, at your door" },
       metaDescription: { type: String, default: "" },
       socialLinks: { type: mongoose.Schema.Types.Mixed, default: {} },
+      // Settings → General → Website: product names in Tamil beside the
+      // English ones ("Onion / வெங்காயம்") on the website and app.
+      tamilNames: { type: Boolean, default: true },
+      // Which second name: "tamil" (வெங்காயம்), "tanglish" (vengaayam) or "off".
+      nameStyle: { type: String, enum: ["tamil", "tanglish", "off"], default: "tamil" },
+      // Which extra names show beside the English one — either, both or none.
+      // Unset = worked out from the older tamilNames / nameStyle above.
+      showTamil: { type: Boolean },
+      showTanglish: { type: Boolean },
     },
 
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
