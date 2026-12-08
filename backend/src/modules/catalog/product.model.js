@@ -28,6 +28,9 @@ const productSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, index: true },
     // The name in Tamil (e.g. Onion → வெங்காயம்), filled by the admin's translator.
     nameTa: { type: String, default: "", trim: true },
+    // The Tamil name in English letters ("vengaayam") — "Tanglish". Worked out
+    // from nameTa when left empty; the admin can correct it.
+    nameTanglish: { type: String, default: "", trim: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     shortDescription: { type: String, default: "", trim: true },
     description: { type: String, default: "" },
@@ -169,11 +172,27 @@ productSchema.virtual("primaryImage").get(function primaryImage() {
 // A product saved without a Tamil name gets one translated from its name
 // (POS, imports and older admin screens don't send one). Never blocks a save.
 productSchema.pre("save", async function fillTamilName() {
-  if (this.nameTa || !this.name || !(this.isNew || this.isModified("name") || this.isModified("nameTa"))) return;
-  try {
-    const { translateText } = require("../../core/translate");
-    this.nameTa = await translateText(this.name, "ta");
-  } catch { /* saved without it */ }
+  if (!this.nameTa && this.name && (this.isNew || this.isModified("name") || this.isModified("nameTa"))) {
+    try {
+      const { translateText } = require("../../core/translate");
+      this.nameTa = await translateText(this.name, "ta");
+    } catch { /* saved without it */ }
+  }
+  // A Tanglish name typed on its own (Tamil name untouched) is trusted over the
+  // translation: the Tamil name becomes its Tamil spelling (vendakkai → வெண்டைக்காய்).
+  if (this.nameTanglish && !this.isNew && this.isModified("nameTanglish") && !this.isModified("nameTa")) {
+    try {
+      const { transliterate } = require("../../core/translate");
+      const [tamil] = await transliterate(this.nameTanglish.trim(), "ta", 1);
+      if (tamil) this.nameTa = tamil;
+    } catch { /* keep the Tamil name as it is */ }
+    return;
+  }
+  // Tanglish follows the Tamil name unless the admin typed their own.
+  if (this.nameTa && (!this.nameTanglish || (this.isModified("nameTa") && !this.isModified("nameTanglish")))) {
+    const { toTanglish } = require("../../core/tanglish");
+    this.nameTanglish = toTanglish(this.nameTa);
+  }
 });
 
 module.exports = mongoose.models.Product || mongoose.model("Product", productSchema);

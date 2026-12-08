@@ -444,25 +444,29 @@ export default function Products() {
                 {
                   key: "status",
                   label: "Status",
-                  exportValue: (row) => {
-                    const stock = row.totalStock ?? 0;
-                    if (row.soldOut || stock === 0 || row.status === "hidden" || row.status === "draft") {
-                      return "Inactive";
-                    }
-                    if (stock <= 5) return "Low Stock";
-                    return "Active";
-                  },
+                  // Status is only "is it on the website": Active = shown
+                  // (as "Out of stock" when there is none), Inactive = hidden.
+                  // Stock is the column before.
+                  exportValue: (row) => (row.status === "active" ? "Active" : "Inactive"),
                   render: (row) => {
                     const stock = row.totalStock ?? 0;
-                    const isLow = stock > 0 && stock <= 5;
-                    const isOut = stock === 0 || row.soldOut || row.status === "hidden" || row.status === "draft";
-                    const statusText = isOut ? "Inactive" : isLow ? "Low Stock" : "Active";
-                    const statusTone = isOut ? "danger" : isLow ? "warn" : "ok";
+                    const active = row.status === "active";
+                    const out = stock === 0 || row.soldOut;
+                    const isLow = false;
+                    const statusText = active ? "Active" : "Inactive";
+                    const statusTone = active ? "ok" : "danger";
 
                     return (
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                         <Pill
                           tone={statusTone}
+                          title={
+                            active
+                              ? out
+                                ? "Shown on the website as out of stock"
+                                : "Shown on the website"
+                              : "Hidden from the website"
+                          }
                           style={
                             isLow
                               ? { background: "#fef08a", color: "#854d0e", borderColor: "#fde047", fontWeight: 700 }
@@ -473,11 +477,15 @@ export default function Products() {
                         </Pill>
                         {canManage && row.status !== "archived" ? (
                           <Switch
-                            checked={!row.soldOut && row.status === "active"}
-                            onChange={(on) => quickUpdate(row, { soldOut: !on, status: on ? "active" : "hidden" })}
+                            checked={active}
+                            onChange={(on) =>
+                              // On: shown on the website (and no longer held back
+                              // as sold out). Off: hidden. Stock is left as it is.
+                              quickUpdate(row, on ? { status: "active", soldOut: false } : { status: "hidden" })
+                            }
                             disabled={busyId === row.id}
                             tone="accent"
-                            title={row.soldOut ? "Put back on sale" : "Toggle active status"}
+                            title={active ? "Hide from the website" : "Show on the website"}
                           />
                         ) : null}
                       </div>
