@@ -323,7 +323,7 @@ router.post(
       try {
         await inventoryService.getOrCreateRow(store._id, it.variant);
         await inventoryService.dispatch(store._id, it.variant, it.quantity, {
-          refType: "order", refId: order._id, refCode: order.invoiceNo, reason: "POS sale", actor,
+          refType: "order", refId: order._id, refCode: order.invoiceNo, reason: "POS sale", actor, unreserved: true,
         });
       } catch (err) {
         console.error(`[pos] stock not updated for ${order.invoiceNo} / ${it.sku}: ${err.message}`);

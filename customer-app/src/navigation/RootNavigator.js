@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -8,6 +8,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 import { colors, fontFamily, type } from "../theme";
 
 import HomeScreen from "../screens/HomeScreen";
@@ -89,7 +90,33 @@ function MainTabs() {
   );
 }
 
+// While the saved session is being read: the logo, so the app never flashes
+// the login screen at someone who is already signed in.
+function Splash() {
+  return (
+    <View style={styles.splash}>
+      <Image source={require("../../assets/logo-mark.png")} style={styles.splashLogo} resizeMode="contain" />
+      <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+    </View>
+  );
+}
+
 export default function RootNavigator() {
+  // The app opens on the login screen and shows the shop only once signed
+  // in, like the website. Signing in or out swaps the whole stack.
+  const { ready, signedIn } = useAuth();
+  if (!ready) return <Splash />;
+
+  if (!signedIn) {
+    return (
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#fff" } }}>
+          <Stack.Screen name="Login" component={LoginScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    );
+  }
+
   return (
     <NavigationContainer>
       <Stack.Navigator
@@ -122,11 +149,6 @@ export default function RootNavigator() {
           options={{ headerShown: false, gestureEnabled: false }}
         />
         <Stack.Screen
-          name="Login"
-          component={LoginScreen}
-          options={{ headerShown: false, presentation: "modal" }}
-        />
-        <Stack.Screen
           name="Location"
           component={LocationScreen}
           options={{ title: "Delivery location", presentation: "modal" }}
@@ -137,6 +159,8 @@ export default function RootNavigator() {
 }
 
 const styles = StyleSheet.create({
+  splash: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
+  splashLogo: { width: 120, height: 100 },
   tabBar: {
     backgroundColor: colors.surface,
     borderTopColor: colors.border,

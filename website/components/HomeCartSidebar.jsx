@@ -2,9 +2,9 @@
 
 import FreeDeliveryProgress from "./FreeDeliveryProgress";
 import Link from "next/link";
-import { useState } from "react";
 import { useCart } from "./Providers";
 import AddToCart from "./AddToCart";
+import CouponBox from "./CouponBox";
 import { rupees } from "@/lib/format";
 import { useRouter } from "next/navigation";
 import { gateCheckout } from "@/lib/launch";
@@ -15,9 +15,6 @@ import { gateCheckout } from "@/lib/launch";
 export default function HomeCartSidebar() {
   const router = useRouter();
   const cart = useCart();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   const items = cart.items || [];
   const summary = cart.summary;
@@ -26,20 +23,6 @@ export default function HomeCartSidebar() {
   // panel. The homepage grid below collapses its reserved column to match,
   // so an empty cart doesn't leave a blank rail down the page.
   if (!items.length) return null;
-
-  async function applyCoupon(event) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await cart.applyCoupon(code.trim());
-      setCode("");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <aside className="home-aside">
@@ -98,25 +81,9 @@ export default function HomeCartSidebar() {
 
             <FreeDeliveryProgress variant="compact" />
 
-            {!cart.offers.applied.some((o) => o.code) ? (
-              <form onSubmit={applyCoupon} className="mini-cart-coupon">
-                <input
-                  type="text"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ""))}
-                  placeholder="Promo code"
-                  aria-label="Promo code"
-                />
-                <button className="btn" disabled={!code.trim() || busy}>
-                  {busy ? "…" : "Apply"}
-                </button>
-              </form>
-            ) : null}
-            {error ? (
-              <p className="notice error" style={{ fontSize: 12.5, padding: "9px 11px" }}>
-                {error}
-              </p>
-            ) : null}
+            <div className="mini-cart-coupon-box">
+              <CouponBox />
+            </div>
 
             <button type="button" className="btn primary block lg" style={{ marginTop: 14 }} onClick={() => { if (!gateCheckout()) router.push("/checkout"); }}>
               Proceed to checkout →

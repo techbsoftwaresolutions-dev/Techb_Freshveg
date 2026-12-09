@@ -2,6 +2,7 @@ import Link from "next/link";
 import { search } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 import EmptyState from "@/components/EmptyState";
+import NoProducts from "@/components/NoProducts";
 
 export async function generateMetadata({ searchParams }) {
   const { q } = await searchParams;
@@ -44,9 +45,12 @@ export default async function SearchPage({ searchParams }) {
         <h1>
           Results for <span className="page-title-accent">“{term}”</span>
         </h1>
-        <p>
-          {total} product{total === 1 ? "" : "s"} found
-        </p>
+        {/* Nothing found says so in the screen below; no "0 products" line. */}
+        {total > 0 ? (
+          <p>
+            {total} product{total === 1 ? "" : "s"} found
+          </p>
+        ) : null}
       </header>
 
       {suggestions.length ? (
@@ -67,16 +71,7 @@ export default async function SearchPage({ searchParams }) {
           ))}
         </div>
       ) : (
-        <EmptyState
-          icon="search"
-          title={`Nothing found for “${term}”`}
-          actions={[
-            { href: "/c", label: "Browse categories" },
-            { href: "/", label: "Go to home" },
-          ]}
-        >
-          Check the spelling, or try a shorter word — “tomato” instead of “tomatoes”.
-        </EmptyState>
+        <NoProducts text={`Nothing for “${term}”. Try another word.`} />
       )}
     </div>
   );

@@ -104,6 +104,12 @@ export default function ProductForm() {
 
   const [product, setProduct] = useState(emptyProduct);
 
+  // New product: opening stock per pack (by its key), added once it is saved.
+
+  const [openingStock, setOpeningStock] = useState({});
+
+  const stockStoreRef = useRef("");
+
   // The Tamil name was set from the typed Tanglish name: don't translate over it.
 
   const [tamilFromTanglish, setTamilFromTanglish] = useState(false);
@@ -353,6 +359,20 @@ export default function ProductForm() {
       if (isNew) {
         // Stay locked: we are about to leave this page for the saved product.
         savedIdRef.current = result.product.id;
+        // Opening stock typed in the Stock box before the first save: receive
+        // it now that each pack has an id (packs come back in the same order).
+        const store = stockStoreRef.current;
+        const saved = result.variants || [];
+        if (store && can("inventory.adjust")) {
+          const jobs = variants
+            .map((v, i) => ({ qty: Number(openingStock[v._key || v.id]) || 0, variant: saved[i]?.id }))
+            .filter((j) => j.qty > 0 && j.variant)
+            .map((j) =>
+              api.post("/inventory/receive", { store, variant: j.variant, quantity: j.qty, reason: "Initial stock" })
+            );
+          const done = await Promise.allSettled(jobs);
+          if (done.some((d) => d.status === "rejected")) toast.error("Product saved, but some stock wasn't added — add it in the Stock box.");
+        }
         navigate(`/catalog/products/${result.product.id}`, { replace: true });
         return;
       } else {
@@ -593,9 +613,6 @@ export default function ProductForm() {
                   options={categories.map((c) => ({ value: c.id, label: c.rawName, depth: c.depth }))}
                 />
               </Field>
-            </div>
-
-            <div className="grid cols-2">
               <Field label="Brand">
                 <SelectMenu
                   value={product.brand || ""}
@@ -735,8 +752,15 @@ export default function ProductForm() {
             </Card>
           )}
 
-          {!isNew && variants.length > 0 && (
-            <StockCard productId={id} variants={variants} editable={can("inventory.adjust")} />
+          {variants.length > 0 && (
+            <StockCard
+              productId={isNew ? null : id}
+              variants={variants}
+              editable={can("inventory.adjust")}
+              opening={openingStock}
+              onOpening={setOpeningStock}
+              onStore={(store) => (stockStoreRef.current = store)}
+            />
           )}
         </div>
       </div>
@@ -751,7 +775,10 @@ export default function ProductForm() {
 // variant its opening stock short of the Inventory tab, which only lists
 // variants that already have a record — so a brand-new one never appears
 // there either. This closes that gap right where the gap is felt.
-function StockCard({ productId, variants, editable }) {
+// 0 = out (red), up to 5 = low (amber), more = fine (green): as the products list.
+const levelOf = (n) => (n <= 0 ? "out" : n <= 5 ? "low" : "ok");
+
+export function StockCard({ productId, variants, editable, opening = {}, onOpening, onStore, onChanged }) {
   const [stores, setStores] = useState([]);
   const [store, setStore] = useState("");
   const [rows, setRows] = useState({});
@@ -766,7 +793,7 @@ function StockCard({ productId, variants, editable }) {
       .then(({ stores: list }) => {
         setStores(list);
         if (list.length) setStore(list[0].id);
-        else setLoading(false);
+        if (!list.length || !productId) setLoading(false);
       })
       .catch((err) => {
         setError(err.message);
@@ -775,7 +802,12 @@ function StockCard({ productId, variants, editable }) {
   }, []);
 
   useEffect(() => {
-    if (!store) return;
+    onStore?.(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store]);
+
+  useEffect(() => {
+    if (!store || !productId) return;
     setLoading(true);
     api
       .get("/inventory", { store, product: productId, limit: 100 })
@@ -791,8 +823,8 @@ function StockCard({ productId, variants, editable }) {
   // "− Remove": takes stock off (counted short, spoiled, taken back) through
   // the same stock adjustment the Inventory page uses, so it is logged as
   // usual. Stock held for open orders can't be removed.
-  async function remove(variantId) {
-    const quantity = Number(qty[variantId]);
+  async function remove(variantId, all = false) {
+    const quantity = all ? rows[variantId]?.available ?? 0 : Number(qty[variantId]);
     if (!quantity || quantity <= 0) return;
     const row = rows[variantId];
     const onHand = row?.onHand ?? 0;
@@ -817,6 +849,7 @@ function StockCard({ productId, variants, editable }) {
       });
       setRows((prev) => ({ ...prev, [variantId]: inventory }));
       setQty((prev) => ({ ...prev, [variantId]: "" }));
+      onChanged?.();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -838,6 +871,7 @@ function StockCard({ productId, variants, editable }) {
       });
       setRows((prev) => ({ ...prev, [variantId]: inventory }));
       setQty((prev) => ({ ...prev, [variantId]: "" }));
+      onChanged?.();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -864,7 +898,16 @@ function StockCard({ productId, variants, editable }) {
       {loading ? (
         <Loading />
       ) : (
-        <div className="stack" style={{ gap: 10 }}>
+        <div className="stock-list">
+          {productId ? (
+            // The whole product at a glance: the same number the products list shows.
+            <div className="stock-total">
+              <span>Total in stock</span>
+              <strong className={`stock-level ${levelOf(variants.reduce((sum, v) => sum + (rows[v.id]?.available ?? 0), 0))}`}>
+                {variants.reduce((sum, v) => sum + (rows[v.id]?.available ?? 0), 0)}
+              </strong>
+            </div>
+          ) : null}
           {variants.map((variant) => {
             // Before a product is saved for the first time (or right after a
             // failed save), a freshly-added variant has no backend id yet —
@@ -873,47 +916,93 @@ function StockCard({ productId, variants, editable }) {
             const rowKey = variant.id || variant._key;
             const row = variant.id ? rows[variant.id] : null;
             const available = row?.available ?? 0;
+            const held = row?.reserved ?? 0;
+            const busyRow = receiving === variant.id;
+            const typed = Number(qty[rowKey]) > 0;
             return (
-              <div key={rowKey} className="inline" style={{ justifyContent: "space-between", gap: 8 }}>
-                <div className="stack">
-                  <span className="row-title">{variant.name || variant.sku || "Unnamed variant"}</span>
-                  <Pill tone={available > 0 ? "ok" : "danger"}>
-                    {!variant.id ? "Not saved yet" : row ? `${available} in stock` : "Never stocked"}
-                  </Pill>
+              <div key={rowKey} className="stock-item">
+                <div className="stock-item-head">
+                  <span className="stock-item-name">{variant.name || variant.sku || "Unnamed pack"}</span>
+                  {productId ? (
+                    variant.id ? (
+                      <span className={`stock-count ${levelOf(available)}`}>
+                        <strong>{available}</strong> in stock
+                      </span>
+                    ) : (
+                      <span className="stock-count none">Not saved yet</span>
+                    )
+                  ) : (
+                    <span className={`stock-count ${Number(opening[rowKey]) > 0 ? "ok" : "none"}`}>
+                      <strong>{Number(opening[rowKey]) || 0}</strong> on save
+                    </span>
+                  )}
                 </div>
-                {editable && variant.id ? (
-                  <div className="inline" style={{ gap: 6 }}>
+                {held > 0 ? <span className="stock-item-held">{held} held for open orders</span> : null}
+
+                {editable && !productId ? (
+                  // New product: the opening stock, added when the product is saved.
+                  <div className="stock-item-controls">
                     <input
                       type="number"
-                      min="1"
-                      placeholder="Qty"
-                      value={qty[rowKey] || ""}
-                      onChange={(e) => setQty((prev) => ({ ...prev, [rowKey]: e.target.value }))}
-                      style={{ width: 70 }}
+                      min="0"
+                      placeholder="Opening stock"
+                      value={opening[rowKey] || ""}
+                      onChange={(e) => onOpening?.((prev) => ({ ...prev, [rowKey]: e.target.value }))}
+                      aria-label={`Opening stock for ${variant.name || "this pack"}`}
                     />
-                    {row ? (
+                    <span className="stock-item-note">added on save</span>
+                  </div>
+                ) : editable && variant.id ? (
+                  <>
+                    <div className="stock-item-controls">
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qty"
+                        value={qty[rowKey] || ""}
+                        onChange={(e) => setQty((prev) => ({ ...prev, [rowKey]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          // Enter adds (the usual case); never submits the product form.
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (typed && !busyRow) receive(variant.id);
+                          }
+                        }}
+                        aria-label={`Quantity for ${variant.name || "this pack"}`}
+                      />
                       <button
                         type="button"
-                        className="btn sm stock-minus"
-                        title="Remove this many from stock"
-                        disabled={receiving === rowKey || !qty[rowKey] || available <= 0}
+                        className="stock-btn minus"
+                        title={available > 0 ? "Take this many off the stock" : "Nothing in stock to remove"}
+                        disabled={busyRow || !typed || available <= 0}
                         onClick={() => remove(variant.id)}
                       >
                         − Remove
                       </button>
+                      <button
+                        type="button"
+                        className="stock-btn plus"
+                        title="Add this many to the stock"
+                        disabled={busyRow || !typed}
+                        onClick={() => receive(variant.id)}
+                      >
+                        {busyRow ? "Saving…" : "+ Add"}
+                      </button>
+                    </div>
+                    {available > 0 ? (
+                      <button
+                        type="button"
+                        className="stock-clear-link"
+                        disabled={busyRow}
+                        title="Take all free stock off — shows as out of stock on the website"
+                        onClick={() => remove(variant.id, true)}
+                      >
+                        Remove all ({available}) · make out of stock
+                      </button>
                     ) : null}
-                    <button
-                      type="button"
-                      className="btn sm stock-plus"
-                      title="Add this many to stock"
-                      disabled={receiving === rowKey || !qty[rowKey]}
-                      onClick={() => receive(variant.id)}
-                    >
-                      {receiving === rowKey ? "…" : row ? "+ Add" : "Receive"}
-                    </button>
-                  </div>
+                  </>
                 ) : editable ? (
-                  <span className="faint" style={{ fontSize: 12 }}>Save the product first</span>
+                  <span className="stock-item-note">Save the product first</span>
                 ) : null}
               </div>
             );

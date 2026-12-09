@@ -9,12 +9,15 @@ import FooterGate from "@/components/FooterGate";
 import MobileNav from "@/components/MobileNav";
 import CartDrawer from "@/components/CartDrawer";
 import PwaSupport from "@/components/PwaSupport";
+import InAppBrowserNotice from "@/components/InAppBrowserNotice";
+import InstallProgress from "@/components/InstallProgress";
 import ReviewPrompt from "@/components/ReviewPrompt";
 import WhatsAppChat from "@/components/WhatsAppChat";
 import OfferPopup from "@/components/OfferPopup";
 import { getCategories, SITE_URL } from "@/lib/api";
 import { ORGANIZATION, SOCIAL_LINKS, STORE_ADDRESS, WEBSITE } from "@/lib/seo";
 import Analytics from "@/components/Analytics";
+import LoginGate from "@/components/LoginGate";
 
 // Local-business structured data so Google can show the store's address and
 // phone for "grocery delivery in Hosur" searches.
@@ -113,9 +116,15 @@ export default async function RootLayout({ children }) {
             <MobileNav />
           </Suspense>
           <PwaSupport />
+          <InAppBrowserNotice />
+          <InstallProgress />
           <ReviewPrompt />
           <WhatsAppChat />
           <OfferPopup />
+          {/* Not signed in: the website opens on the login page first. */}
+          <Suspense fallback={null}>
+            <LoginGate />
+          </Suspense>
         </Providers>
       </body>
     </html>

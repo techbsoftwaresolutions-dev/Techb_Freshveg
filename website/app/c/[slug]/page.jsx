@@ -10,10 +10,10 @@ import { DeliveryBar, MobileChips, MobileRail } from "@/components/MobileBrowse"
 import { SearchHead, SearchProvider, SearchSwap } from "@/components/ListingSearch";
 import CategoryIcon from "@/components/CategoryIcon";
 import DepartmentNav from "@/components/DepartmentNav";
-import EmptyState from "@/components/EmptyState";
 import InfiniteProducts from "@/components/InfiniteProducts";
 import ListingScrollMemory from "@/components/ListingScrollMemory";
 import TrustStrip from "@/components/TrustStrip";
+import NoProducts from "@/components/NoProducts";
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -201,17 +201,9 @@ export default async function CategoryPage({ params, searchParams }) {
               ) : null}
             </>
           ) : (meta?.total ?? 0) === 0 && !hasFilters(query) ? (
-            <EmptyState icon="box" title="Nothing here yet" actions={[{ href: "/c", label: "Browse all products" }]}>
-              New stock for {category.name} is on its way. Check back soon.
-            </EmptyState>
+            <NoProducts compact after="here yet" text={`New stock for ${category.name} is on its way.`} />
           ) : (
-            <EmptyState
-              icon="filter"
-              title="Nothing matches those filters"
-              actions={[{ href: `/c/${slug}`, label: "Clear filters" }]}
-            >
-              Try removing a filter, or browse a subcategory above.
-            </EmptyState>
+            <NoProducts compact text="Try removing a filter." cta="Clear filters" href={`/c/${slug}`} />
           )}
           </SearchSwap>
         </div>

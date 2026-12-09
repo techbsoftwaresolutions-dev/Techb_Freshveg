@@ -82,3 +82,6 @@ dist-apk/
 .build-apk.lock
 
 node .\deploy\package-one-app.js  
+
+# Local screenshots, recordings and helper tools (not part of the app)
+screenshots/

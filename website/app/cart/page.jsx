@@ -11,6 +11,7 @@ import { api } from "@/lib/client-api";
 import AddToCart from "@/components/AddToCart";
 import EmptyHero from "@/components/EmptyHero";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import CouponBox from "@/components/CouponBox";
 import { rupees } from "@/lib/format";
 
 export default function CartPage() {
@@ -20,11 +21,6 @@ export default function CartPage() {
   const { store } = useStore();
   const billRef = useRef(null);
 
-  // Phone only: the coupon box starts folded to one line.
-  const [offersOpen, setOffersOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [couponError, setCouponError] = useState("");
-  const [applying, setApplying] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const [clearing, setClearing] = useState(false);
 
@@ -61,22 +57,6 @@ export default function CartPage() {
 
   const checkout = () => { if (gateCheckout()) return; router.push(signedIn ? "/checkout" : "/login?next=/checkout"); };
   const itemCount = cart.items.length;
-
-  async function applyCoupon(event) {
-    event.preventDefault();
-    setApplying(true);
-    setCouponError("");
-    try {
-      await cart.applyCoupon(code.trim());
-      setCode("");
-    } catch (err) {
-      // The engine explains why — "Add ₹120 more to use this" — which beats
-      // a flat "invalid coupon".
-      setCouponError(err.message);
-    } finally {
-      setApplying(false);
-    }
-  }
 
   return (
     <div className="wrap cart-page">
@@ -145,69 +125,21 @@ export default function CartPage() {
         </div>
 
         <div className="sticky stack">
-          <div className={`panel offers-card${offersOpen ? " open" : ""}`}>
-            <h3 className="offers-h3">Offers &amp; coupons</h3>
-            <button
-              type="button"
-              className="offers-toggle"
-              aria-expanded={offersOpen}
-              onClick={() => setOffersOpen((open) => !open)}
-            >
-              <span className="offers-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M6 18 18 6" />
-                  <circle cx="7.5" cy="7.5" r="2" />
-                  <circle cx="16.5" cy="16.5" r="2" />
-                </svg>
-              </span>
-              <span className="offers-copy">
-                <strong>Offers &amp; coupons</strong>
-                <span>
-                  {cart.offers.applied.length
-                    ? `${cart.offers.applied.length} offer${cart.offers.applied.length === 1 ? "" : "s"} applied`
-                    : "Enter coupon code to get discount"}
-                </span>
-              </span>
-              <svg className="offers-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {cart.offers.applied.length ? (
+          {/* Coupons are entered here (checkout only shows the applied one). */}
+          <div className="panel coupon-card">
+            {cart.offers.applied.some((o) => !o.code) ? (
               <div className="applied-offers">
-                {cart.offers.applied.map((offer) => (
+                {cart.offers.applied.filter((o) => !o.code).map((offer) => (
                   <div key={offer.id} className="applied-offer">
                     <span>
                       {offer.title}
                       {offer.discount ? ` — ${rupees(offer.discount)}` : ""}
                     </span>
-                    {offer.code ? (
-                      <button type="button" onClick={() => cart.removeCoupon().catch(() => {})}>
-                        Remove
-                      </button>
-                    ) : null}
                   </div>
                 ))}
               </div>
             ) : null}
-
-            {/* A stored coupon that no longer qualifies is not in `applied`,
-                so the box must stay open to replace it. */}
-            {!cart.offers.applied.some((o) => o.code) ? (
-              <form onSubmit={applyCoupon} className="coupon-form offers-body">
-                <input
-                  type="text"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ""))}
-                  placeholder="Enter coupon code"
-                  aria-label="Coupon code"
-                />
-                <button className="btn primary" disabled={!code.trim() || applying}>
-                  {applying ? "…" : "Apply"}
-                </button>
-              </form>
-            ) : null}
-
-            {couponError ? <p className="notice error" style={{ marginTop: 10, marginBottom: 0 }}>{couponError}</p> : null}
+            <CouponBox />
           </div>
 
           <div className="panel bill-card" id="bill" ref={billRef}>
