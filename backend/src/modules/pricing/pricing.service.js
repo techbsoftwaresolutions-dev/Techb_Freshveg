@@ -344,6 +344,9 @@ async function priceCart(context) {
   const freeDeliveryEnabled = areaFreeAbove > 0 || settings.freeDeliveryEnabled !== false;
   const freeDeliveryThreshold = areaFreeAbove > 0 ? areaFreeAbove : settings.freeDeliveryEnabled !== false ? settings.freeDeliveryAbove || 0 : 0;
   const freeByThreshold = freeDeliveryThreshold > 0 && afterDiscount >= freeDeliveryThreshold;
+  // The area's charge before any waiver — what an order below the threshold
+  // pays, so checkout can explain the rule ("₹40 below ₹49, free above").
+  const baseDeliveryCharge = deliveryCharge;
   if (freeDelivery || freeByThreshold) deliveryCharge = 0;
 
   // Packaging: the store's normal charge, unless the admin priced some brands
@@ -441,6 +444,8 @@ async function priceCart(context) {
       catalogueSavings,
       offerDiscount,
       deliveryCharge,
+      baseDeliveryCharge,
+      deliveryArea: areaName || "",
       deliveryFree: freeDelivery || freeByThreshold,
       freeDeliveryEnabled,
       freeDeliveryThreshold,

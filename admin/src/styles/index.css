@@ -3578,3 +3578,79 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
   color: var(--accent); font-size: 12px; font-weight: 600;
 }
 .ta-name-again:disabled { color: var(--text-faint); cursor: default; }
+
+/* Tamil name: Tamil spellings of what was typed in English letters. */
+.ta-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ta-options-label { font-size: 12px; color: var(--text-muted); }
+.ta-option {
+  padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  font-size: 14px; cursor: pointer; color: var(--text);
+}
+.ta-option:hover { border-color: var(--accent); }
+.ta-option.first { border-color: var(--accent); background: var(--chip-green-bg); color: var(--chip-green-fg); font-weight: 600; }
+.ta-options-hint, .ta-name-tip { font-size: 11.5px; color: var(--text-faint); }
+.ta-name-tip { display: block; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Settings → Notifications → Order alert sound */
+.alert-sound { display: flex; flex-direction: column; gap: 14px; }
+.alert-sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.alert-sound-tile {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text);
+}
+.alert-sound-tile:hover { border-color: var(--accent); }
+.alert-sound-tile.on { border-color: var(--accent); background: var(--chip-green-bg); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.alert-sound-play {
+  flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--accent); font-size: 13px; font-weight: 700;
+}
+.alert-sound-tile.on .alert-sound-play { background: var(--accent); color: #fff; }
+.alert-sound-text { display: flex; flex-direction: column; min-width: 0; }
+.alert-sound-text strong { font-size: 14px; }
+.alert-sound-text span { font-size: 12px; color: var(--text-muted); }
+.alert-sound-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.alert-sound-volume, .alert-sound-repeat { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.alert-sound-volume input { width: 180px; accent-color: var(--accent); }
+.alert-sound-volume b { min-width: 40px; }
+.alert-sound-repeat select { width: auto; min-width: 110px; }
+
+/* Categories tree: "+" on a row adds a subcategory inside it. */
+.tree-row .tree-add {
+  flex: none; width: 24px; height: 24px; margin-left: 4px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--accent); font-size: 16px; font-weight: 700; line-height: 1;
+  display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .12s ease;
+}
+.tree-row:hover .tree-add, .tree-row.selected .tree-add, .tree-row .tree-add:focus-visible { opacity: 1; }
+.tree-row .tree-add:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (hover: none) { .tree-row .tree-add { opacity: 1; } }
+.cat-add-sub { white-space: nowrap; }
+
+/* New category: the main category it goes into, shown fixed (no dropdown). */
+.cat-parent-fixed {
+  display: flex; align-items: center; min-height: 42px; padding: 0 14px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border); font-weight: 600; color: var(--text);
+}
+
+/* Product page → Stock: − Remove / + Add */
+.btn.stock-minus:not(:disabled) { color: #b42318; border-color: #f3c3bf; }
+.btn.stock-minus:not(:disabled):hover { background: #fdecea; }
+.btn.stock-plus:not(:disabled) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.btn.stock-plus:not(:disabled):hover { background: var(--chip-green-bg); }
+
+/* Store settings → Free delivery → Delivery by area */
+.area-fee-table { margin-top: 6px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.area-fee-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding: 12px 16px; background: var(--surface-2); }
+.area-fee-head .faint { font-size: 12px; }
+.area-fee-table table { width: 100%; border-collapse: collapse; }
+.area-fee-table th { text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); padding: 10px 16px; border-top: 1px solid var(--border); }
+.area-fee-table td { padding: 8px 16px; border-top: 1px solid var(--border); font-size: 13.5px; vertical-align: middle; }
+.area-fee-table td .affix { max-width: 160px; }
+.area-fee-table td.area-fee-free { color: var(--accent); font-weight: 700; }
+/* Plain typing boxes: no up/down arrows on the number inputs. */
+.area-fee-table input[type="number"]::-webkit-outer-spin-button,
+.area-fee-table input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.area-fee-table input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* Settings → Website → Product names: live preview line */
+.name-style-preview { margin: 4px 0 0; font-size: 13.5px; color: var(--text-muted); }
+.name-style-preview strong { color: var(--text); }

@@ -666,7 +666,8 @@ function StoreModal({ value, saving, onClose, onSave }) {
         </>
       }
     >
-      <div className="offer-layout">
+      {/* Full width: the summary panel on the right was removed. */}
+      <div>
         <div className="offer-main">
           <FormSection step="1" title="Store details">
             <div className="grid cols-2">
@@ -1028,6 +1029,75 @@ function StoreModal({ value, saving, onClose, onSave }) {
                 />
               </Affix>
             </Field>
+
+            {/* The same per-area Charge / Free above as the area rows above, as
+                one table: each area's own rule replaces the store-wide one. */}
+            {areaEntries.length ? (
+              <div className="area-fee-table">
+                <div className="area-fee-head">
+                  <strong>Delivery by area</strong>
+                  <span className="faint">Type the charge and the order value above which delivery is free.</span>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Area</th>
+                      <th>Delivery charge</th>
+                      <th>Free above</th>
+                      <th>Customer pays</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {areaEntries.map((entry, index) => {
+                      const charge = Number.isFinite(entry.deliveryCharge) ? entry.deliveryCharge : form.settings?.deliveryCharge || 0;
+                      const above = Number.isFinite(entry.freeAbove) && entry.freeAbove > 0 ? entry.freeAbove : 0;
+                      const rule =
+                        charge === 0
+                          ? "Free delivery"
+                          : above
+                            ? `₹${charge / 100}, free from ₹${above / 100}`
+                            : `₹${charge / 100} on every order`;
+                      return (
+                        <tr key={`${entry.pincode}:${entry.area}`}>
+                          <td>
+                            <strong>{entry.area}</strong> <span className="faint">{entry.pincode}</span>
+                          </td>
+                          <td>
+                            <Affix prefix="₹">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="numeric"
+                                placeholder={String(Math.round((form.settings?.deliveryCharge || 0) / 100))}
+                                value={entry.deliveryCharge === undefined || entry.deliveryCharge === null ? "" : entry.deliveryCharge / 100}
+                                onChange={(e) => setAreaCharge(index, e.target.value)}
+                                aria-label={`Delivery charge for ${entry.area}`}
+                              />
+                            </Affix>
+                          </td>
+                          <td>
+                            <Affix prefix="₹">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="numeric"
+                                placeholder="No limit"
+                                value={entry.freeAbove ? entry.freeAbove / 100 : ""}
+                                onChange={(e) => setAreaFreeAbove(index, e.target.value)}
+                                aria-label={`Free delivery above, for ${entry.area}`}
+                              />
+                            </Affix>
+                          </td>
+                          <td className={charge === 0 ? "area-fee-free" : ""}>{rule}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
           </FormSection>
 
           <FormSection step="4" title="Orders & payments">
@@ -1077,26 +1147,6 @@ function StoreModal({ value, saving, onClose, onSave }) {
           </FormSection>
         </div>
 
-        <aside className="offer-preview" aria-label="Summary">
-          <span className="newcat-preview-label">Summary</span>
-          <div className="newcat-tile">
-            <Avatar name={form.name} size={72} />
-            <strong>{form.name || "Store name"}</strong>
-            <span className="newcat-where">{form.status}</span>
-            {form.code ? <span className="tag">{form.code}</span> : null}
-          </div>
-          <ul className="offer-facts">
-            <li><span>Delivers to</span><b>{form.servicePincodes.length} pincodes</b></li>
-            <li><span>Minimum order</span><b>{rupees(form.settings?.minOrderValue || 0)}</b></li>
-            <li><span>{focusEntry ? `Delivery · ${focusEntry.area}` : "Delivery charge"}</span><b>{rupees(shownCharge)}</b></li>
-            <li><span>Delivery time</span><b>{deliveryOptions(form.settings).find((o) => o.value === deliveryTimeOf(form.settings))?.label}</b></li>
-            <li><span>After-hours orders</span><b>After {clock12(form.settings?.orderCutoff || "19:00")} → {clock12(form.settings?.morningDelivery || "07:00")}</b></li>
-            <li><span>Free delivery</span><b>{freeOn && freeAmount > 0 ? `Above ₹${freeAmount}` : "Off"}</b></li>
-            <li><span>Cash on delivery</span><b>{form.settings?.codEnabled ? "Allowed" : "Off"}</b></li>
-            <li><span>UPI</span><b>{form.settings?.upi?.enabled ? "On" : "Off"}</b></li>
-            <li><span>Orders</span><b>{form.settings?.acceptingOrders ? "Accepting" : "Paused"}</b></li>
-          </ul>
-        </aside>
       </div>
     </Modal>
   );

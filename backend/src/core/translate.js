@@ -34,4 +34,16 @@ async function translateText(text, to) {
   return "";
 }
 
-module.exports = { translateText };
+// Tamil typed in English letters → Tamil script ("karamani" → காராமணி), with
+// a few choices to pick from. Google Input Tools — the same as Gboard's Tamil.
+async function transliterate(text, lang = "ta", count = 5) {
+  const r = await fetch(
+    `https://inputtools.google.com/request?itc=${lang}-t-i0-und&num=${count}&text=${encodeURIComponent(text)}`,
+    { signal: AbortSignal.timeout(6000) }
+  );
+  if (!r.ok) return [];
+  const data = await r.json();
+  return data?.[0] === "SUCCESS" ? (data[1]?.[0]?.[1] || []).filter(Boolean) : [];
+}
+
+module.exports = { translateText, transliterate };

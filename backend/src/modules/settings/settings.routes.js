@@ -63,6 +63,17 @@ router.get(
 
 router.use(requireAuth);
 
+// The new-order alert sound, for every admin screen (the bell plays it), so
+// staff without settings access still hear the one chosen.
+router.get(
+  "/alert-sound",
+  asyncHandler(async (_req, res) => {
+    const settings = await Settings.load();
+    const a = settings.notifications?.alertSound || {};
+    res.json({ success: true, alertSound: { sound: a.sound || "bell", volume: a.volume ?? 100, repeat: a.repeat ?? 3 } });
+  })
+);
+
 router.get(
   "/",
   requirePermission("settings.manage"),

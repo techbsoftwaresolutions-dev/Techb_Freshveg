@@ -176,8 +176,12 @@ router.post(
     const store = await storeFor(req.body.store);
     const variants = await Variant.find({ _id: { $in: items.map((i) => i.variantId) } });
     const byId = new Map(variants.map((v) => [String(v._id), v]));
-    const products = await Product.find({ _id: { $in: variants.map((v) => v.product) } }).select("name").lean();
+    const products = await Product.find({ _id: { $in: variants.map((v) => v.product) } }).select("name media").lean();
     const productName = new Map(products.map((p) => [String(p._id), p.name]));
+    // The picture on the bill: the pack's own, else the product's first image.
+    const productImage = new Map(
+      products.map((p) => [String(p._id), (p.media || []).find((m) => m.type === "image" || !m.type)?.url || ""])
+    );
 
     // Prices come from the catalogue. A till may override one (customer bargains,
     // price changed) only with the discount permission.
@@ -218,6 +222,7 @@ router.post(
       name: productName.get(String(l.v.product)) || l.v.name,
       variantName: l.v.name,
       sku: l.v.sku,
+      image: l.v.media?.[0]?.url || productImage.get(String(l.v.product)) || "",
       unit: l.v.packSize?.unit || "pcs",
       packSize: l.v.packSize,
       quantity: l.qty,
