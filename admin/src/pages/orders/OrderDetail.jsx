@@ -21,7 +21,7 @@ const LIVE_CLOSED = ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED"];
 const LIVE_RIDING = ["ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED"];
 
 export default function OrderDetail() {
-  const [confirm, confirmDialog] = useConfirm();
+  const [, confirmDialog] = useConfirm();
   const { id } = useParams();
   const navigate = useNavigate();
   const { can } = useAuth();
@@ -35,6 +35,8 @@ export default function OrderDetail() {
   const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Cancel / Reject waiting for its reason (the dialog below).
+  const [exiting, setExiting] = useState(null);
   const [error, setError] = useState("");
   const [assigning, setAssigning] = useState(false);
   // Items ticked for "Deliver later", and the popup that asks for the date.
@@ -93,11 +95,11 @@ export default function OrderDetail() {
     }
   }
 
-  async function advance(status) {
+  async function advance(status, note = "") {
     setBusy(true);
     setError("");
     try {
-      await api.post(`/orders/${id}/status`, { status });
+      await api.post(`/orders/${id}/status`, { status, note });
       await load();
     } catch (err) {
       // Usually the order moved on while this page was open (the delivery
@@ -287,6 +289,13 @@ export default function OrderDetail() {
     setPicked((list) => (list.includes(itemId) ? list.filter((x) => x !== itemId) : [...list, itemId]));
 
   const address = order.delivery?.address || {};
+  const receiverName = String(address.contactName || "").trim() || order.customerSnapshot?.name || "";
+  const receiverPhone = address.contactPhone || order.customerSnapshot?.phone || "";
+  const digits = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+  const accountDiffers =
+    Boolean(order.customerSnapshot?.phone || order.customerSnapshot?.name) &&
+    (digits(order.customerSnapshot?.phone) !== digits(receiverPhone) ||
+      (order.customerSnapshot?.name && order.customerSnapshot.name !== receiverName));
   // weightGrams is per the same reference unit unitPrice is quoted against,
   // so it multiplies by quantity exactly like unitPrice does. Lines whose
   // variant never had a weight set contribute 0, same as an unset price would.
@@ -297,6 +306,19 @@ export default function OrderDetail() {
   return (
     <div className="page products-page order-page">
       {confirmDialog}
+      {exiting ? (
+        <ExitReasonDialog
+          action={exiting}
+          code={order.code}
+          busy={busy}
+          onClose={() => setExiting(null)}
+          onConfirm={async (reason) => {
+            const action = exiting;
+            setExiting(null);
+            await advance(action.status, reason);
+          }}
+        />
+      ) : null}
       <div className="page-head order-head">
         <div>
           <button type="button" className="form-page-back order-back" onClick={() => navigate("/orders")}>
@@ -356,8 +378,8 @@ export default function OrderDetail() {
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Customer</span>
-          <strong>{order.customerSnapshot?.name || "—"}</strong>
-          <span className="order-sum-foot">{order.customerSnapshot?.phone || ""}</span>
+          <strong>{address.contactName || order.customerSnapshot?.name || "—"}</strong>
+          <span className="order-sum-foot">{address.contactPhone || order.customerSnapshot?.phone || ""}</span>
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Delivery</span>
@@ -424,16 +446,7 @@ export default function OrderDetail() {
                 key={action.status}
                 className="btn ghost next-step-exit"
                 disabled={busy}
-                onClick={async () => {
-                  const yes = await confirm({
-                    title: `${action.label}?`,
-                    message: order.code,
-                    confirmLabel: `Yes, ${action.label.toLowerCase()}`,
-                    cancelLabel: "No, keep it",
-                    tone: /cancel/i.test(action.label) || action.status === "CANCELLED" ? "danger" : "primary",
-                  });
-                  if (yes) advance(action.status);
-                }}
+                onClick={() => setExiting(action)}
               >
                 {action.label}
               </button>
@@ -653,16 +666,24 @@ export default function OrderDetail() {
           </Card>
 
           <Card title="Customer">
+            {/* Who to call and deliver to: the name and number saved on the
+                delivery address; the account's own, when they differ, below. */}
             <div className="person-cell person-big">
-              <Avatar name={order.customerSnapshot?.name} size={44} />
+              <Avatar name={receiverName || receiverPhone || "?"} size={44} />
               <div className="stack">
-                <strong>{order.customerSnapshot?.name || "—"}</strong>
-                <span className="muted">{order.customerSnapshot?.phone}</span>
+                <strong>{receiverName || "—"}</strong>
+                <span className="muted">{receiverPhone}</span>
               </div>
-              {order.customerSnapshot?.phone ? (
-                <a className="btn sm person-call" href={`tel:${order.customerSnapshot.phone}`}>Call</a>
+              {receiverPhone ? (
+                <a className="btn sm person-call" href={`tel:${receiverPhone}`}>Call</a>
               ) : null}
             </div>
+            {accountDiffers ? (
+              <p className="faint" style={{ fontSize: 12.5, margin: "8px 0 0" }}>
+                Ordered by {order.customerSnapshot?.name || "account"}
+                {order.customerSnapshot?.phone ? ` · ${order.customerSnapshot.phone}` : ""}
+              </p>
+            ) : null}
             <div className="divider" />
             <div className="section-label">Delivery address</div>
             <div className="stack muted" style={{ fontSize: 13 }}>
@@ -1162,5 +1183,86 @@ function AssignModal({ busy, partners, onClose, onAssign }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+// Cancel / Reject: pick a reason (or write one), then confirm. The reason is
+// saved on the order and sent to the customer with the cancellation message.
+const CANCEL_REASONS = [
+  "Items out of stock",
+  "Delivery area not serviceable",
+  "Customer asked to cancel",
+  "Customer not reachable",
+  "Store closed / delivery not possible today",
+  "Duplicate order",
+  "Payment issue",
+  "Other",
+];
+function ExitReasonDialog({ action, code, busy, onClose, onConfirm }) {
+  const [choice, setChoice] = useState("");
+  const [text, setText] = useState("");
+  const [asking, setAsking] = useState(false); // second step: "Yes, cancel?"
+  const verb = action.label.replace(/\s*order$/i, "").toLowerCase(); // "cancel" / "reject"
+  const reason = choice === "Other" ? text.trim() : [choice, text.trim()].filter(Boolean).join(" — ");
+  const ready = choice && (choice !== "Other" || text.trim());
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="modal-backdrop exit-reason-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal exit-reason" role="dialog" aria-modal="true" aria-labelledby="exit-reason-title">
+        {!asking ? (
+          <>
+            <h3 id="exit-reason-title">{action.label} {code}</h3>
+            <p className="muted">Tell the customer why. They'll see this reason.</p>
+            <label className="field">
+              <span>Reason</span>
+              <select value={choice} onChange={(e) => setChoice(e.target.value)} autoFocus>
+                <option value="">Choose a reason…</option>
+                {CANCEL_REASONS.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{choice === "Other" ? "Write the reason" : "Message to customer (optional)"}</span>
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="e.g. Tomatoes are finished today, sorry for the trouble."
+              />
+            </label>
+            <div className="exit-reason-actions">
+              <button type="button" className="btn ghost" onClick={onClose}>Back</button>
+              <button type="button" className="btn danger" disabled={!ready} onClick={() => setAsking(true)}>
+                Continue
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h3 id="exit-reason-title">Yes, {verb} this order?</h3>
+            <p className="muted">{code}</p>
+            <div className="exit-reason-quote">
+              <strong>Reason:</strong> {reason}
+            </div>
+            <div className="exit-reason-actions">
+              <button type="button" className="btn ghost" onClick={() => setAsking(false)} disabled={busy}>
+                No, keep it
+              </button>
+              <button type="button" className="btn danger" onClick={() => onConfirm(reason)} disabled={busy}>
+                Yes, {verb} order
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

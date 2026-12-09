@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { api } from "../api/client";
 import { IconBell } from "./Icons";
 import { rupees } from "./ui";
+import { DEFAULT_ALERT, alertConfig, playAlert } from "../lib/alertSounds";
 
 // The top-bar bell: watches for new orders and support tickets while the admin
 // is signed in (checks every 20 seconds, on any page), plays a chime when
@@ -30,27 +31,6 @@ function loadSoundPref() {
   }
 }
 
-// Two short, soft tones — no audio file needed.
-function chime(ctx) {
-  const notes = [
-    { freq: 880, at: 0 },
-    { freq: 1175, at: 0.18 },
-  ];
-  for (const { freq, at } of notes) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    const start = ctx.currentTime + at;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + 0.5);
-  }
-}
-
 export default function NotificationBell() {
   const { can } = useAuth();
   const navigate = useNavigate();
@@ -70,6 +50,17 @@ export default function NotificationBell() {
   const soundRef = useRef(soundOn);
   soundRef.current = soundOn;
   const toastTimer = useRef(null);
+  // The sound chosen in Settings → Notifications (updated as soon as it's saved).
+  const alertRef = useRef(DEFAULT_ALERT);
+  useEffect(() => {
+    api
+      .get("/settings/alert-sound")
+      .then((data) => (alertRef.current = alertConfig(data.alertSound)))
+      .catch(() => {});
+    const onSaved = (e) => (alertRef.current = alertConfig(e.detail));
+    window.addEventListener("hb:alert-sound", onSaved);
+    return () => window.removeEventListener("hb:alert-sound", onSaved);
+  }, []);
 
   const getContext = () => {
     if (!ctxRef.current) {
@@ -86,7 +77,7 @@ export default function NotificationBell() {
       const ctx = getContext();
       if (!ctx) return;
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
-      chime(ctx);
+      playAlert(ctx, alertRef.current);
     } catch {
       // Sound is a nicety; never let it break the page.
     }

@@ -219,7 +219,9 @@ async function dispatch(storeId, variantId, quantity, options = {}, session = nu
   }
 
   row.onHand = Math.max(0, row.onHand - quantity);
-  row.reserved = Math.max(0, row.reserved - quantity);
+  // A counter (POS) sale was never reserved: it must not eat into the stock
+  // held for online orders.
+  if (!options.unreserved) row.reserved = Math.max(0, row.reserved - quantity);
   await row.save({ session });
 
   await record(row, { type: "dispatch", quantity: -quantity, ...options }, before, session);

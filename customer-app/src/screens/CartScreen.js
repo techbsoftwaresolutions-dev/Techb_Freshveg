@@ -112,7 +112,7 @@ export default function CartScreen({ navigation }) {
 
         {/* Coupon */}
         <Card style={{ padding: spacing.md }}>
-          <Text style={type.h3}>Offers</Text>
+          <Text style={type.h3}>Have a coupon code?</Text>
 
           {cart.offers.applied.length ? (
             <View style={{ gap: 6, marginTop: spacing.sm }}>
@@ -139,7 +139,7 @@ export default function CartScreen({ navigation }) {
               <TextInput
                 value={code}
                 onChangeText={(text) => setCode(text.toUpperCase().replace(/\s/g, ""))}
-                placeholder="Coupon code"
+                placeholder="Enter coupon code"
                 placeholderTextColor={colors.textFaint}
                 autoCapitalize="characters"
                 style={styles.couponInput}

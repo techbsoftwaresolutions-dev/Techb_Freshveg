@@ -445,6 +445,8 @@ function StoreModal({ value, saving, onClose, onSave }) {
   // An area is a named place inside a pincode ("NGGO Colony" in 635109);
   // several areas can share one pincode.
   const areaEntries = form.pincodeAreas || [];
+  // What is being typed in each area's Location box, until it is left.
+  const [pointText, setPointText] = useState({});
   // The area picked in the pincode box (null = All areas). While one is picked,
   // the Delivery charge field below shows and edits that area's own charge.
   const focusEntry = focusArea !== null ? areaEntries[focusArea] || null : null;
@@ -524,17 +526,23 @@ function StoreModal({ value, saving, onClose, onSave }) {
   // Where the area is: "12.7469, 77.8395" (as copied from Google Maps). The
   // website's checkout shows it on the map, and a delivery pin within 1.5 km of
   // it counts as this area. Blank = found by its name instead.
-  const setAreaPoint = (index, text) =>
+  // Any way it comes from Google Maps: "12.74, 77.82", "12.74,77.82,17z",
+  // "@12.74,77.82,17z" or the whole maps link. Text that isn't a location
+  // (half typed) leaves the saved one alone; only an empty box clears it.
+  const setAreaPoint = (index, text) => {
+    const value = String(text || "").trim();
+    const point = parseLatLng(value);
+    if (!point && value) return false;
     setForm((f) => ({
       ...f,
       pincodeAreas: (f.pincodeAreas || []).map((r, i) => {
         if (i !== index) return r;
-        const { point, ...rest } = r;
-        const nums = String(text || "").match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
-        const ok = nums.length === 2 && Math.abs(nums[0]) <= 90 && Math.abs(nums[1]) <= 180;
-        return ok ? { ...rest, point: nums } : rest;
+        const { point: _old, ...rest } = r;
+        return point ? { ...rest, point } : rest;
       }),
     }));
+    return true;
+  };
   // How far the area reaches around its location, in metres. Blank = 1500 m.
   // Any number while typing (so "750" can be typed through "7" and "75");
   // kept between 50 m and 10 km once the box is left.
@@ -666,7 +674,8 @@ function StoreModal({ value, saving, onClose, onSave }) {
         </>
       }
     >
-      <div className="offer-layout">
+      {/* Full width: the summary panel on the right was removed. */}
+      <div>
         <div className="offer-main">
           <FormSection step="1" title="Store details">
             <div className="grid cols-2">
@@ -812,12 +821,26 @@ function StoreModal({ value, saving, onClose, onSave }) {
                                 <small className="pin-fee-label">Location</small>
                                 <span>📍</span>
                                 <input
-                                  key={`${index}:${entry.point ? entry.point.join(",") : ""}`}
                                   type="text"
                                   placeholder="lat, lng"
                                   style={{ width: 130 }}
-                                  defaultValue={entry.point ? entry.point.join(", ") : ""}
-                                  onBlur={(e) => setAreaPoint(index, e.target.value)}
+                                  value={pointText[index] ?? (entry.point ? entry.point.join(", ") : "")}
+                                  // Taken as soon as it reads as "lat, lng" (typed or pasted),
+                                  // so the map moves at once and Save always has it.
+                                  onChange={(e) => {
+                                    const text = e.target.value;
+                                    setPointText((t) => ({ ...t, [index]: text }));
+                                    setAreaPoint(index, text);
+                                  }}
+                                  onBlur={(e) => {
+                                    // A good location is tidied to "lat, lng"; anything else stays
+                                    // (marked red) so it can be fixed instead of vanishing.
+                                    if (!e.target.value.trim() || parseLatLng(e.target.value)) {
+                                      setPointText((t) => { const { [index]: _gone, ...rest } = t; return rest; });
+                                    }
+                                  }}
+                                  className={pointText[index] && !parseLatLng(pointText[index]) ? "point-bad" : undefined}
+                                  title={pointText[index] && !parseLatLng(pointText[index]) ? "Not a location — paste “lat, lng” from Google Maps" : undefined}
                                   aria-label={`Map location for ${entry.area}`}
                                 />
                               </label>
@@ -1028,6 +1051,75 @@ function StoreModal({ value, saving, onClose, onSave }) {
                 />
               </Affix>
             </Field>
+
+            {/* The same per-area Charge / Free above as the area rows above, as
+                one table: each area's own rule replaces the store-wide one. */}
+            {areaEntries.length ? (
+              <div className="area-fee-table">
+                <div className="area-fee-head">
+                  <strong>Delivery by area</strong>
+                  <span className="faint">Type the charge and the order value above which delivery is free.</span>
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Area</th>
+                      <th>Delivery charge</th>
+                      <th>Free above</th>
+                      <th>Customer pays</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {areaEntries.map((entry, index) => {
+                      const charge = Number.isFinite(entry.deliveryCharge) ? entry.deliveryCharge : form.settings?.deliveryCharge || 0;
+                      const above = Number.isFinite(entry.freeAbove) && entry.freeAbove > 0 ? entry.freeAbove : 0;
+                      const rule =
+                        charge === 0
+                          ? "Free delivery"
+                          : above
+                            ? `₹${charge / 100}, free from ₹${above / 100}`
+                            : `₹${charge / 100} on every order`;
+                      return (
+                        <tr key={`${entry.pincode}:${entry.area}`}>
+                          <td>
+                            <strong>{entry.area}</strong> <span className="faint">{entry.pincode}</span>
+                          </td>
+                          <td>
+                            <Affix prefix="₹">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="numeric"
+                                placeholder={String(Math.round((form.settings?.deliveryCharge || 0) / 100))}
+                                value={entry.deliveryCharge === undefined || entry.deliveryCharge === null ? "" : entry.deliveryCharge / 100}
+                                onChange={(e) => setAreaCharge(index, e.target.value)}
+                                aria-label={`Delivery charge for ${entry.area}`}
+                              />
+                            </Affix>
+                          </td>
+                          <td>
+                            <Affix prefix="₹">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="numeric"
+                                placeholder="No limit"
+                                value={entry.freeAbove ? entry.freeAbove / 100 : ""}
+                                onChange={(e) => setAreaFreeAbove(index, e.target.value)}
+                                aria-label={`Free delivery above, for ${entry.area}`}
+                              />
+                            </Affix>
+                          </td>
+                          <td className={charge === 0 ? "area-fee-free" : ""}>{rule}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
           </FormSection>
 
           <FormSection step="4" title="Orders & payments">
@@ -1077,27 +1169,22 @@ function StoreModal({ value, saving, onClose, onSave }) {
           </FormSection>
         </div>
 
-        <aside className="offer-preview" aria-label="Summary">
-          <span className="newcat-preview-label">Summary</span>
-          <div className="newcat-tile">
-            <Avatar name={form.name} size={72} />
-            <strong>{form.name || "Store name"}</strong>
-            <span className="newcat-where">{form.status}</span>
-            {form.code ? <span className="tag">{form.code}</span> : null}
-          </div>
-          <ul className="offer-facts">
-            <li><span>Delivers to</span><b>{form.servicePincodes.length} pincodes</b></li>
-            <li><span>Minimum order</span><b>{rupees(form.settings?.minOrderValue || 0)}</b></li>
-            <li><span>{focusEntry ? `Delivery · ${focusEntry.area}` : "Delivery charge"}</span><b>{rupees(shownCharge)}</b></li>
-            <li><span>Delivery time</span><b>{deliveryOptions(form.settings).find((o) => o.value === deliveryTimeOf(form.settings))?.label}</b></li>
-            <li><span>After-hours orders</span><b>After {clock12(form.settings?.orderCutoff || "19:00")} → {clock12(form.settings?.morningDelivery || "07:00")}</b></li>
-            <li><span>Free delivery</span><b>{freeOn && freeAmount > 0 ? `Above ₹${freeAmount}` : "Off"}</b></li>
-            <li><span>Cash on delivery</span><b>{form.settings?.codEnabled ? "Allowed" : "Off"}</b></li>
-            <li><span>UPI</span><b>{form.settings?.upi?.enabled ? "On" : "Off"}</b></li>
-            <li><span>Orders</span><b>{form.settings?.acceptingOrders ? "Accepting" : "Paused"}</b></li>
-          </ul>
-        </aside>
       </div>
     </Modal>
   );
+}
+
+// "12.7491507, 77.8233863" → [12.7491507, 77.8233863]. Also takes Google Maps'
+// "12.74,77.82,17z", "@12.74,77.82,17z" and full links (a dropped pin's
+// "!3d…!4d…" wins over the view centre). null when there is no location in it.
+export function parseLatLng(text) {
+  const s = String(text || "");
+  const ok = (lat, lng) =>
+    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)
+      ? [lat, lng]
+      : null;
+  const pin = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (pin) return ok(Number(pin[1]), Number(pin[2]));
+  const pair = s.match(/(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)/);
+  return pair ? ok(Number(pair[1]), Number(pair[2])) : null;
 }

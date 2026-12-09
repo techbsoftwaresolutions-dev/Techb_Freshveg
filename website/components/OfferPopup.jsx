@@ -76,7 +76,9 @@ export default function OfferPopup() {
 
   // Show it on the first page where it will not get in the way.
   useEffect(() => {
-    if (!want) return;
+    // The shop opens on the login page: the offer waits until the shopper is
+    // signed in, then shows on the first page after logging in.
+    if (!want || !ready || !signedIn) return;
     // After a login it shows on whatever page the login leads to (cart,
     // checkout included); on a plain visit it waits for a page where it
     // will not get in the way.
@@ -97,7 +99,7 @@ export default function OfferPopup() {
         api.post(`/banners/${found.banner.id}/track`, { event: "impression" }).catch(() => {});
       }
     });
-  }, [want, pathname]);
+  }, [want, pathname, ready, signedIn]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;

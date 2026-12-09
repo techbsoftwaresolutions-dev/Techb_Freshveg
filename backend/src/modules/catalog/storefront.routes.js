@@ -48,10 +48,54 @@ const afterHoursOf = (settings) => {
 const router = express.Router();
 router.use(optionalAuth);
 
+// Settings → General → Website → "Tamil product names": when it is off, no Tamil name
+// leaves the storefront, so the website and app show the English name alone.
+// Which extra names to send beside the English one: { tamil, tanglish } —
+// either, both or neither (Settings → General → Website).
+const nameStyle = () =>
+  memo("setting:nameStyle", 15000, async () => {
+    const Settings = require("../settings/settings.model");
+    const w = (await Settings.load()).website || {};
+    const on = w.tamilNames !== false;
+    const style = w.nameStyle || "tamil";
+    return {
+      tamil: typeof w.showTamil === "boolean" ? w.showTamil : on && style === "tamil",
+      tanglish: typeof w.showTanglish === "boolean" ? w.showTanglish : on && style === "tanglish",
+    };
+  });
+// Every product in the answer carries only the names the setting asks for:
+// `nameTa` (Tamil script) and/or `nameTanglish` (Tamil in English letters).
+function styleNames(value, style) {
+  if (Array.isArray(value)) return value.map((v) => styleNames(v, style));
+  if (value && typeof value === "object" && !(value instanceof Date) && !value._bsontype) {
+    const src = value.toJSON ? value.toJSON() : value;
+    const out = {};
+    for (const [k, v] of Object.entries(src)) {
+      if (k === "nameTa" || k === "nameTanglish") continue;
+      out[k] = styleNames(v, style);
+    }
+    if (style.tamil && src.nameTa) out.nameTa = src.nameTa;
+    if (style.tanglish && (src.nameTanglish || src.nameTa)) {
+      const { toTanglish } = require("../../core/tanglish");
+      out.nameTanglish = src.nameTanglish || toTanglish(src.nameTa);
+    }
+    return out;
+  }
+  return value;
+}
+router.use(async (_req, res, next) => {
+  try {
+    const style = await nameStyle();
+    const send = res.json.bind(res);
+    res.json = (body) => send(styleNames(body, style));
+  } catch { /* setting unreadable: leave names as they are */ }
+  next();
+});
+
 // What a customer app or the website reads. Draft products, cost prices and
 // internal notes never leave through here.
 const PRODUCT_CARD_FIELDS =
-  "name nameTa slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock variantCount defaultVariant tags isFeatured offer";
+  "name nameTa nameTanglish slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock soldOut variantCount defaultVariant tags isFeatured offer";
 
 /** 1 -> "1", 1.5 -> "1.5". Trailing zeroes on a shelf label read as noise. */
 function trimNumber(value) {
@@ -141,7 +185,8 @@ async function withCardDetails(cards, store) {
       own[0];
     return {
       ...card,
-      inStock: stock ? buyable.length > 0 : card.inStock,
+      // Marked sold out by the store: shown, but as out of stock.
+      inStock: card.soldOut ? false : stock ? buyable.length > 0 : card.inStock,
       defaultVariant: pick ? String(pick._id) : card.defaultVariant,
       packLabel: packLabel(pick?.packSize, card.unit),
     };
@@ -826,6 +871,7 @@ router.get(
           $or: [
             { name: rx },
             { nameTa: rx }, // searching in Tamil ("வெங்காயம்") finds Onion
+            { nameTanglish: rx }, // …and in Tanglish ("vengaayam")
             { tags: rx },
             { searchKeywords: rx },
             { shortDescription: rx },
@@ -947,7 +993,8 @@ router.get(
       // costPrice is excluded here on purpose — it must never reach a client.
       Variant.find({ product: product._id, status: "active" })
         .select("-costPrice")
-        .sort({ sellingPrice: 1 }),
+        // The pack chosen as Default in the admin comes first, then by price.
+        .sort({ isDefault: -1, sellingPrice: 1 }),
       resolveCategorySchema(product.category._id),
       resolveStore(req).then((store) => {
         cardData(store).catch(() => {}); // warm alongside

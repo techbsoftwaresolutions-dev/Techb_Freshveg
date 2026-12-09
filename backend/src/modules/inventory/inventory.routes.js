@@ -62,8 +62,14 @@ router.get(
     const filter = {};
     if (req.query.store) filter.store = req.query.store;
     if (req.query.product) filter.product = req.query.product;
-    const inCategory = await variantScope(req.query);
-    filter.variant = { $in: await activeVariantScope(inCategory) };
+    if (req.query.product) {
+      // One product's own Stock box: its live packs, even while the product
+      // itself is hidden from the website (stock still has to be managed).
+      filter.variant = { $in: await Variant.distinct("_id", { product: req.query.product, status: "active" }) };
+    } else {
+      const inCategory = await variantScope(req.query);
+      filter.variant = { $in: await activeVariantScope(inCategory) };
+    }
 
     const result = await paginate(Inventory, filter, req.query, {
       defaultSort: { updatedAt: -1 },

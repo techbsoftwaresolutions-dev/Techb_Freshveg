@@ -60,14 +60,11 @@ export default function ProductCard({ product }) {
       </div>
 
       <NameWrap {...nameProps}>
-        <h3 className="card-name" title={product.name}>
+        {/* English / Tamil on one line: "Onion / வெங்காயம்". */}
+        <h3 className="card-name" title={fullName(product)}>
           {product.name}
+          <OtherNames product={product} />
         </h3>
-        {product.nameTa ? (
-          <span className="card-name-ta" lang="ta" title={product.nameTa}>
-            {product.nameTa}
-          </span>
-        ) : null}
       </NameWrap>
       <div className="card-meta">
         <span className="card-pack">{size}</span>
@@ -82,5 +79,31 @@ export default function ProductCard({ product }) {
         <AddToCart variantId={product.defaultVariant} disabled={outOfStock} />
       </div>
     </article>
+  );
+}
+
+// The Tamil and/or Tanglish names after the English one, as the store chose in
+// Settings → Website, always in the order English / Tanglish / Tamil:
+// "Onion / vengaayam / வெங்காயம்".
+export function fullName(product) {
+  const ta = product?.nameTa || "";
+  const tg = product?.nameTanglish || "";
+  return [product?.name || "", tg ? ` / ${tg}` : "", ta ? ` / ${ta}` : ""].join("");
+}
+
+export function OtherNames({ product, className = "card-name-ta" }) {
+  const ta = product?.nameTa || "";
+  const tg = product?.nameTanglish || "";
+  if (!ta && !tg) return null;
+  return (
+    <span className={className}>
+      {tg ? ` / ${tg}` : null}
+      {ta ? (
+        <>
+          {" / "}
+          <span lang="ta">{ta}</span>
+        </>
+      ) : null}
+    </span>
   );
 }

@@ -5,6 +5,7 @@ import { Banner, Field, Loading, Tabs } from "../../components/ui";
 import { Affix, FormSection, Segmented, SwitchRow } from "../../components/FormKit";
 import { DEFAULT_TEMPLATE, INVOICE_TEMPLATES, RECEIPT_FONT, invoiceHtml, sampleInvoice } from "../orders/invoice";
 import { DEFAULT_POS_TEMPLATE, POS_TEMPLATES as POS_BILL_TEMPLATES, posBillHtml, posBillPage, samplePosBill } from "../pos/posBill";
+import { ALERT_SOUNDS, alertConfig, previewAlert } from "../../lib/alertSounds";
 // The POS bill can use its own formats or any of the online invoice templates:
 // the two thermal receipts (80mm, 58mm) first, then the 80mm counter
 // bills, the A4 invoices, and the manual A5 / A4 bills last.
@@ -37,6 +38,7 @@ const SECTIONS = [
   { key: "delivery", label: "Delivery" },
   { key: "notifications", label: "Notifications" },
   { key: "app", label: "Apps" },
+  { key: "website", label: "Website" },
   { key: "pos", label: "POS" },
   { key: "print", label: "Print" },
 ];
@@ -84,6 +86,10 @@ export default function General() {
       const data = await api.patch(`/settings/${section}`, draft);
       setSettings(data.settings);
       setNotice("Saved");
+      // The bell picks up a new alert sound at once, without a reload.
+      if (section === "notifications") {
+        window.dispatchEvent(new CustomEvent("hb:alert-sound", { detail: data.settings?.notifications?.alertSound }));
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -332,7 +338,14 @@ export default function General() {
               </div>
             </FormSection>
 
-            <FormSection step="2" title="Abandoned cart">
+            <FormSection step="2" title="Order alert sound">
+              <AlertSoundPicker
+                value={alertConfig(draft.alertSound)}
+                onChange={(alertSound) => setDraft((d) => ({ ...d, alertSound }))}
+              />
+            </FormSection>
+
+            <FormSection step="3" title="Abandoned cart">
               {nestedFlag("abandonedCart", "enabled", "Nudge customers who leave something in the cart")}
               <div className="grid cols-3">
                 <Field label="First nudge after">
@@ -352,7 +365,7 @@ export default function General() {
               </div>
             </FormSection>
 
-            <FormSection step="3" title="Owner alerts">
+            <FormSection step="4" title="Owner alerts">
               <div style={{ maxWidth: 420 }}>
                 <Field label="Owner WhatsApp number (with country code)">
                   <input
@@ -368,7 +381,7 @@ export default function General() {
               </div>
             </FormSection>
 
-            <FormSection step="4" title="Win back">
+            <FormSection step="5" title="Win back">
               {nestedFlag("winBack", "enabled", "Message customers who have not ordered in a while")}
               <div className="grid cols-3">
                 <Field label="Inactive for">
@@ -377,10 +390,58 @@ export default function General() {
               </div>
             </FormSection>
 
-            <FormSection step="5" title="Staff alerts">
+            <FormSection step="6" title="Staff alerts">
               {flag("lowStockAlerts", "Alert staff when stock runs low")}
             </FormSection>
           </>
+        ) : null}
+
+        {section === "website" ? (
+          <FormSection step="1" title="Product names">
+            {(() => {
+              // Tick any: English always shows; Tamil and Tanglish each on or off.
+              const on = draft.tamilNames !== false;
+              const style = draft.nameStyle || "tamil";
+              const tamil = typeof draft.showTamil === "boolean" ? draft.showTamil : on && style === "tamil";
+              const tanglish = typeof draft.showTanglish === "boolean" ? draft.showTanglish : on && style === "tanglish";
+              const set = (patch) => setDraft((d) => ({ ...d, showTamil: tamil, showTanglish: tanglish, ...patch }));
+              const example = ["Onion", tanglish ? " / vengaayam" : "", tamil ? " / வெங்காயம்" : ""].join("");
+              return (
+                <>
+                  <div className="type-grid name-style-grid" role="group" aria-label="Names on the website">
+                    <button type="button" className="type-tile on" disabled title="Always shown">
+                      <span className="type-glyph">✓</span>
+                      <strong>English</strong>
+                      <span className="muted" style={{ fontSize: 12.5 }}>Onion · always shown</span>
+                    </button>
+                    {[
+                      ["showTanglish", tanglish, "Tanglish", "vengaayam"],
+                      ["showTamil", tamil, "Tamil", "வெங்காயம்"],
+                    ].map(([key, checked, label, sample]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={checked}
+                        className={`type-tile${checked ? " on" : ""}`}
+                        onClick={() => set({ [key]: !checked })}
+                      >
+                        <span className="type-glyph">{checked ? "✓" : "+"}</span>
+                        <strong>{label}</strong>
+                        <span className="muted" style={{ fontSize: 12.5 }}>{sample}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="name-style-preview">
+                    On the website: <strong>{example}</strong>
+                  </p>
+                </>
+              );
+            })()}
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+              Tick Tamil, Tanglish or both. Each product keeps all its names either way.
+            </p>
+          </FormSection>
         ) : null}
 
         {section === "app" ? (
@@ -674,3 +735,69 @@ const PAGE_H = 1100;
 // starting height until the real one is measured.
 const RECEIPT_W = 380;
 const RECEIPT_H = 900;
+
+// Settings → Notifications: the sound the admin plays when an order comes in.
+// Tap a sound to choose it (it plays once); volume and repeats below; "Test"
+// plays the full alert as it will sound.
+function AlertSoundPicker({ value, onChange }) {
+  const set = (patch) => onChange({ ...value, ...patch });
+  return (
+    <div className="alert-sound">
+      <div className="alert-sound-grid" role="radiogroup" aria-label="Order alert sound">
+        {ALERT_SOUNDS.map((s) => {
+          const on = value.sound === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              className={`alert-sound-tile${on ? " on" : ""}`}
+              onClick={() => {
+                set({ sound: s.id });
+                previewAlert({ ...value, sound: s.id, repeat: 1 });
+              }}
+            >
+              <span className="alert-sound-play" aria-hidden="true">{on ? "✓" : "▶"}</span>
+              <span className="alert-sound-text">
+                <strong>{s.label}</strong>
+                <span>{s.note}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="alert-sound-controls">
+        <label className="alert-sound-volume">
+          <span>Volume</span>
+          <input
+            type="range"
+            min="10"
+            max="100"
+            step="10"
+            value={value.volume}
+            onChange={(e) => set({ volume: Number(e.target.value) })}
+          />
+          <b>{value.volume}%</b>
+        </label>
+        <label className="alert-sound-repeat">
+          <span>Play</span>
+          <select value={value.repeat} onChange={(e) => set({ repeat: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "once" : `${n} times`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="btn" onClick={() => previewAlert(value)}>
+          🔊 Test alert
+        </button>
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+        Plays when a new order arrives. Click Save to keep it.
+      </p>
+    </div>
+  );
+}

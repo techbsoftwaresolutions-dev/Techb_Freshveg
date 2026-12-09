@@ -316,7 +316,9 @@ export default function Header({ categories = [] }) {
             <IconPin className="header-btn-icon" />
             <span className="location-copy">
               <span className="location-label">Location</span>
-              <span className="location-name">{placeName}</span>
+              {/* The saved pincode/area are read in the browser only, so the
+                  server draws "Set location"; let the browser's text win. */}
+              <span className="location-name" suppressHydrationWarning>{placeName}</span>
             </span>
             <IconCaret className="location-caret" />
           </button>

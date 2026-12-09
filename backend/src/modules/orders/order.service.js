@@ -159,10 +159,18 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
 
   const code = await nextOrderCode();
 
+  // An OTP sign-up has no name on the account; the name typed on the delivery
+  // address is who the order is for, and becomes the account's name too.
+  const addressName = String(address.contactName || "").trim();
+  const customerName = String(customer.name || "").trim() || addressName;
+  if (!String(customer.name || "").trim() && addressName) {
+    User.updateOne({ _id: customer._id }, { $set: { name: addressName } }).catch(() => {});
+  }
+
   const order = new Order({
     code,
     customer: userId,
-    customerSnapshot: { name: customer.name, phone: customer.phone, email: customer.email },
+    customerSnapshot: { name: customerName, phone: customer.phone, email: customer.email },
     store: store._id,
     source,
     status: "ORDER_PLACED",
@@ -451,7 +459,7 @@ async function transition(order, to, actor = {}, note = "") {
     await promiseDelivery(order);
     notifyOwnerNewOrder(order).catch(() => {});
   }
-  if (!silent) await announce(order, to);
+  if (!silent) await announce(order, to, ["CANCELLED", "REJECTED"].includes(to) ? note : "");
   if (to === "ASSIGNED_TO_DELIVERY" && order.delivery?.partner) {
     await announceDeliveryPartner(order);
   }
@@ -518,8 +526,9 @@ async function dropUnpaidOrder(order, note = "Payment not received") {
   return order;
 }
 
-async function announce(order, status) {
+async function announce(order, status, reason = "") {
   await notificationService.notify(order.customer, status, {
+    reason,
     code: order.code,
     items: itemSummary(order),
     orderId: order._id.toString(),
@@ -973,6 +982,8 @@ function trackingView(order) {
     code: order.code,
     status: order.status,
     statusLabel: STATUSES[order.status].customerLabel,
+    // Why the store cancelled / rejected it, as written on the order page.
+    cancelReason: ["CANCELLED", "REJECTED"].includes(order.status) ? order.cancellation?.reason || "" : "",
     isOpen: order.isOpen,
     timeline: buildTimeline(order.status, order.statusHistory),
     expectedBy: order.delivery.expectedBy,

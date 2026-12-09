@@ -7,6 +7,7 @@ import { useAuth, useCart } from "./Providers";
 import AddToCart from "./AddToCart";
 import FreeDeliveryProgress from "./FreeDeliveryProgress";
 import EmptyHero from "./EmptyHero";
+import CouponBox from "./CouponBox";
 import { rupees } from "@/lib/format";
 import { gateCheckout } from "@/lib/launch";
 
@@ -18,6 +19,11 @@ export default function CartDrawer() {
   const cart = useCart();
   const { signedIn } = useAuth();
   const summary = cart.summary;
+  // The typed coupon gets its own row; automatic offers keep theirs, so the
+  // rows add up to "To pay".
+  const appliedCoupon = (cart.offers?.applied || []).find((offer) => offer.code) || null;
+  const couponSaving = appliedCoupon?.discount || 0;
+  const otherOfferSaving = Math.max(0, (summary?.offerDiscount || 0) - couponSaving);
 
   const restoreScroll = () => {
     if (previousOverflow.current !== null) {
@@ -85,8 +91,14 @@ export default function CartDrawer() {
           </div>
           {summary ? <div className="bill cart-drawer-bill">
             <h3>Bill details</h3>
+            {/* Coupons are entered here; the rows below show what it took off. */}
+            <div className="cart-drawer-coupon"><CouponBox /></div>
             <div className="bill-row"><span>Item total</span><span>{rupees(summary.mrpTotal)}</span></div>
-            {summary.totalSavings > 0 ? <div className="bill-row save-row"><span>Savings</span><span>− {rupees(summary.totalSavings)}</span></div> : null}
+            {summary.catalogueSavings > 0 ? <div className="bill-row save-row"><span>Product discount</span><span>− {rupees(summary.catalogueSavings)}</span></div> : null}
+            {couponSaving > 0 ? <div className="bill-row save-row"><span>Coupon ({appliedCoupon.code})</span><span>− {rupees(couponSaving)}</span></div> : null}
+            {otherOfferSaving > 0 ? <div className="bill-row save-row"><span>Offer discount</span><span>− {rupees(otherOfferSaving)}</span></div> : null}
+            {summary.walletApplied > 0 ? <div className="bill-row save-row"><span>Wallet</span><span>− {rupees(summary.walletApplied)}</span></div> : null}
+            {summary.loyaltyApplied > 0 ? <div className="bill-row save-row"><span>Points</span><span>− {rupees(summary.loyaltyApplied)}</span></div> : null}
             <div className={`bill-row${summary.deliveryFree ? " save-row" : ""}`}><span>Delivery</span><span>{summary.deliveryFree ? "FREE" : rupees(summary.deliveryCharge)}</span></div>
             {summary.packagingCharge > 0 ? <div className="bill-row"><span>Packaging</span><span>{rupees(summary.packagingCharge)}</span></div> : null}
             {summary.roundOff ? <div className="bill-row"><span>Round off</span><span>{rupees(summary.roundOff, { decimals: true })}</span></div> : null}

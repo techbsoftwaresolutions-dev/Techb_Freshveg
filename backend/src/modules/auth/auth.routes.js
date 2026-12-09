@@ -148,6 +148,17 @@ router.post(
     let user = await User.findOne({ phone, role });
     let isNew = false;
 
+    // Sign Up sends a name and maybe an email; they fill in a new account, or
+    // an existing one that has none yet. Never overwrites what is there.
+    const givenName = String(req.body.name || "").trim().slice(0, 60);
+    const rawEmail = String(req.body.email || "").trim().toLowerCase();
+    const givenEmail = /^\S+@\S+\.\S+$/.test(rawEmail) && rawEmail.length <= 120 ? rawEmail : "";
+
+    if (user && role === "customer") {
+      if (givenName && !user.name) user.name = givenName;
+      if (givenEmail && !user.email) user.email = givenEmail;
+    }
+
     if (!user) {
       // A delivery partner cannot self-register; the store creates their account.
       if (role === "delivery_partner") {
@@ -156,7 +167,8 @@ router.post(
       user = new User({
         phone,
         role,
-        name: req.body.name || "",
+        name: givenName,
+        email: givenEmail,
         referralCode: `${phone.slice(-4)}${crypto.randomBytes(2).toString("hex").toUpperCase()}`,
       });
       isNew = true;

@@ -17,6 +17,7 @@ import { toast } from "../../components/Toaster";
 const emptyProduct = {
   name: "",
   nameTa: "", // Tamil name, translated from the name
+  nameTanglish: "", // the Tamil name in English letters ("vengaayam")
   category: "",
   brand: "",
   shortDescription: "",
@@ -65,6 +66,7 @@ function duplicateOf({ product, variants }) {
     ...emptyProduct,
     name: product.name,
     nameTa: product.nameTa || "",
+    nameTanglish: product.nameTanglish || "",
     category: product.category?.id || product.category,
     brand: product.brand?.id || product.brand || "",
     shortDescription: product.shortDescription || "",
@@ -101,6 +103,16 @@ export default function ProductForm() {
   const [basedOn, setBasedOn] = useState("");
 
   const [product, setProduct] = useState(emptyProduct);
+
+  // New product: opening stock per pack (by its key), added once it is saved.
+
+  const [openingStock, setOpeningStock] = useState({});
+
+  const stockStoreRef = useRef("");
+
+  // The Tamil name was set from the typed Tanglish name: don't translate over it.
+
+  const [tamilFromTanglish, setTamilFromTanglish] = useState(false);
   const [variants, setVariants] = useState([]);
   const [schema, setSchema] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -252,6 +264,7 @@ export default function ProductForm() {
     return {
       name: product.name,
       nameTa: (product.nameTa || "").trim(),
+      nameTanglish: (product.nameTanglish || "").trim(),
       category: product.category,
       brand: product.brand || null,
       shortDescription: product.shortDescription,
@@ -346,6 +359,20 @@ export default function ProductForm() {
       if (isNew) {
         // Stay locked: we are about to leave this page for the saved product.
         savedIdRef.current = result.product.id;
+        // Opening stock typed in the Stock box before the first save: receive
+        // it now that each pack has an id (packs come back in the same order).
+        const store = stockStoreRef.current;
+        const saved = result.variants || [];
+        if (store && can("inventory.adjust")) {
+          const jobs = variants
+            .map((v, i) => ({ qty: Number(openingStock[v._key || v.id]) || 0, variant: saved[i]?.id }))
+            .filter((j) => j.qty > 0 && j.variant)
+            .map((j) =>
+              api.post("/inventory/receive", { store, variant: j.variant, quantity: j.qty, reason: "Initial stock" })
+            );
+          const done = await Promise.allSettled(jobs);
+          if (done.some((d) => d.status === "rejected")) toast.error("Product saved, but some stock wasn't added — add it in the Stock box.");
+        }
         navigate(`/catalog/products/${result.product.id}`, { replace: true });
         return;
       } else {
@@ -363,6 +390,25 @@ export default function ProductForm() {
       // After creating a product we leave this page; keep the lock until then.
       if (!(isNew && savedIdRef.current)) savingRef.current = false;
       setSaving(false);
+    }
+  }
+
+  // Choosing the Default pack of a saved product saves at once (it decides which
+  // pack the website shows first), without saving any other edit on the page.
+  async function saveDefaultPack(variant) {
+    if (isNew || !variant?.id) return;
+    try {
+      await api.patch(`/catalog/products/${id}/default-variant`, { variant: variant.id });
+      // The saved state now has this default; other unsaved edits still count.
+      if (lastSavedRef.current) {
+        const base = JSON.parse(lastSavedRef.current);
+        base.variants = (base.variants || []).map((v) => ({ ...v, isDefault: v.id === variant.id }));
+        lastSavedRef.current = JSON.stringify(base);
+      }
+      const label = [variant.packSize?.value, variant.packSize?.unit].filter(Boolean).join(" ") || variant.name || "This pack";
+      toast.success(`${label} is now the default — shown first on the website`);
+    } catch (err) {
+      toast.error(err.message);
     }
   }
 
@@ -525,7 +571,8 @@ export default function ProductForm() {
                 <span>{autoNote.state === "loading" ? "Looking up product details…" : autoNote.text}</span>
               </div>
             ) : null}
-            <div className="grid cols-2">
+            {/* English, Tamil and Tanglish names side by side, one line. */}
+            <div className="grid cols-3">
               <Field label={<>Product name<Req /></>} error={formErrors.name}>
                 <input
                   type="text"
@@ -535,7 +582,19 @@ export default function ProductForm() {
                   placeholder="e.g. Tomato"
                 />
               </Field>
+              <TanglishName
+                tamil={product.nameTa || ""}
+                value={product.nameTanglish || ""}
+                onChange={(nameTanglish) => setProduct((p) => ({ ...p, nameTanglish }))}
+                onTamil={(nameTa) => {
+                  setTamilFromTanglish(true);
+                  setProduct((p) => ({ ...p, nameTa }));
+                }}
+                disabled={!editable}
+              />
               <TamilName
+                keep={tamilFromTanglish}
+                onTranslate={() => setTamilFromTanglish(false)}
                 name={product.name}
                 value={product.nameTa || ""}
                 onChange={(nameTa) => setProduct((p) => ({ ...p, nameTa }))}
@@ -554,9 +613,6 @@ export default function ProductForm() {
                   options={categories.map((c) => ({ value: c.id, label: c.rawName, depth: c.depth }))}
                 />
               </Field>
-            </div>
-
-            <div className="grid cols-2">
               <Field label="Brand">
                 <SelectMenu
                   value={product.brand || ""}
@@ -667,6 +723,7 @@ export default function ProductForm() {
               errors={formErrors}
               discountPct={discountPct}
               onChange={setVariants}
+              onDefault={saveDefaultPack}
             />
           )}
         </div>
@@ -695,8 +752,15 @@ export default function ProductForm() {
             </Card>
           )}
 
-          {!isNew && variants.length > 0 && (
-            <StockCard productId={id} variants={variants} editable={can("inventory.adjust")} />
+          {variants.length > 0 && (
+            <StockCard
+              productId={isNew ? null : id}
+              variants={variants}
+              editable={can("inventory.adjust")}
+              opening={openingStock}
+              onOpening={setOpeningStock}
+              onStore={(store) => (stockStoreRef.current = store)}
+            />
           )}
         </div>
       </div>
@@ -711,7 +775,10 @@ export default function ProductForm() {
 // variant its opening stock short of the Inventory tab, which only lists
 // variants that already have a record — so a brand-new one never appears
 // there either. This closes that gap right where the gap is felt.
-function StockCard({ productId, variants, editable }) {
+// 0 = out (red), up to 5 = low (amber), more = fine (green): as the products list.
+const levelOf = (n) => (n <= 0 ? "out" : n <= 5 ? "low" : "ok");
+
+export function StockCard({ productId, variants, editable, opening = {}, onOpening, onStore, onChanged }) {
   const [stores, setStores] = useState([]);
   const [store, setStore] = useState("");
   const [rows, setRows] = useState({});
@@ -726,7 +793,7 @@ function StockCard({ productId, variants, editable }) {
       .then(({ stores: list }) => {
         setStores(list);
         if (list.length) setStore(list[0].id);
-        else setLoading(false);
+        if (!list.length || !productId) setLoading(false);
       })
       .catch((err) => {
         setError(err.message);
@@ -735,7 +802,12 @@ function StockCard({ productId, variants, editable }) {
   }, []);
 
   useEffect(() => {
-    if (!store) return;
+    onStore?.(store);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store]);
+
+  useEffect(() => {
+    if (!store || !productId) return;
     setLoading(true);
     api
       .get("/inventory", { store, product: productId, limit: 100 })
@@ -747,6 +819,43 @@ function StockCard({ productId, variants, editable }) {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [store, productId]);
+
+  // "− Remove": takes stock off (counted short, spoiled, taken back) through
+  // the same stock adjustment the Inventory page uses, so it is logged as
+  // usual. Stock held for open orders can't be removed.
+  async function remove(variantId, all = false) {
+    const quantity = all ? rows[variantId]?.available ?? 0 : Number(qty[variantId]);
+    if (!quantity || quantity <= 0) return;
+    const row = rows[variantId];
+    const onHand = row?.onHand ?? 0;
+    const free = row?.available ?? Math.max(0, onHand - (row?.reserved ?? 0));
+    if (quantity > free) {
+      setError(
+        free > 0
+          ? `Only ${free} can be removed — the rest is held for open orders.`
+          : "Nothing to remove — there is no free stock."
+      );
+      return;
+    }
+    setReceiving(variantId);
+    setError("");
+    try {
+      const { inventory } = await api.post("/inventory/adjust", {
+        store,
+        variant: variantId,
+        quantity: onHand - quantity,
+        reason: "Stock removed",
+        note: `Removed ${quantity} from the product page`,
+      });
+      setRows((prev) => ({ ...prev, [variantId]: inventory }));
+      setQty((prev) => ({ ...prev, [variantId]: "" }));
+      onChanged?.();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setReceiving(null);
+    }
+  }
 
   async function receive(variantId) {
     const quantity = Number(qty[variantId]);
@@ -762,6 +871,7 @@ function StockCard({ productId, variants, editable }) {
       });
       setRows((prev) => ({ ...prev, [variantId]: inventory }));
       setQty((prev) => ({ ...prev, [variantId]: "" }));
+      onChanged?.();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -788,7 +898,16 @@ function StockCard({ productId, variants, editable }) {
       {loading ? (
         <Loading />
       ) : (
-        <div className="stack" style={{ gap: 10 }}>
+        <div className="stock-list">
+          {productId ? (
+            // The whole product at a glance: the same number the products list shows.
+            <div className="stock-total">
+              <span>Total in stock</span>
+              <strong className={`stock-level ${levelOf(variants.reduce((sum, v) => sum + (rows[v.id]?.available ?? 0), 0))}`}>
+                {variants.reduce((sum, v) => sum + (rows[v.id]?.available ?? 0), 0)}
+              </strong>
+            </div>
+          ) : null}
           {variants.map((variant) => {
             // Before a product is saved for the first time (or right after a
             // failed save), a freshly-added variant has no backend id yet —
@@ -797,34 +916,93 @@ function StockCard({ productId, variants, editable }) {
             const rowKey = variant.id || variant._key;
             const row = variant.id ? rows[variant.id] : null;
             const available = row?.available ?? 0;
+            const held = row?.reserved ?? 0;
+            const busyRow = receiving === variant.id;
+            const typed = Number(qty[rowKey]) > 0;
             return (
-              <div key={rowKey} className="inline" style={{ justifyContent: "space-between", gap: 8 }}>
-                <div className="stack">
-                  <span className="row-title">{variant.name || variant.sku || "Unnamed variant"}</span>
-                  <Pill tone={available > 0 ? "ok" : "danger"}>
-                    {!variant.id ? "Not saved yet" : row ? `${available} in stock` : "Never stocked"}
-                  </Pill>
+              <div key={rowKey} className="stock-item">
+                <div className="stock-item-head">
+                  <span className="stock-item-name">{variant.name || variant.sku || "Unnamed pack"}</span>
+                  {productId ? (
+                    variant.id ? (
+                      <span className={`stock-count ${levelOf(available)}`}>
+                        <strong>{available}</strong> in stock
+                      </span>
+                    ) : (
+                      <span className="stock-count none">Not saved yet</span>
+                    )
+                  ) : (
+                    <span className={`stock-count ${Number(opening[rowKey]) > 0 ? "ok" : "none"}`}>
+                      <strong>{Number(opening[rowKey]) || 0}</strong> on save
+                    </span>
+                  )}
                 </div>
-                {editable && variant.id ? (
-                  <div className="inline" style={{ gap: 6 }}>
+                {held > 0 ? <span className="stock-item-held">{held} held for open orders</span> : null}
+
+                {editable && !productId ? (
+                  // New product: the opening stock, added when the product is saved.
+                  <div className="stock-item-controls">
                     <input
                       type="number"
-                      min="1"
-                      placeholder="Qty"
-                      value={qty[rowKey] || ""}
-                      onChange={(e) => setQty((prev) => ({ ...prev, [rowKey]: e.target.value }))}
-                      style={{ width: 70 }}
+                      min="0"
+                      placeholder="Opening stock"
+                      value={opening[rowKey] || ""}
+                      onChange={(e) => onOpening?.((prev) => ({ ...prev, [rowKey]: e.target.value }))}
+                      aria-label={`Opening stock for ${variant.name || "this pack"}`}
                     />
-                    <button
-                      className="btn sm"
-                      disabled={receiving === rowKey || !qty[rowKey]}
-                      onClick={() => receive(variant.id)}
-                    >
-                      {receiving === rowKey ? "…" : row ? "Add stock" : "Receive"}
-                    </button>
+                    <span className="stock-item-note">added on save</span>
                   </div>
+                ) : editable && variant.id ? (
+                  <>
+                    <div className="stock-item-controls">
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Qty"
+                        value={qty[rowKey] || ""}
+                        onChange={(e) => setQty((prev) => ({ ...prev, [rowKey]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          // Enter adds (the usual case); never submits the product form.
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (typed && !busyRow) receive(variant.id);
+                          }
+                        }}
+                        aria-label={`Quantity for ${variant.name || "this pack"}`}
+                      />
+                      <button
+                        type="button"
+                        className="stock-btn minus"
+                        title={available > 0 ? "Take this many off the stock" : "Nothing in stock to remove"}
+                        disabled={busyRow || !typed || available <= 0}
+                        onClick={() => remove(variant.id)}
+                      >
+                        − Remove
+                      </button>
+                      <button
+                        type="button"
+                        className="stock-btn plus"
+                        title="Add this many to the stock"
+                        disabled={busyRow || !typed}
+                        onClick={() => receive(variant.id)}
+                      >
+                        {busyRow ? "Saving…" : "+ Add"}
+                      </button>
+                    </div>
+                    {available > 0 ? (
+                      <button
+                        type="button"
+                        className="stock-clear-link"
+                        disabled={busyRow}
+                        title="Take all free stock off — shows as out of stock on the website"
+                        onClick={() => remove(variant.id, true)}
+                      >
+                        Remove all ({available}) · make out of stock
+                      </button>
+                    ) : null}
+                  </>
                 ) : editable ? (
-                  <span className="faint" style={{ fontSize: 12 }}>Save the product first</span>
+                  <span className="stock-item-note">Save the product first</span>
                 ) : null}
               </div>
             );
@@ -1295,12 +1473,20 @@ const PACK_UNITS = [
   "packet", "pouch", "jar", "can", "tray", "bag", "nos", "pair", "sachet", "tin",
   "cup", "kit", "set",
 ];
+// Shown spelled out in the admin ("Kilogram (kg)"); the short form is what is
+// stored and what the website prints ("1 kg").
+const UNIT_NAMES = {
+  g: "Gram (g)", kg: "Kilogram (kg)", ml: "Millilitre (ml)", l: "Litre (l)", pcs: "Piece (pcs)",
+  dozen: "Dozen", pack: "Pack", bunch: "Bunch", box: "Box", bottle: "Bottle", packet: "Packet",
+  pouch: "Pouch", jar: "Jar", can: "Can", tray: "Tray", bag: "Bag", nos: "Numbers (nos)", pair: "Pair",
+  sachet: "Sachet", tin: "Tin", cup: "Cup", kit: "Kit", set: "Set",
+};
 function unitOptions(current) {
   const units = current && !PACK_UNITS.includes(current) ? [...PACK_UNITS, current] : PACK_UNITS;
-  return units.map((u) => ({ value: u, label: u }));
+  return units.map((u) => ({ value: u, label: UNIT_NAMES[u] || u }));
 }
 
-function VariantEditor({ axes, variants, schema, editable, onChange, discountPct = 0, errors = { variants: {} } }) {
+function VariantEditor({ axes, variants, schema, editable, onChange, onDefault = null, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
   // Selling price above the MRP: flagged live, and Save refuses it.
@@ -1349,7 +1535,10 @@ function VariantEditor({ axes, variants, schema, editable, onChange, discountPct
       title={<h2>Variants & pricing<Req /></h2>}
       actions={
         editable && (
-          <button className="btn sm" onClick={() => onChange([...variants, blankVariant(schema)])}>
+          <button className="btn sm" onClick={() =>
+            // A new pack is never the default when there already is one.
+            onChange([...variants, { ...blankVariant(schema), isDefault: !variants.some((v) => v.isDefault) }])
+          }>
             + Add variant
           </button>
         )
@@ -1516,9 +1705,10 @@ function VariantEditor({ axes, variants, schema, editable, onChange, discountPct
                     type="radio"
                     name="defaultVariant"
                     checked={Boolean(variant.isDefault)}
-                    onChange={() =>
-                      onChange(variants.map((v, i) => ({ ...v, isDefault: i === index })))
-                    }
+                    onChange={() => {
+                      onChange(variants.map((v, i) => ({ ...v, isDefault: i === index })));
+                      onDefault?.(variant);
+                    }}
                     disabled={!editable}
                   />
                 </td>
@@ -1549,13 +1739,19 @@ function flatten(nodes, depth = 0, out = []) {
   return out;
 }
 
-// "Tamil name", next to the product name: translated automatically as the
-// English name is typed (Onion → வெங்காயம்). Once the admin types their own
-// Tamil name it is left alone; "Translate again" brings the automatic one back.
-function TamilName({ name, value, onChange, disabled }) {
+// "Tamil name", next to the product name. Two ways to fill it:
+//   - Translate: the meaning of the English name (Onion → வெங்காயம்). Done
+//     automatically as the name is typed, until the admin types their own.
+//   - Type it in English letters, the way it sounds ("sakkaravalli kizhangu"),
+//     and pick the Tamil spelling from the choices (சக்கரவள்ளி கிழங்கு).
+const LATIN = /[A-Za-z]/;
+function TamilName({ name, value, onChange, disabled, keep = false, onTranslate }) {
   const [state, setState] = useState(""); // "" | "busy" | "error"
+  const [options, setOptions] = useState([]); // Tamil spellings of what was typed
+  const [converting, setConverting] = useState(false);
   const typed = useRef(false); // the admin wrote it themselves
   const lastName = useRef(null);
+  const lastAsk = useRef("");
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -1563,6 +1759,7 @@ function TamilName({ name, value, onChange, disabled }) {
     const english = text.trim();
     if (!english) return;
     setState("busy");
+    setOptions([]);
     try {
       const { text: tamil } = await api.get("/catalog/translate", { text: english, to: "ta" });
       if (lastName.current === text) {
@@ -1579,12 +1776,43 @@ function TamilName({ name, value, onChange, disabled }) {
   useEffect(() => {
     const first = lastName.current === null;
     lastName.current = name;
-    if (disabled || typed.current || !name.trim()) return undefined;
+    if (disabled || typed.current || keep || !name.trim()) return undefined;
     if (first && value) return undefined;
     const t = setTimeout(() => translate(name), first ? 0 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, disabled]);
+
+  // English letters in the box: offer the Tamil spellings as it is typed.
+  const hasLatin = LATIN.test(value);
+  useEffect(() => {
+    if (disabled || !hasLatin) {
+      setOptions([]);
+      return undefined;
+    }
+    const text = value.trim();
+    const t = setTimeout(async () => {
+      lastAsk.current = text;
+      setConverting(true);
+      try {
+        const { options: found } = await api.get("/catalog/transliterate", { text });
+        if (lastAsk.current === text) setOptions(found || []);
+      } catch {
+        if (lastAsk.current === text) setOptions([]);
+      } finally {
+        if (lastAsk.current === text) setConverting(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [value, hasLatin, disabled]);
+
+  function pick(tamil) {
+    typed.current = true;
+    lastAsk.current = "";
+    setOptions([]);
+    setConverting(false);
+    onChange(tamil);
+  }
 
   return (
     <Field
@@ -1595,14 +1823,16 @@ function TamilName({ name, value, onChange, disabled }) {
             <button
               type="button"
               className="ta-name-again"
+              title={`Translate "${name.trim()}" to Tamil`}
               onClick={() => {
                 typed.current = false;
                 lastName.current = name;
+                onTranslate?.();
                 translate(name);
               }}
               disabled={state === "busy"}
             >
-              {state === "busy" ? "Translating…" : "↻ Translate again"}
+              {state === "busy" ? "Translating…" : "↻ Translate name"}
             </button>
           ) : null}
         </span>
@@ -1621,8 +1851,149 @@ function TamilName({ name, value, onChange, disabled }) {
           typed.current = e.target.value.trim() !== "";
           onChange(e.target.value);
         }}
+        onKeyDown={(e) => {
+          // Enter takes the first Tamil spelling (and doesn't submit the form).
+          if (e.key === "Enter" && hasLatin) {
+            e.preventDefault();
+            if (options[0]) pick(options[0]);
+          }
+        }}
         disabled={disabled}
-        placeholder={state === "busy" ? "Translating…" : "e.g. தக்காளி"}
+        placeholder={state === "busy" ? "Translating…" : "Type in Tamil, or in English letters: sakkaravalli kizhangu"}
+      />
+      {!disabled && hasLatin ? (
+        <div className="ta-options" role="listbox" aria-label="Tamil spellings">
+          <span className="ta-options-label">{converting && !options.length ? "Converting to Tamil…" : "Pick the Tamil spelling:"}</span>
+          {options.map((tamil, i) => (
+            <button
+              key={tamil}
+              type="button"
+              role="option"
+              aria-selected={i === 0}
+              className={`ta-option${i === 0 ? " first" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(tamil)}
+              lang="ta"
+            >
+              {tamil}
+            </button>
+          ))}
+          {options.length ? <span className="ta-options-hint">Enter = first</span> : null}
+        </div>
+      ) : (
+        !disabled ? (
+          <span className="ta-name-tip">
+            Or type in English letters (e.g. vengayam) to get Tamil.
+          </span>
+        ) : null
+      )}
+    </Field>
+  );
+}
+
+// "Tanglish name": the Tamil name in English letters (வெங்காயம் → vengaayam).
+// Follows the Tamil name as it changes, until the admin types their own;
+// "↻ From Tamil" brings the automatic one back.
+// What the admin types here is trusted over the translation: it is turned
+// into Tamil (vendakkai → வெண்டைக்காய்) and, if that differs from the Tamil
+// name, replaces it.
+function TanglishName({ tamil, value, onChange, onTamil, disabled }) {
+  const typed = useRef(false);
+  const [note, setNote] = useState(""); // "" | "busy" | "same" | "changed"
+  const tamilRef = useRef(tamil);
+  tamilRef.current = tamil;
+  const onTamilRef = useRef(onTamil);
+  onTamilRef.current = onTamil;
+  const lastAsk = useRef("");
+
+  useEffect(() => {
+    const text = value.trim();
+    if (disabled || !typed.current || !text) {
+      if (!text) setNote("");
+      return undefined;
+    }
+    const t = setTimeout(async () => {
+      lastAsk.current = text;
+      setNote("busy");
+      try {
+        const { options } = await api.get("/catalog/transliterate", { text });
+        if (lastAsk.current !== text) return;
+        const fromTanglish = (options || [])[0] || "";
+        if (!fromTanglish) return setNote("");
+        if (fromTanglish === tamilRef.current.trim()) return setNote("same");
+        onTamilRef.current?.(fromTanglish);
+        setNote("changed");
+      } catch {
+        if (lastAsk.current === text) setNote("");
+      }
+    }, 700);
+    return () => clearTimeout(t);
+  }, [value, disabled]);
+  const lastTamil = useRef(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  async function generate(text) {
+    if (!text.trim()) return;
+    try {
+      const { text: latin } = await api.get("/catalog/tanglish", { text });
+      if (lastTamil.current === text) onChangeRef.current(latin);
+    } catch {
+      /* leave it to be typed */
+    }
+  }
+
+  useEffect(() => {
+    const first = lastTamil.current === null;
+    lastTamil.current = tamil;
+    if (disabled || typed.current || !tamil.trim()) return undefined;
+    if (first && value) return undefined; // a saved Tanglish name is kept
+    const t = setTimeout(() => generate(tamil), first ? 0 : 500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tamil, disabled]);
+
+  return (
+    <Field
+      help={
+        note === "busy"
+          ? "Checking the Tamil name…"
+          : note === "same"
+            ? "✓ Matches the Tamil name"
+            : note === "changed"
+              ? "Tamil name updated to match"
+              : ""
+      }
+      label={
+        <span className="ta-name-label">
+          Tanglish name
+          {!disabled && tamil.trim() ? (
+            <button
+              type="button"
+              className="ta-name-again"
+              onClick={() => {
+                typed.current = false;
+                lastAsk.current = "";
+                setNote("");
+                lastTamil.current = tamil;
+                generate(tamil);
+              }}
+            >
+              ↻ From Tamil
+            </button>
+          ) : null}
+        </span>
+      }
+    >
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => {
+          typed.current = e.target.value.trim() !== "";
+          onChange(e.target.value);
+        }}
+        disabled={disabled}
+        placeholder="e.g. vengaayam"
       />
     </Field>
   );
