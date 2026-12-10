@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { detectPlatform, promptInstall, useInstallPrompt } from "@/lib/install-prompt";
+import { detectPlatform, inAppBrowser, installBlocker, openInChromeUrl, promptInstall, useInstallPrompt } from "@/lib/install-prompt";
 
 // "Download the app" band at the foot of the homepage. The app is this site
 // installed as a PWA, so the button opens the browser's own install dialog
@@ -20,9 +20,19 @@ export default function AppDownload() {
   if (installed && help !== "done") return null;
 
   const install = async () => {
+    // WhatsApp / Instagram / … browsers can't install: say how to get out.
+    if (inAppBrowser()) {
+      setHelp("inapp");
+      return;
+    }
     if (canPrompt) {
       const outcome = await promptInstall();
       if (outcome === "accepted") setHelp("done");
+      return;
+    }
+    // No install prompt from a browser that can't install (Opera, Brave, …).
+    if (installBlocker()) {
+      setHelp("browser");
       return;
     }
     setHelp(detectPlatform());
@@ -89,6 +99,40 @@ export default function AppDownload() {
 function HelpText({ platform }) {
   if (platform === "done") {
     return <p><strong>Installed!</strong> Open Hosur Basket from your home screen.</p>;
+  }
+  if (platform === "browser") {
+    const name = installBlocker()?.name || "this browser";
+    const ios = detectPlatform() === "ios";
+    return (
+      <p>
+        <strong>Not supported in {name}.</strong> This browser can&apos;t install the app.{" "}
+        {ios ? (
+          <>Open hosurbasket.com in <strong>Safari</strong> and tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.</>
+        ) : (
+          <>
+            <a href={openInChromeUrl()}><strong>Open in Chrome</strong></a> and tap Install there.
+          </>
+        )}
+      </p>
+    );
+  }
+  if (platform === "inapp") {
+    const app = inAppBrowser();
+    const ios = detectPlatform() === "ios";
+    return (
+      <p>
+        <strong>Can&apos;t install from {app === "this app" || !app ? "this app" : app}.</strong> Its built-in browser
+        doesn&apos;t allow installing apps.{" "}
+        {ios ? (
+          <>Tap <strong>⋯</strong> or <strong>Share</strong> → <strong>Open in Safari</strong>, then install from there.</>
+        ) : (
+          <>
+            <a href={openInChromeUrl()}><strong>Open in Chrome</strong></a> (or <strong>⋮</strong> → <strong>Open in browser</strong>), then
+            tap Install again.
+          </>
+        )}
+      </p>
+    );
   }
   if (platform === "ios") {
     return (

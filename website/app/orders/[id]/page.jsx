@@ -381,6 +381,11 @@ function OrderDetail() {
                   ) : null}
                 </p>
               ) : null}
+              {tracking.cancelReason ? (
+                <p className="order-cancel-reason">
+                  <strong>Reason:</strong> {tracking.cancelReason}
+                </p>
+              ) : null}
             </div>
           </div>
 

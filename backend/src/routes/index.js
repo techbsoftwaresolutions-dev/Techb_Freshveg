@@ -35,6 +35,7 @@ router.use("/wallet", require("../modules/wallet/wallet.routes"));
 router.use("/reviews", require("../modules/reviews/review.routes"));
 router.use("/referrals", require("../modules/referrals/referral.routes"));
 router.use("/notifications", require("../modules/notifications/notification.routes"));
+router.use("/push", require("../modules/push/push.routes"));
 router.use("/support", require("../modules/support/support.routes"));
 
 // --- Operations -----------------------------------------------------------

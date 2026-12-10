@@ -19,6 +19,14 @@ function render(text, context) {
   });
 }
 
+// A cancelled / rejected order carries the store's reason; added to the
+// message unless the template already places {{reason}} itself.
+function withReason(body, raw, context) {
+  const reason = String(context?.reason || "").trim();
+  if (!reason || /\{\{\s*reason\s*\}\}/.test(raw || "")) return body;
+  return `${body}${body ? "\n" : ""}Reason: ${reason}`;
+}
+
 function pickCopy(template, channel) {
   const specific = template[channel];
   const fallback = template.default || {};
@@ -119,7 +127,7 @@ async function notify(userId, event, context = {}, options = {}) {
       event,
       category: template.category,
       title: render(base.title, context),
-      body: render(base.body, context),
+      body: withReason(render(base.body, context), base.body, context),
       deeplink: render(base.deeplink, context),
       order: context.orderId,
       orderCode: context.code || "",
@@ -165,7 +173,7 @@ async function notify(userId, event, context = {}, options = {}) {
       const message = {
         event,
         title: render(copy.title, context),
-        body: render(copy.body, context),
+        body: withReason(render(copy.body, context), copy.body, context),
         deeplink: render(copy.deeplink, context),
         data: options.data || {},
       };

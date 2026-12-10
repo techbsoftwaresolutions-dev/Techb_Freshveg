@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
-import { Banner, Card, Empty, Loading, Pagination, Pill, Switch, Table, rupees, useConfirm } from "../../components/ui";
+import { Banner, Card, Empty, Loading, Modal, Pagination, Pill, Switch, Table, rupees, useConfirm } from "../../components/ui";
+import { StockCard } from "./ProductForm";
 
 const OFFER_LABEL = { discount: "Discount", special: "Special offer", combo: "Combo offer" };
 // QR pictures by value, kept for the page's life so the table and the Word /
@@ -73,6 +74,8 @@ export default function Products() {
   const [removingId, setRemovingId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // The product whose stock is open in the pop-up (Stock column).
+  const [stockOf, setStockOf] = useState(null);
   const canManage = can("catalog.manage");
 
   useEffect(() => {
@@ -212,6 +215,14 @@ export default function Products() {
   return (
     <div className="page products-page">
       {confirmDialog}
+      {stockOf ? (
+        <StockPopup
+          product={stockOf}
+          editable={can("inventory.adjust")}
+          onClose={() => setStockOf(null)}
+          onChanged={() => setReloadKey((k) => k + 1)}
+        />
+      ) : null}
       <div className="page-head">
         <div>
           <h1>Products</h1>
@@ -398,7 +409,15 @@ export default function Products() {
                     const isLow = stock > 0 && stock <= 5;
                     const isOut = stock === 0 || row.soldOut;
                     return (
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
+                      <button
+                        type="button"
+                        className="stock-cell-btn"
+                        title="Change stock"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setStockOf(row);
+                        }}
+                      >
                         <span
                           style={{
                             fontWeight: 700,
@@ -437,7 +456,8 @@ export default function Products() {
                             Out
                           </span>
                         ) : null}
-                      </div>
+                        <span className="stock-cell-edit" aria-hidden="true">±</span>
+                      </button>
                     );
                   },
                 },
@@ -631,4 +651,31 @@ function buildTree(roots) {
   };
   roots.forEach((r) => visit(r, null));
   return { parentOf, childrenOf, descendants };
+}
+
+// Stock column → the same Stock box as the product page: each pack's stock,
+// with Qty, − Remove and + Add.
+function StockPopup({ product, editable, onClose, onChanged }) {
+  const [variants, setVariants] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api
+      .get(`/catalog/products/${product.id}`)
+      .then((res) => setVariants(res.variants || []))
+      .catch((err) => setError(err.message));
+  }, [product.id]);
+  return (
+    <Modal title={`Stock · ${product.name}`} onClose={onClose}>
+      <Banner tone="error">{error}</Banner>
+      {!variants && !error ? (
+        <Loading />
+      ) : variants?.length ? (
+        <div className="stock-popup">
+          <StockCard productId={product.id} variants={variants} editable={editable} onChanged={onChanged} />
+        </div>
+      ) : variants ? (
+        <Empty title="No packs yet" hint="Add a pack (variant) on the product page first." />
+      ) : null}
+    </Modal>
+  );
 }

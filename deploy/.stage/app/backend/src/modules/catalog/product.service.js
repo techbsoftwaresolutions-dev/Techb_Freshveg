@@ -223,6 +223,10 @@ async function replaceVariants(product, variantPayloads, schema = null) {
   let sequence = 0;
 
   await assertCodesUnique(product, variantPayloads);
+  // Exactly one Default pack: the first one ticked (two ticked made the admin
+  // and the website disagree about which pack comes first).
+  const defaultAt = variantPayloads.findIndex((p) => p.isDefault);
+  variantPayloads.forEach((p, i) => (p.isDefault = i === defaultAt));
 
   for (const payload of variantPayloads) {
     sequence += 1;

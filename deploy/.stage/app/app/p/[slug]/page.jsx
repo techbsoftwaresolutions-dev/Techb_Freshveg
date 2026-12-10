@@ -3,7 +3,7 @@ import PdpBackButton from "@/components/PdpBackButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getHome, getProduct, getProducts, SITE_URL } from "@/lib/api";
-import ProductCard from "@/components/ProductCard";
+import ProductCard, { OtherNames } from "@/components/ProductCard";
 import Carousel from "@/components/Carousel";
 import VariantPicker from "@/components/VariantPicker";
 import ProductGallery from "@/components/ProductGallery";
@@ -168,11 +168,7 @@ export default async function ProductPage({ params }) {
               {product.brand?.name ? <span className="pdp-brand">{product.brand.name}</span> : null}
               <h1 className="pdp-title">
                 {product.name}
-                {product.nameTa ? (
-                  <span className="pdp-title-ta" lang="ta">
-                    {product.nameTa}
-                  </span>
-                ) : null}
+                <OtherNames product={product} className="pdp-title-ta" />
               </h1>
               {breadcrumb.length ? (
                 <Link className="pdp-similar-link" href={`/c/${breadcrumb[breadcrumb.length - 1].slug}`}>

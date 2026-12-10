@@ -4,11 +4,11 @@ import { getCategories, getFacets, getProducts } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 import Filters, { ActiveFilters, SortBar } from "@/components/Filters";
 import DepartmentNav from "@/components/DepartmentNav";
-import EmptyState from "@/components/EmptyState";
 import InfiniteProducts from "@/components/InfiniteProducts";
 import ListingScrollMemory from "@/components/ListingScrollMemory";
 import { DeliveryBar, MobileChips, MobileRail } from "@/components/MobileBrowse";
 import { SearchHead, SearchProvider, SearchSwap } from "@/components/ListingSearch";
+import NoProducts from "@/components/NoProducts";
 
 export const metadata = {
   title: "All categories",
@@ -136,17 +136,14 @@ export default async function CategoriesPage({ searchParams }) {
               ) : null}
             </>
           ) : query.brand || query.price || query.inStock === "true" ? (
-            <EmptyState
-              icon="box"
-              title="No products match these filters"
-              actions={[{ href: query.category ? `/c?category=${query.category}` : "/c", label: "Clear filters" }]}
-            >
-              Try another price range or brand.
-            </EmptyState>
+            <NoProducts
+              compact
+              text="Try another price range or brand."
+              cta="Clear filters"
+              href={query.category ? `/c?category=${query.category}` : "/c"}
+            />
           ) : (
-            <EmptyState icon="box" title="Nothing to show yet" actions={[{ href: "/", label: "Go to home" }]}>
-              Products appear here as soon as the store adds them.
-            </EmptyState>
+            <NoProducts compact after="yet" cta="Go to home" href="/" />
           )}
           </SearchSwap>
         </div>

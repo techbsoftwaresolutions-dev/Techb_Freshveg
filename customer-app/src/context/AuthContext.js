@@ -21,8 +21,12 @@ export function AuthProvider({ children }) {
         // loyalty points change server-side between launches.
         const { user: fresh } = await api.get("/auth/me");
         if (!cancelled) setUser(fresh);
-      } catch {
-        await saveSession(null);
+      } catch (err) {
+        // The app opens on the login screen when signed out, so only a
+        // rejected session signs the customer out. No signal or a server
+        // hiccup keeps them in with the copy saved last time.
+        if (err?.status === 401 || err?.status === 403) await saveSession(null);
+        else if (!cancelled && session.user) setUser(session.user);
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -40,8 +44,14 @@ export function AuthProvider({ children }) {
     return data;
   }, []);
 
-  const verifyOtp = useCallback(async (phone, code, name) => {
-    const data = await api.post("/auth/otp/verify", { phone, code, name });
+  const verifyOtp = useCallback(async (phone, code, name, referralCode, email) => {
+    const data = await api.post("/auth/otp/verify", {
+      phone,
+      code,
+      ...(name ? { name } : {}),
+      ...(email ? { email } : {}),
+      ...(referralCode ? { referralCode } : {}),
+    });
     await saveSession({
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
@@ -49,6 +59,13 @@ export function AuthProvider({ children }) {
     setUser(data.user);
     return data;
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    loadSession().then((session) => {
+      if (session?.accessToken) saveSession({ ...session, user });
+    });
+  }, [user]);
 
   const signOut = useCallback(async () => {
     await saveSession(null);

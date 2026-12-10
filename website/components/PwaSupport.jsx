@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { detectPlatform, promptInstall, useInstallPrompt } from "@/lib/install-prompt";
+import { detectPlatform, inAppBrowser, noInstallBrowser, promptInstall, useInstallPrompt } from "@/lib/install-prompt";
 
 const DISMISS_KEY = "freshmart.install.dismissedAt";
 // Asked at most once a fortnight — a banner that comes back on every visit is
@@ -58,7 +58,8 @@ export default function PwaSupport() {
   // Safari on iPhone has no prompt at all — installing is Share → Add to Home
   // Screen, so the most that can be done is to say so.
   const showIosHint = mounted && detectPlatform() === "ios" && !/crios|fxios/i.test(navigator.userAgent);
-  if (!mounted || installed || dismissed || (!canPrompt && !showIosHint)) return null;
+  // Inside WhatsApp, Instagram, … the in-app notice explains instead.
+  if (!mounted || installed || dismissed || ((inAppBrowser() || noInstallBrowser()) && !canPrompt) || (!canPrompt && !showIosHint)) return null;
 
   return (
     <div className={`install-bar${canPrompt ? " has-btn" : ""}`} role="dialog" aria-label="Install the Hosur Basket app">

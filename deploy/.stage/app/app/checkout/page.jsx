@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { storeOpen } from "@/lib/launch";
@@ -105,12 +106,9 @@ function CheckoutInner() {
   );
   const qrPaid = useCallback(() => leaveQr(true), [leaveQr]);
 
-  // Coupon: a folded "Have a coupon code?" row; opens to a code box with the
-  // Apply button on its right.
-  const [couponOpen, setCouponOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState("");
+  // Coupons are entered in the cart. Checkout only shows the applied one, or
+  // why a coupon picked on the home page didn't fit this cart.
   const [couponError, setCouponError] = useState("");
-  const [couponBusy, setCouponBusy] = useState(false);
 
   useEffect(() => {
     if (ready && !signedIn) router.replace("/login?next=/checkout");
@@ -174,9 +172,7 @@ function CheckoutInner() {
       .then(() => forgetCoupon())
       .catch((err) => {
         forgetCoupon();
-        setCouponCode(code);
-        setCouponError(err.message);
-        setCouponOpen(true);
+        setCouponError(`${code}: ${err.message}.`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary, signedIn]);
@@ -207,25 +203,6 @@ function CheckoutInner() {
   const couponSaving = appliedCoupon?.discount || 0;
   // Automatic offers keep their own row so the rows still add up to the total.
   const otherOfferSaving = Math.max(0, (summary?.offerDiscount || 0) - couponSaving);
-
-  async function applyCoupon(event) {
-    event.preventDefault();
-    const value = couponCode.trim();
-    if (!value) return;
-    setCouponBusy(true);
-    setCouponError("");
-    try {
-      await cart.applyCoupon(value);
-      setCouponCode("");
-      setCouponOpen(false);
-    } catch (err) {
-      // The engine says why ("Add ₹120 more to use this"), which is more
-      // useful than a flat "invalid".
-      setCouponError(err.message);
-    } finally {
-      setCouponBusy(false);
-    }
-  }
 
   // Order placed with "Scan QR": only the payment QR, until it is paid. Shown
   // even when the (now empty) cart reloads, and after a page refresh.
@@ -520,40 +497,13 @@ function CheckoutInner() {
                       Remove
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="co-coupon-toggle"
-                      aria-expanded={couponOpen}
-                      onClick={() => setCouponOpen((open) => !open)}
-                    >
-                      <span className="co-coupon-icon" aria-hidden="true">%</span>
-                      <span>Have a coupon code?</span>
-                      <svg className="co-coupon-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-                    {couponOpen ? (
-                      <form className="co-coupon-form" onSubmit={applyCoupon}>
-                        <input
-                          type="text"
-                          value={couponCode}
-                          onChange={(e) => setCouponCode(e.target.value.toUpperCase().replace(/\s/g, ""))}
-                          placeholder="Enter coupon code"
-                          aria-label="Coupon code"
-                          autoComplete="off"
-                          spellCheck={false}
-                          autoFocus
-                        />
-                        <button className="co-coupon-apply" disabled={!couponCode.trim() || couponBusy}>
-                          {couponBusy ? "…" : "Apply"}
-                        </button>
-                      </form>
-                    ) : null}
-                    {couponError ? <p className="co-coupon-error" role="alert">{couponError}</p> : null}
-                  </>
-                )}
+                ) : couponError ? (
+                  // Coupons are entered in the cart; here only a coupon picked on
+                  // the home page that didn't apply is explained.
+                  <p className="co-coupon-error" role="alert">
+                    {couponError} <Link href="/cart">Change it in your cart</Link>
+                  </p>
+                ) : null}
               </div>
               {walletBalance > 0 || walletApplied > 0 ? (
                 <label className={`co-wallet${walletApplied > 0 ? " on" : ""}`}>
@@ -626,9 +576,14 @@ function CheckoutInner() {
               </p>
             ) : null}
 
+            {/* The delivery rule for the chosen area, just before paying:
+                "₹40 delivery below ₹49 — add ₹9 more for free delivery". */}
+            {addressId && !areaBlocked ? <DeliveryRuleNote summary={summary} /> : null}
+
             <div className="co-note">
               <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.02 3.2A12.65 12.65 0 0 0 5.12 22.27L3.4 28.6l6.48-1.7a12.63 12.63 0 1 0 6.14-23.7Zm0 22.96c-1.91 0-3.78-.51-5.42-1.48l-.39-.23-3.85 1.01 1.03-3.75-.25-.4a10.26 10.26 0 1 1 8.88 4.85Zm5.63-7.69c-.31-.16-1.82-.9-2.1-1-.29-.1-.5-.15-.71.16-.21.32-.8 1-.98 1.21-.18.21-.36.24-.67.08-.31-.16-1.31-.48-2.5-1.52-.92-.82-1.54-1.83-1.72-2.14-.18-.32-.02-.49.14-.65.14-.14.31-.36.47-.53.16-.18.21-.31.31-.52.11-.21.06-.4-.03-.56-.08-.16-.71-1.71-.97-2.34-.25-.61-.51-.53-.7-.54h-.6c-.21 0-.55.08-.84.4-.29.32-1.1 1.06-1.1 2.59s1.12 3 1.28 3.21c.15.21 2.2 3.36 5.33 4.71.75.32 1.33.51 1.78.65.75.24 1.43.21 1.97.13.6-.09 1.82-.74 2.08-1.45.25-.71.25-1.32.18-1.45-.08-.13-.29-.21-.6-.37Z" /></svg>
-              <span>Get live WhatsApp updates for order confirmation, tracking and arrival.</span>
+              <span className="co-long">Get live WhatsApp updates for order confirmation, tracking and arrival.</span>
+              <span className="co-short">Live WhatsApp order updates</span>
             </div>
 
             <button
@@ -643,5 +598,39 @@ function CheckoutInner() {
         </div>
       </div>
     </div>
+  );
+}
+
+// One line above "Place order" saying what delivery costs for this area and
+// order: free, free because the order is big enough, or the charge and how
+// much more to add for free delivery.
+function DeliveryRuleNote({ summary }) {
+  const base = summary?.baseDeliveryCharge ?? summary?.deliveryCharge ?? 0;
+  const threshold = summary?.freeDeliveryThreshold || 0;
+  const area = summary?.deliveryArea ? ` to ${summary.deliveryArea}` : "";
+  const r = (paise) => `₹${Math.round((paise || 0) / 100)}`;
+  let tone = "save";
+  let text;
+  let short; // one line on phones
+  if (base <= 0) {
+    text = `🚚 Free delivery${area} on every order.`;
+    short = "🚚 Free delivery";
+  } else if (summary?.deliveryFree) {
+    text = `🎉 Free delivery${area} — your order is above ${r(threshold)}. (Orders below ${r(threshold)} pay ${r(base)} delivery.)`;
+    short = `🎉 Free delivery (above ${r(threshold)})`;
+  } else if (threshold > 0) {
+    tone = "warn";
+    text = `🚚 Delivery charge${area} is ${r(base)} for orders below ${r(threshold)}. Add ${r(summary.amountToFreeDelivery)} more for free delivery.`;
+    short = `🚚 ${r(base)} delivery charge · add ${r(summary.amountToFreeDelivery)} for free`;
+  } else {
+    tone = "warn";
+    text = `🚚 Delivery charge${area} is ${r(base)}.`;
+    short = `🚚 Delivery charge ${r(base)}`;
+  }
+  return (
+    <p className={`notice ${tone} co-delivery-rule`} role="status" title={text} style={{ marginTop: 14, marginBottom: 0 }}>
+      <span className="co-long">{text}</span>
+      <span className="co-short">{short}</span>
+    </p>
   );
 }

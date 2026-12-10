@@ -39,7 +39,9 @@ export default function FlashDeal({ deal }) {
           <h2>Flash Deal</h2>
           <p>{deal.title}</p>
         </div>
-        <span className="flash-timer" aria-live="polite">
+        {/* The server and the browser read the clock a moment apart, so the
+            seconds can differ on first paint; the timer corrects itself. */}
+        <span className="flash-timer" aria-live="polite" suppressHydrationWarning>
           Ends in {formatDuration(remaining)}
         </span>
       </div>

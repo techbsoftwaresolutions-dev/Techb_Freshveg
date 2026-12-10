@@ -23,6 +23,14 @@ const clock = (date) =>
   new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toLowerCase();
 const dayKey = (date) => new Date(date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
+// Web Push: lets the server alert this device about a new order even when the page is
+// closed or the laptop/phone is locked. Needs a click to ask permission.
+const b64ToBytes = (b64) => {
+  const raw = atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+};
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
 function loadSoundPref() {
   try {
     return window.localStorage.getItem(SOUND_KEY) !== "off";
@@ -39,6 +47,9 @@ export default function NotificationBell() {
   const [tickets, setTickets] = useState(0);
   const [lowStock, setLowStock] = useState(null);
   const [soundOn, setSoundOn] = useState(loadSoundPref);
+  // "hidden" (not supported / not set up), "off", "on", "blocked"
+  const [pushState, setPushState] = useState("hidden");
+  const [pushBusy, setPushBusy] = useState(false);
   const [toast, setToast] = useState(null);
   // Orders taken after last night's cut-off, due in the morning run.
   const [morning, setMorning] = useState({ items: [], dueBy: null, remindNow: false });
@@ -61,6 +72,47 @@ export default function NotificationBell() {
     window.addEventListener("hb:alert-sound", onSaved);
     return () => window.removeEventListener("hb:alert-sound", onSaved);
   }, []);
+
+  useEffect(() => {
+    if (!pushSupported()) return;
+    let live = true;
+    (async () => {
+      try {
+        const { publicKey } = await api.get("/push/key");
+        if (!publicKey || !live) return;
+        if (Notification.permission === "denied") return setPushState("blocked");
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        const sub = await reg.pushManager.getSubscription();
+        if (!live) return;
+        if (sub && Notification.permission === "granted") {
+          // Re-register on every load: keeps the server's copy fresh and moves it to whoever is signed in.
+          await api.post("/push/subscribe", sub.toJSON()).catch(() => {});
+          setPushState("on");
+        } else setPushState("off");
+      } catch {
+        // stays hidden
+      }
+    })();
+    return () => { live = false; };
+  }, []);
+
+  const enablePush = async () => {
+    setPushBusy(true);
+    try {
+      const { publicKey } = await api.get("/push/key");
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") return setPushState(permission === "denied" ? "blocked" : "off");
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));
+      await api.post("/push/subscribe", sub.toJSON());
+      setPushState("on");
+      showToast({ text: "Alerts are on for this device", to: "/orders" });
+    } catch {
+      showToast({ text: "Could not turn on alerts on this device", to: "/orders" });
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const getContext = () => {
     if (!ctxRef.current) {
@@ -198,8 +250,9 @@ export default function NotificationBell() {
 
   useEffect(() => {
     poll();
-    // No point asking while nobody is looking at the tab; catch up when they return.
-    const timer = setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
+    // Keeps asking while the tab is in the background too: the chime is how the shop hears
+    // about an order while the admin is in another window (browsers slow hidden timers to ~1/min).
+    const timer = setInterval(poll, POLL_MS);
     const onVisible = () => { if (!document.hidden) poll(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
@@ -271,6 +324,18 @@ export default function NotificationBell() {
               {soundOn ? "🔔 Sound on" : "🔕 Sound off"}
             </button>
           </div>
+
+          {pushState === "off" || pushState === "blocked" ? (
+            <button type="button" className="notif-item" onClick={enablePush} disabled={pushBusy || pushState === "blocked"}>
+              <span className="notif-dot warn" />
+              <span className="notif-text">
+                <strong>{pushState === "blocked" ? "Alerts are blocked in this browser" : "Get order alerts on this device"}</strong>
+                <span className="faint">
+                  {pushState === "blocked" ? "Allow notifications for this site in the browser's site settings" : "Rings even when this page is closed or the screen is locked"}
+                </span>
+              </span>
+            </button>
+          ) : null}
 
           {fresh.length ? (
             <>

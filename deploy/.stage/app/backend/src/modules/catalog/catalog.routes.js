@@ -30,7 +30,7 @@ const canManage = requirePermission("catalog.manage");
 // ---------------------------------------------------------------- translate
 
 // English → Tamil for a product name (the admin's "Tamil name" box).
-const { translateText } = require("../../core/translate");
+const { translateText, transliterate } = require("../../core/translate");
 
 router.get(
   "/translate",
@@ -42,6 +42,34 @@ router.get(
     const result = await translateText(text, to);
     if (!result) throw new ApiError(502, "Couldn't translate right now. Type the Tamil name instead.");
     res.json({ success: true, text: result });
+  })
+);
+
+// Tamil script → Tanglish for the admin's "Tanglish name" box:
+// வெங்காயம் → vengaayam.
+router.get(
+  "/tanglish",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const { toTanglish } = require("../../core/tanglish");
+    res.json({ success: true, text: toTanglish(String(req.query.text || "").slice(0, 200)) });
+  })
+);
+
+// Tamil typed in English letters → Tamil script, with choices:
+// "sakkaravalli kizhangu" → சக்கரவள்ளி கிழங்கு, சக்கரவல்லி கிழங்கு, …
+router.get(
+  "/transliterate",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const text = String(req.query.text || "").trim().slice(0, 200);
+    if (!text) throw ApiError.badRequest("Nothing to convert");
+    let options = [];
+    try {
+      options = await transliterate(text, "ta", 5);
+    } catch { /* offline */ }
+    if (!options.length) throw new ApiError(502, "Couldn't convert right now. Try again.");
+    res.json({ success: true, options });
   })
 );
 
@@ -542,6 +570,28 @@ router.patch(
 
     const fresh = await Product.findById(product._id).select("status soldOut inStock offer");
     res.json({ success: true, product: fresh });
+  })
+);
+
+// The product page's "Default" radio: which pack the website shows first and
+// adds with one tap. Saved on its own, at once.
+router.patch(
+  "/products/:id/default-variant",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const product = await Product.findById(req.params.id).select("_id name status");
+    if (!product || product.status === "archived") throw ApiError.notFound("Product not found");
+    const variant = await Variant.findOne({ _id: req.body.variant, product: product._id, status: { $ne: "archived" } });
+    if (!variant) throw ApiError.badRequest("That pack isn't part of this product");
+    await Variant.updateMany({ product: product._id, _id: { $ne: variant._id } }, { $set: { isDefault: false } });
+    variant.isDefault = true;
+    await variant.save();
+    await productService.refreshRollup(product._id);
+    await audit.record({
+      req, action: "update", entity: "Product", entityId: product._id, label: product.name,
+      after: { defaultVariant: String(variant._id) },
+    });
+    res.json({ success: true, defaultVariant: String(variant._id) });
   })
 );
 

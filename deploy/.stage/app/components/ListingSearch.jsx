@@ -6,6 +6,7 @@ import { api } from "@/lib/client-api";
 import EmptyState from "./EmptyState";
 import ProductCard from "./ProductCard";
 import { MorphingSquare } from "./ui/morphing-square";
+import NoProducts from "./NoProducts";
 
 // In-page search for the listing screens ("All products" and every category).
 // The search icon swaps the header for an input; typing replaces the listing
@@ -253,9 +254,7 @@ export function SearchSwap({ query: listQuery, children }) {
               <MorphingSquare className="sm" message="Searching…" messagePlacement="right" />
             </div>
           ) : (
-            <EmptyState icon="box" title="No products found">
-              Try searching for another product.
-            </EmptyState>
+            <NoProducts compact text={`Nothing for “${debounced}”. Try another word.`} />
           )}
         </section>
       ) : null}

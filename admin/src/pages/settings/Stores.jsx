@@ -445,6 +445,8 @@ function StoreModal({ value, saving, onClose, onSave }) {
   // An area is a named place inside a pincode ("NGGO Colony" in 635109);
   // several areas can share one pincode.
   const areaEntries = form.pincodeAreas || [];
+  // What is being typed in each area's Location box, until it is left.
+  const [pointText, setPointText] = useState({});
   // The area picked in the pincode box (null = All areas). While one is picked,
   // the Delivery charge field below shows and edits that area's own charge.
   const focusEntry = focusArea !== null ? areaEntries[focusArea] || null : null;
@@ -524,17 +526,23 @@ function StoreModal({ value, saving, onClose, onSave }) {
   // Where the area is: "12.7469, 77.8395" (as copied from Google Maps). The
   // website's checkout shows it on the map, and a delivery pin within 1.5 km of
   // it counts as this area. Blank = found by its name instead.
-  const setAreaPoint = (index, text) =>
+  // Any way it comes from Google Maps: "12.74, 77.82", "12.74,77.82,17z",
+  // "@12.74,77.82,17z" or the whole maps link. Text that isn't a location
+  // (half typed) leaves the saved one alone; only an empty box clears it.
+  const setAreaPoint = (index, text) => {
+    const value = String(text || "").trim();
+    const point = parseLatLng(value);
+    if (!point && value) return false;
     setForm((f) => ({
       ...f,
       pincodeAreas: (f.pincodeAreas || []).map((r, i) => {
         if (i !== index) return r;
-        const { point, ...rest } = r;
-        const nums = String(text || "").match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
-        const ok = nums.length === 2 && Math.abs(nums[0]) <= 90 && Math.abs(nums[1]) <= 180;
-        return ok ? { ...rest, point: nums } : rest;
+        const { point: _old, ...rest } = r;
+        return point ? { ...rest, point } : rest;
       }),
     }));
+    return true;
+  };
   // How far the area reaches around its location, in metres. Blank = 1500 m.
   // Any number while typing (so "750" can be typed through "7" and "75");
   // kept between 50 m and 10 km once the box is left.
@@ -813,12 +821,26 @@ function StoreModal({ value, saving, onClose, onSave }) {
                                 <small className="pin-fee-label">Location</small>
                                 <span>📍</span>
                                 <input
-                                  key={`${index}:${entry.point ? entry.point.join(",") : ""}`}
                                   type="text"
                                   placeholder="lat, lng"
                                   style={{ width: 130 }}
-                                  defaultValue={entry.point ? entry.point.join(", ") : ""}
-                                  onBlur={(e) => setAreaPoint(index, e.target.value)}
+                                  value={pointText[index] ?? (entry.point ? entry.point.join(", ") : "")}
+                                  // Taken as soon as it reads as "lat, lng" (typed or pasted),
+                                  // so the map moves at once and Save always has it.
+                                  onChange={(e) => {
+                                    const text = e.target.value;
+                                    setPointText((t) => ({ ...t, [index]: text }));
+                                    setAreaPoint(index, text);
+                                  }}
+                                  onBlur={(e) => {
+                                    // A good location is tidied to "lat, lng"; anything else stays
+                                    // (marked red) so it can be fixed instead of vanishing.
+                                    if (!e.target.value.trim() || parseLatLng(e.target.value)) {
+                                      setPointText((t) => { const { [index]: _gone, ...rest } = t; return rest; });
+                                    }
+                                  }}
+                                  className={pointText[index] && !parseLatLng(pointText[index]) ? "point-bad" : undefined}
+                                  title={pointText[index] && !parseLatLng(pointText[index]) ? "Not a location — paste “lat, lng” from Google Maps" : undefined}
                                   aria-label={`Map location for ${entry.area}`}
                                 />
                               </label>
@@ -1150,4 +1172,19 @@ function StoreModal({ value, saving, onClose, onSave }) {
       </div>
     </Modal>
   );
+}
+
+// "12.7491507, 77.8233863" → [12.7491507, 77.8233863]. Also takes Google Maps'
+// "12.74,77.82,17z", "@12.74,77.82,17z" and full links (a dropped pin's
+// "!3d…!4d…" wins over the view centre). null when there is no location in it.
+export function parseLatLng(text) {
+  const s = String(text || "");
+  const ok = (lat, lng) =>
+    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)
+      ? [lat, lng]
+      : null;
+  const pin = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (pin) return ok(Number(pin[1]), Number(pin[2]));
+  const pair = s.match(/(-?\d{1,3}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)/);
+  return pair ? ok(Number(pair[1]), Number(pair[2])) : null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { storeOpen } from "@/lib/launch";
@@ -105,12 +106,9 @@ function CheckoutInner() {
   );
   const qrPaid = useCallback(() => leaveQr(true), [leaveQr]);
 
-  // Coupon: a folded "Have a coupon code?" row; opens to a code box with the
-  // Apply button on its right.
-  const [couponOpen, setCouponOpen] = useState(false);
-  const [couponCode, setCouponCode] = useState("");
+  // Coupons are entered in the cart. Checkout only shows the applied one, or
+  // why a coupon picked on the home page didn't fit this cart.
   const [couponError, setCouponError] = useState("");
-  const [couponBusy, setCouponBusy] = useState(false);
 
   useEffect(() => {
     if (ready && !signedIn) router.replace("/login?next=/checkout");
@@ -174,9 +172,7 @@ function CheckoutInner() {
       .then(() => forgetCoupon())
       .catch((err) => {
         forgetCoupon();
-        setCouponCode(code);
-        setCouponError(err.message);
-        setCouponOpen(true);
+        setCouponError(`${code}: ${err.message}.`);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [summary, signedIn]);
@@ -207,25 +203,6 @@ function CheckoutInner() {
   const couponSaving = appliedCoupon?.discount || 0;
   // Automatic offers keep their own row so the rows still add up to the total.
   const otherOfferSaving = Math.max(0, (summary?.offerDiscount || 0) - couponSaving);
-
-  async function applyCoupon(event) {
-    event.preventDefault();
-    const value = couponCode.trim();
-    if (!value) return;
-    setCouponBusy(true);
-    setCouponError("");
-    try {
-      await cart.applyCoupon(value);
-      setCouponCode("");
-      setCouponOpen(false);
-    } catch (err) {
-      // The engine says why ("Add ₹120 more to use this"), which is more
-      // useful than a flat "invalid".
-      setCouponError(err.message);
-    } finally {
-      setCouponBusy(false);
-    }
-  }
 
   // Order placed with "Scan QR": only the payment QR, until it is paid. Shown
   // even when the (now empty) cart reloads, and after a page refresh.
@@ -520,40 +497,13 @@ function CheckoutInner() {
                       Remove
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="co-coupon-toggle"
-                      aria-expanded={couponOpen}
-                      onClick={() => setCouponOpen((open) => !open)}
-                    >
-                      <span className="co-coupon-icon" aria-hidden="true">%</span>
-                      <span>Have a coupon code?</span>
-                      <svg className="co-coupon-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-                    {couponOpen ? (
-                      <form className="co-coupon-form" onSubmit={applyCoupon}>
-                        <input
-                          type="text"
-                          value={couponCode}
-                          onChange={(e) => setCouponCode(e.target.value.toUpperCase().replace(/\s/g, ""))}
-                          placeholder="Enter coupon code"
-                          aria-label="Coupon code"
-                          autoComplete="off"
-                          spellCheck={false}
-                          autoFocus
-                        />
-                        <button className="co-coupon-apply" disabled={!couponCode.trim() || couponBusy}>
-                          {couponBusy ? "…" : "Apply"}
-                        </button>
-                      </form>
-                    ) : null}
-                    {couponError ? <p className="co-coupon-error" role="alert">{couponError}</p> : null}
-                  </>
-                )}
+                ) : couponError ? (
+                  // Coupons are entered in the cart; here only a coupon picked on
+                  // the home page that didn't apply is explained.
+                  <p className="co-coupon-error" role="alert">
+                    {couponError} <Link href="/cart">Change it in your cart</Link>
+                  </p>
+                ) : null}
               </div>
               {walletBalance > 0 || walletApplied > 0 ? (
                 <label className={`co-wallet${walletApplied > 0 ? " on" : ""}`}>
