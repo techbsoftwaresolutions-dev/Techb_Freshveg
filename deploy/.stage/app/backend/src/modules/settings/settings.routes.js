@@ -70,7 +70,7 @@ router.get(
   asyncHandler(async (_req, res) => {
     const settings = await Settings.load();
     const a = settings.notifications?.alertSound || {};
-    res.json({ success: true, alertSound: { sound: a.sound || "bell", volume: a.volume ?? 100, repeat: a.repeat ?? 3 } });
+    res.json({ success: true, alertSound: { sound: a.sound || "bell", volume: a.volume ?? 100, repeat: a.repeat ?? 3, continuous: a.continuous !== false } });
   })
 );
 

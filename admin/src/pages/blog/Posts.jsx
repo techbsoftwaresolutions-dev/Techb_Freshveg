@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import DatePicker from "../../components/DatePicker";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -27,8 +28,8 @@ export default function Posts() {
   const canManage = can("marketing.manage");
   const navigate = useNavigate();
 
-  const [filters, setFilters] = useState({ q: "", status: "", page: 1 });
-  const [term, setTerm] = useState(""); // the search box waits 250 ms before asking the server
+  const [filters, setFilters] = usePageState("filters", { q: "", status: "", page: 1 });
+  const [term, setTerm] = usePageState("term", ""); // the search box waits 250 ms before asking the server
   useEffect(() => {
     const timer = setTimeout(() => setTerm(filters.q), filters.q ? 250 : 0);
     return () => clearTimeout(timer);

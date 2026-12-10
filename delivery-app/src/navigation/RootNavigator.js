@@ -6,6 +6,8 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
 
+import { onLive, startRealtime } from "../realtime";
+import { startRinging, stopAllRinging, stopRinging } from "../ringer";
 import { useAuth } from "../context/AuthContext";
 import { colors, type } from "../theme";
 import { Loading } from "../components/ui";
@@ -29,11 +31,46 @@ let handledNotificationId = null;
 
 function notificationTarget(response) {
   const data = response?.notification?.request?.content?.data || {};
+  // "New order" alerts are for the whole team (one person often packs and
+  // delivers): the order is not this rider's yet, so open the queue.
+  if (data.event === "NEW_ORDER") return { name: "Tabs", params: { screen: "Queue" } };
   const deeplinkOrderId = /^delivery:(.+)$/.exec(String(data.deeplink || ""))?.[1];
   const orderId = data.orderId || deeplinkOrderId;
   return orderId
     ? { name: "Delivery", params: { orderId: String(orderId) } }
     : { name: "Notifications" };
+}
+
+// Still waiting for the store to open it.
+const NEW_ORDER_STATUSES = ["ORDER_PLACED", "PAYMENT_CONFIRMED", "ORDER_CONFIRMED"];
+
+// Rings until it is dealt with (ringer.js):
+//   a new order       → until it is tapped here, or the store opens it
+//   assigned to you   → until that delivery is opened
+const newKey = (id) => `new-${id}`;
+function AlertBridge() {
+  useEffect(() => {
+    startRealtime();
+    const off = onLive((event, payload) => {
+      if (event === "order:new") {
+        startRinging(newKey(payload.id), {
+          title: `🛒 New order ${payload.code}`,
+          body: `${payload.customerName || "Customer"} — tap to open`,
+          data: { event: "NEW_ORDER" },
+        });
+      } else if (event === "order:seen") stopRinging(newKey(payload.id));
+      else if (event === "order:updated") {
+        if (!NEW_ORDER_STATUSES.includes(payload.status)) stopRinging(newKey(payload.id));
+      } else if (event === "notification" && payload.event === "ASSIGNED_TO_DELIVERY" && payload.order) {
+        startRinging(payload.order, { title: payload.title, body: payload.body });
+      }
+    });
+    return () => {
+      off();
+      stopAllRinging();
+    };
+  }, []);
+  return null;
 }
 
 // [active, inactive] icon per tab.
@@ -90,6 +127,9 @@ export default function RootNavigator() {
     if (!request || request.identifier === handledNotificationId) return;
     handledNotificationId = request.identifier;
 
+    const tapped = request.content?.data?.orderId;
+    stopRinging(tapped);
+    stopRinging(newKey(tapped));
     pendingNotificationTarget = notificationTarget(response);
     openPendingNotification();
   }, [openPendingNotification]);
@@ -120,6 +160,7 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer ref={navigationRef} onReady={openPendingNotification}>
+      {signedIn ? <AlertBridge /> : null}
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },

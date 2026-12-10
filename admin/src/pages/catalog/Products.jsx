@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import QRCode from "qrcode";
 import Select from "../../components/Select";
 import MultiSelect from "../../components/MultiSelect";
@@ -59,10 +60,10 @@ export default function Products() {
   // top and the sub-category dropdown are two views of the same ticks. Ticking a
   // category ticks everything under it; a category shows ticked when all of its
   // sub-categories are, and half-ticked (—) when only some are.
-  const [picked, setPicked] = useState([]);
+  const [picked, setPicked] = usePageState("picked", []);
   // A search typed into the admin's topbar lands here as ?search=, so that
   // box is a real shortcut into this page rather than a decoration.
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = usePageState("filters", {
     search: searchParams.get("search") || "",
     category: "",
     status: "",

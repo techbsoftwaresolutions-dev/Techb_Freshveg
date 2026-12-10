@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -34,7 +35,7 @@ export default function Brands() {
   const navigate = useNavigate();
 
   const [data, setData] = useState({ items: [], meta: null });
-  const [filters, setFilters] = useState({ search: "", status: "", page: 1 });
+  const [filters, setFilters] = usePageState("filters", { search: "", status: "", page: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [removingId, setRemovingId] = useState(null);

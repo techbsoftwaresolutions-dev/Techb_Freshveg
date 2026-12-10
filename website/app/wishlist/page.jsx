@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth, useWishlist } from "@/components/Providers";
@@ -25,11 +25,11 @@ export default function WishlistPage() {
   return (
     <div className="wrap wishlist-page">
       <div className="cat-mobile-head">
-        <Link href="/account" aria-label="Back" className="cat-mobile-btn">
+        <BackLink href="/account" aria-label="Back" className="cat-mobile-btn">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M19 12H5M11 6l-6 6 6 6" />
           </svg>
-        </Link>
+        </BackLink>
         <h1 className="cat-mobile-title">Your wishlist</h1>
       </div>
 

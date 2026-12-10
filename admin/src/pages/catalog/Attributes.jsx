@@ -1,5 +1,6 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import FormRoute from "../../components/FormRoute";
@@ -45,9 +46,9 @@ export default function Attributes() {
   const [data, setData] = useState({ items: [], meta: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [search, setSearch] = usePageState("search", "");
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const navigate = useNavigate();
 
   const load = () =>
@@ -65,7 +66,10 @@ export default function Attributes() {
 
   // A fresh search starts back at page 1 — staying on page 3 of a changed
   // result set is how you end up looking at an empty table.
+  const lastSearch = useRef(search);
   useEffect(() => {
+    if (lastSearch.current === search) return;
+    lastSearch.current = search;
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);

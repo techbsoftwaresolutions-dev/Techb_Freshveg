@@ -1,3 +1,4 @@
+import { useGoBack } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -95,6 +96,7 @@ const Req = () => <span style={{ color: "var(--danger)" }}> *</span>;
 export default function ProductForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack("/catalog/products");
   const { can } = useAuth();
   const editable = can("catalog.manage");
   const isNew = id === "new";
@@ -527,16 +529,13 @@ export default function ProductForm() {
     <div className="page product-page">
       <div className="page-head product-head">
         <div>
-          <button type="button" className="product-crumb" onClick={() => navigate("/catalog/products")}>
-            ← Products
+          <button type="button" className="product-crumb" onClick={goBack}>
+            ← Back
           </button>
           <h1>{isNew ? "New product" : product.name || "Product"}</h1>
           {basedOn && <span className="faint" style={{ fontSize: 12 }}>Based on: {basedOn}</span>}
         </div>
         <div className="inline">
-          <button className="btn" onClick={() => navigate("/catalog/products")}>
-            Back
-          </button>
           {editable && !isNew && (
             <button className="btn ghost" onClick={() => navigate(`/catalog/products/new?from=${id}`)}>
               Duplicate product

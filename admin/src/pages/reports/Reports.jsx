@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import { useEffect, useState } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -24,9 +25,9 @@ const TOOLTIP_STYLE = {
 };
 
 export default function Reports() {
-  const [tab, setTab] = useState("sales");
+  const [tab, setTab] = usePageState("tab", "sales");
   // Opens on All Time; the field above the tabs switches to any other range.
-  const [range, setRange] = useState(defaultRange);
+  const [range, setRange] = usePageState("range", defaultRange);
 
   return (
     <div className="page products-page reports-page">

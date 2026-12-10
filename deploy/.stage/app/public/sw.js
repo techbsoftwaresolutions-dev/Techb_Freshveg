@@ -6,7 +6,7 @@
 // the offline page — so a flaky connection still opens the app instantly and
 // shows a proper "you're offline" screen instead of the browser's dinosaur.
 
-const VERSION = "v4";
+const VERSION = "v6";
 const STATIC_CACHE = `freshmart-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 
@@ -76,4 +76,46 @@ self.addEventListener("fetch", (event) => {
       )
     );
   }
+});
+
+// ---- Notifications (order updates, offers) ----
+// Sent by the server through Web Push (backend push/webPush.service.js), so
+// they arrive even when the site or the installed app is closed.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  // Open pages ring the site's chime too (a notification can only use the
+  // device's own notification sound).
+  const ringOpenPages = self.clients
+    .matchAll({ type: "window", includeUncontrolled: true })
+    .then((list) => list.forEach((c) => c.postMessage({ type: "hb:push", tag: data.tag, test: /^test-/.test(data.tag || "") })));
+  event.waitUntil(Promise.all([ringOpenPages,
+    self.registration.showNotification(data.title || "Hosur Basket", {
+      body: data.body || "",
+      tag: data.tag,
+      silent: false,
+      renotify: Boolean(data.tag),
+      icon: "/icons/icon-192.png?v=3",
+      badge: "/icons/icon-96.png",
+      vibrate: [200, 100, 200],
+      timestamp: Date.now(),
+      data: { url: data.url || "/" },
+    }),
+  ]));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.location.origin));
+      if (open) return open.focus().then((c) => (c || open).navigate(target)).catch(() => self.clients.openWindow(target));
+      return self.clients.openWindow(target);
+    })
+  );
 });

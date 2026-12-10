@@ -26,6 +26,9 @@ async function start() {
     if (missing.length) console.warn(`[api] image uploads disabled — set ${missing.join(", ")}`);
   });
 
+  // Live updates (Socket.io) share the API's port, at /api/socket.io.
+  require("./core/realtime").attach(server);
+
   const shutdown = (signal) => {
     console.log(`\n[api] ${signal} received, shutting down`);
     server.close(() => process.exit(0));

@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -32,14 +33,14 @@ export default function Banners() {
   const canManage = can("marketing.manage");
 
   const [data, setData] = useState({ items: [], meta: null, placements: [] });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
-  const [slot, setSlot] = useState("");
-  const [statusTab, setStatusTab] = useState("");
+  const [slot, setSlot] = usePageState("slot", "");
+  const [statusTab, setStatusTab] = usePageState("statusTab", "");
 
   // Live on the site, or off it — without opening the form.
   async function toggleStatus(banner) {

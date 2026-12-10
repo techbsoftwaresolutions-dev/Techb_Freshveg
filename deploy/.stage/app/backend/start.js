@@ -59,7 +59,32 @@ function describe(err) {
   return String((err && err.message) || err).replace(/mongodb(\+srv)?:\/\/\S+/gi, "mongodb://***");
 }
 
+// Live updates (Socket.io, backend/src/core/realtime.js). There is no
+// server.js in this upload — Next.js owns the HTTP server — so Socket.io is
+// attached to that server the first time any /api request arrives (it is
+// req.socket.server). From then on Socket.io answers /api/socket.io itself,
+// before Next.js sees the request; the very first such request comes through
+// this route and is handed over below.
+function liveUpdates(req, res) {
+  const realtime = require("./src/core/realtime");
+  let io = realtime.io();
+  if (!io) {
+    const server = req.socket && req.socket.server;
+    if (server) io = realtime.attach(server);
+  }
+  if (io && req.url && req.url.startsWith(realtime.PATH)) {
+    io.engine.handleRequest(req, res);
+    return true;
+  }
+  return false;
+}
+
 async function handle(req, res) {
+  try {
+    if (liveUpdates(req, res)) return;
+  } catch (err) {
+    console.warn("[realtime] could not start:", err.message);
+  }
   try {
     await ensureReady();
   } catch (err) {

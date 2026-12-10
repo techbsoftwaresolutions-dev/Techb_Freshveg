@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -25,10 +26,10 @@ export default function Returns() {
   const { can } = useAuth();
   const canManage = can("orders.manage");
 
-  const [status, setStatus] = useState("RETURN_REQUESTED");
+  const [status, setStatus] = usePageState("status", "RETURN_REQUESTED");
   const [data, setData] = useState({ items: [], meta: null });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [counts, setCounts] = useState({});

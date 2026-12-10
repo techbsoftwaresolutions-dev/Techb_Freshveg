@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
-import { loadLeaflet } from "@/lib/leaflet";
+import { loadLeaflet, addStreets } from "@/lib/leaflet";
 
 // A small map under a saved address: shows where the delivery pin is, and lets
 // the customer move it (drag the pin, tap the map, or "Use my location") and
@@ -80,10 +80,7 @@ export default function AddressMap({ address, onSaved, focus = null, areas = nul
         if (cancelled || !box.current || map.current) return;
         map.current = L.map(box.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false })
           .setView(saved || HOSUR, saved ? 17 : 13);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          maxZoom: 19,
-          attribution: "&copy; OpenStreetMap",
-        }).addTo(map.current);
+        addStreets(L, map.current);
         if (saved) place(saved, { pan: false });
         setReady(true);
         // A tap on the map moves the pin there.
@@ -191,7 +188,7 @@ export default function AddressMap({ address, onSaved, focus = null, areas = nul
     }
   }
 
-  if (failed) return null; // the address card works the same without the map
+  if (failed) return <p className="amap-note error" role="status">The map could not load. Check your connection and refresh the page.</p>;
 
   return (
     <div className="amap">

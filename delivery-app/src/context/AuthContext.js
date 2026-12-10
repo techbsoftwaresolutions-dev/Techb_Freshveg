@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, loadSession, saveSession } from "../api/client";
 import { registerForPushNotifications } from "../notifications";
+import { stopRealtime } from "../realtime";
 
 const AuthContext = createContext(null);
 
@@ -57,6 +58,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    stopRealtime();
     await saveSession(null);
     setUser(null);
     setNotificationStatus("signed-out");

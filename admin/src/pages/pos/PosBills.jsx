@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
@@ -119,14 +120,15 @@ export function PastBills() {
     setData((d) => (d ? { ...d, items: d.items.map((x) => (x.id === o.id ? { ...x, posReprints: copy } : x)) } : d));
     setNotice(`Duplicate copy ${copy > 1 ? copy + " " : ""}of ${o.invoiceNo || o.code} sent to print.`);
   };
-  const [q, setQ] = useState("");
-  const [term, setTerm] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [q, setQ] = usePageState("q", "");
+  const [term, setTerm] = usePageState("term", "");
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (q.trim() === term) return undefined; // just opened, or come back to
     const t = setTimeout(() => { setTerm(q.trim()); setPage(1); }, 300);
     return () => clearTimeout(t);
   }, [q]);

@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -45,8 +46,8 @@ export default function Delivery() {
 
 function Report() {
   const [data, setData] = useState({ items: [], meta: null, summary: {} });
-  const [range, setRange] = useState(defaultRange);
-  const [filters, setFilters] = useState({ status: "", pincode: "", page: 1 });
+  const [range, setRange] = usePageState("range", defaultRange);
+  const [filters, setFilters] = usePageState("filters", { status: "", pincode: "", page: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -190,7 +191,7 @@ function Report() {
 
 function Partners() {
   const [partners, setPartners] = useState([]);
-  const [range, setRange] = useState(defaultRange);
+  const [range, setRange] = usePageState("range1", defaultRange);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -516,7 +517,7 @@ function Slots() {
 
   const [slots, setSlots] = useState([]);
   const [stores, setStores] = useState([]);
-  const [store, setStore] = useState("");
+  const [store, setStore] = usePageState("store", "");
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -524,7 +525,7 @@ function Slots() {
   useEffect(() => {
     api.get("/stores/public").then(({ stores: list }) => {
       setStores(list);
-      if (list.length) setStore(list[0].id);
+      if (list.length) setStore((chosen) => chosen || list[0].id);
     });
   }, []);
 

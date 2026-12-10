@@ -13,7 +13,10 @@ const channels = require("./channels");
 /** "Your order {{code}} is on the way" -> filled from the context. */
 function render(text, context) {
   if (!text) return "";
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, path) => {
+  // Templates saved during development link to localhost; customers need the real site.
+  const site = (process.env.SITE_URL || process.env.PUBLIC_URL || "").replace(/\/+$/, "");
+  const copy = site ? text.replace(/https?:\/\/localhost:3100/g, site) : text;
+  return copy.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, path) => {
     const value = path.split(".").reduce((acc, key) => (acc == null ? acc : acc[key]), context);
     return value === undefined || value === null ? "" : String(value);
   });
@@ -175,7 +178,9 @@ async function notify(userId, event, context = {}, options = {}) {
         title: render(copy.title, context),
         body: withReason(render(copy.body, context), copy.body, context),
         deeplink: render(copy.deeplink, context),
-        data: options.data || {},
+        data: { orderId: context.orderId, ...(options.data || {}) },
+        // Offers and order updates ring on different phone channels.
+        category: template.category,
       };
       // WhatsApp has no order screen to look at, so name what was ordered unless
       // the template already does.
@@ -199,6 +204,8 @@ async function notify(userId, event, context = {}, options = {}) {
     }
 
     await record.save();
+    // Their open app or website shows it straight away (the push above covers closed ones).
+    require("../../core/realtime").notification(user._id, record);
     return record;
   } catch (err) {
     console.warn(`[notify] ${event} failed:`, err.message);

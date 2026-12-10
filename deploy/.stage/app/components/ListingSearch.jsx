@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client-api";
 import EmptyState from "./EmptyState";
@@ -121,11 +121,11 @@ export function SearchHead({ title, backHref = "/" }) {
 
   return (
     <div className={`cat-mobile-head ref${open ? " searching" : ""}`}>
-      <Link href={backHref} aria-label="Back" className="cat-mobile-btn round">
+      <BackLink href={backHref} aria-label="Back" className="cat-mobile-btn round">
         <svg {...icon}>
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>
-      </Link>
+      </BackLink>
 
       {open ? (
         <>

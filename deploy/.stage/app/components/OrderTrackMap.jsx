@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { loadLeaflet, OSM_TILES } from "@/lib/leaflet";
+import { loadLeaflet, addStreets } from "@/lib/leaflet";
 
 // Live map on the order page: the store, the delivery address and — once the
 // order is with a rider — where the rider is now. Positions come from the
@@ -50,6 +50,9 @@ export default function OrderTrackMap({ map: data, status }) {
   const home = data?.destination ? [data.destination.lat, data.destination.lng] : null;
   const rider = data?.rider ? [data.rider.lat, data.rider.lng] : null;
 
+  // Addresses saved without a pin show their delivery area instead.
+  const homeLabel = data?.destination?.approx ? `Your area${data.destination.area ? ` (${data.destination.area})` : ""}` : "Your address";
+
   // Build the map once.
   useEffect(() => {
     let cancelled = false;
@@ -57,10 +60,10 @@ export default function OrderTrackMap({ map: data, status }) {
       .then((L) => {
         if (cancelled || !box.current || leaflet.current) return;
         leaflet.current = L.map(box.current, { zoomControl: true, scrollWheelZoom: false }).setView(
-          store || home || [12.7409, 77.8253],
+          home || store || rider || [12.7409, 77.8253],
           14
         );
-        L.tileLayer(OSM_TILES, { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(leaflet.current);
+        addStreets(L, leaflet.current);
         setReady(true);
       })
       .catch(() => !cancelled && setFailed(true));
@@ -97,7 +100,7 @@ export default function OrderTrackMap({ map: data, status }) {
       }
     };
     put("store", store, "store", data?.store?.name || "Store");
-    put("home", home, "home", "Delivery address");
+    put("home", home, "home", homeLabel);
     put("rider", rider, "rider", "Delivery partner");
 
     // Dashed route: store → rider → home (whatever of those is known).
@@ -119,7 +122,6 @@ export default function OrderTrackMap({ map: data, status }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, store?.[0], store?.[1], home?.[0], home?.[1], rider?.[0], rider?.[1]]);
 
-  if (failed || (!store && !home && !rider)) return null;
 
   const onTheWay = RIDER_STAGES.includes(status);
   const caption =
@@ -141,12 +143,16 @@ export default function OrderTrackMap({ map: data, status }) {
           </span>
         ) : null}
       </div>
-      <div ref={box} className="tmap-canvas" aria-label="Map showing your delivery" />
+      {failed ? (
+        <p className="tmap-caption">The map could not load. Check your connection and refresh the page.</p>
+      ) : (
+        <div ref={box} className="tmap-canvas" aria-label="Map showing your delivery" />
+      )}
       <p className="tmap-caption">{caption}</p>
       <div className="tmap-legend" aria-hidden="true">
         {store ? <span><b className="store" /> Store</span> : null}
         {rider ? <span><b className="rider" /> Delivery partner</span> : null}
-        {home ? <span><b className="home" /> Your address</span> : null}
+        {home ? <span><b className="home" /> {homeLabel}</span> : null}
       </div>
     </div>
   );

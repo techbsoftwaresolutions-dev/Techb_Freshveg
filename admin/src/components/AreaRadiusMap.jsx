@@ -9,9 +9,9 @@ import { useEffect, useRef, useState } from "react";
 // looked up by name on OpenStreetMap — the same way the website finds it —
 // and drawn dashed, with "Use this location" to copy that spot into its
 // Location box (so what the admin sees is exactly what customers get).
-// Leaflet + OpenStreetMap from the CDN, the same as the website's maps.
+// Leaflet + OpenStreetMap, the same as the website's maps.
 
-const LEAFLET = "https://unpkg.com/leaflet@1.9.4/dist";
+const LEAFLET = "/vendor/leaflet"; // our own copy (public/vendor)
 const DEFAULT_RADIUS = 1500;
 const HOSUR = [12.7409, 77.8253];
 

@@ -141,7 +141,9 @@ async function send(method, path, { body, query, retry = true } = {}) {
   // message wins; a page's more specific notice replaces this one (see Toaster).
   // Sign-in, background notification traffic and the POS import preview stay quiet.
   // Numbering an invoice (on print / download) is background work too.
-  const quiet = path.startsWith("/auth") || path.startsWith("/notifications") || body?.dryRun === true || path.endsWith("/invoice-number");
+  const quiet = path.startsWith("/auth") || path.startsWith("/notifications") || body?.dryRun === true || path.endsWith("/invoice-number") || path.endsWith("/whatsapp-bill") ||
+    // Opening an order, and this device re-registering for alerts, are not changes anyone made.
+    path.endsWith("/seen") || (path === "/push/subscribe" && body?.resync === true);
   if (method !== "GET" && !quiet) {
     toast(payload.message || (method === "DELETE" ? "Deleted successfully" : method === "PATCH" ? "Saved" : "Done"), "ok", true);
   }

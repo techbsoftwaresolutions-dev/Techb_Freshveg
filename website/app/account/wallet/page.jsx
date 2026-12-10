@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MorphingSquare } from "@/components/ui/morphing-square";
@@ -79,9 +80,9 @@ export default function WalletPage() {
 
   const head = (
     <div className="cat-mobile-head acct-head">
-      <Link href="/account" aria-label="Back" className="cat-mobile-btn">
+      <BackLink href="/account" aria-label="Back" className="cat-mobile-btn">
         <IconBack width={22} height={22} strokeWidth={2} />
-      </Link>
+      </BackLink>
       <h1 className="cat-mobile-title">Wallet</h1>
     </div>
   );

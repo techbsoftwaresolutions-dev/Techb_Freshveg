@@ -26,6 +26,8 @@ async function main() {
     console.log("[demo] in-memory database — everything is discarded on exit.\n");
   });
 
+  require("../core/realtime").attach(server);
+
   const shutdown = async () => {
     console.log("\n[demo] shutting down");
     server.close();

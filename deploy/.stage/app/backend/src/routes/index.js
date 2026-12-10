@@ -29,6 +29,7 @@ router.use("/cart", require("../modules/cart/cart.routes"));
 router.use("/wishlist", require("../modules/wishlist/wishlist.routes"));
 router.use("/stock-alerts", require("../modules/stockAlerts/stockAlert.routes"));
 router.use("/orders", require("../modules/orders/order.routes"));
+router.use("/bills", require("../modules/orders/bill.routes"));
 router.use("/returns", require("../modules/orders/return.routes"));
 router.use("/payments", require("../modules/payments/payment.routes"));
 router.use("/wallet", require("../modules/wallet/wallet.routes"));

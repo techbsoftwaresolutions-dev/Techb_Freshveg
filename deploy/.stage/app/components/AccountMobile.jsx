@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { rupees, when } from "@/lib/format";
 import {
   IconBack,
@@ -8,6 +9,7 @@ import {
   IconCrown,
   IconFile,
   IconGift,
+  IconBell,
   IconHeadset,
   IconPin,
   IconShare,
@@ -27,9 +29,9 @@ import { StatusBadge } from "./OrderCard";
 export function AccountHead({ settings = true }) {
   return (
     <div className="cat-mobile-head acct-head">
-      <Link href="/" aria-label="Back" className="cat-mobile-btn">
+      <BackLink href="/" aria-label="Back" className="cat-mobile-btn">
         <IconBack width={22} height={22} strokeWidth={2} />
-      </Link>
+      </BackLink>
       <h1 className="cat-mobile-title">My Account</h1>
       {settings ? <span className="cat-mobile-btn" aria-hidden="true" style={{ visibility: "hidden" }} /> : null}
     </div>
@@ -99,9 +101,9 @@ export default function AccountMobile({ user, initials, store, pincode, recentOr
       <div className="ah-hero">
         {/* Having .cat-mobile-head on the page steps the site header and footer aside on phones. */}
         <div className="cat-mobile-head acct-head ah-top">
-          <Link href="/" aria-label="Back" className="ah-back">
+          <BackLink href="/" aria-label="Back" className="ah-back">
             <IconBack width={20} height={20} strokeWidth={2} />
-          </Link>
+          </BackLink>
         </div>
 
         <span className="ah-avatar-wrap">
@@ -136,6 +138,7 @@ export default function AccountMobile({ user, initials, store, pincode, recentOr
       <section className="ah-card">
         <h2 className="ah-card-title">Your information</h2>
         <Row href="/account/edit" icon={IconUser} title="Edit profile" note="Update your name and email" />
+        <Row href="/account/notifications" icon={IconBell} title="Notifications" note="Order updates, offers and sound" />
         <Row href="/wishlist" icon={IconHeart} title="Your wishlist" />
         <Row href="/track-order" icon={IconTruck} title="Track order" />
         <Row href="/returns" icon={IconReturn} title="Returns & refunds" />

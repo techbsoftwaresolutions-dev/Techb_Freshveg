@@ -11,6 +11,8 @@ import CartDrawer from "@/components/CartDrawer";
 import PwaSupport from "@/components/PwaSupport";
 import InAppBrowserNotice from "@/components/InAppBrowserNotice";
 import InstallProgress from "@/components/InstallProgress";
+import PushOptIn from "@/components/PushOptIn";
+import AlertSound from "@/components/AlertSound";
 import ReviewPrompt from "@/components/ReviewPrompt";
 import WhatsAppChat from "@/components/WhatsAppChat";
 import OfferPopup from "@/components/OfferPopup";
@@ -118,6 +120,8 @@ export default async function RootLayout({ children }) {
           <PwaSupport />
           <InAppBrowserNotice />
           <InstallProgress />
+          <PushOptIn />
+          <AlertSound />
           <ReviewPrompt />
           <WhatsAppChat />
           <OfferPopup />

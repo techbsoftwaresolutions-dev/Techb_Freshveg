@@ -1,3 +1,4 @@
+import { useGoBack } from "../lib/pageState";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AsPage, Banner, Loading } from "./ui";
@@ -38,7 +39,8 @@ export default function FormRoute({ load, render, backTo, backLabel }) {
   }, [id]);
 
   // `to` overrides where to go — a create that should land on the new record.
-  const back = (to) => navigate(typeof to === "string" ? to : backTo);
+  const goBack = useGoBack(backTo);
+  const back = (to) => (typeof to === "string" ? navigate(to, { replace: true }) : goBack());
 
   if (state.loading) {
     return (
@@ -53,7 +55,7 @@ export default function FormRoute({ load, render, backTo, backLabel }) {
       <div className="page">
         <Banner tone="error">{state.error || "That record no longer exists."}</Banner>
         <button className="btn" onClick={back}>
-          ← {backLabel}
+          ← Back
         </button>
       </div>
     );

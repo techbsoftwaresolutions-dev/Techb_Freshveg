@@ -1,5 +1,17 @@
 // require("dotenv").config();
 import "dotenv/config";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
+// Firebase config for Android push notifications (order updates, offers).
+// Download it from the Firebase console for the Android app
+// com.hosurbasket.customer and put it next to this file. Without it the app
+// still builds and works, it just cannot receive push notifications.
+const googleServicesFile = join(__dirname, "google-services.json");
+const hasFirebase = existsSync(googleServicesFile);
+if (!hasFirebase) {
+  console.warn("[customer-app] google-services.json is missing; Android push notifications cannot register.");
+}
 
 export default {
   expo: {
@@ -18,7 +30,11 @@ export default {
 
     // SDK 58 wants these listed ("expo install --fix" could not add them to a
     // dynamic config on its own).
-    plugins: ["expo-font", "expo-status-bar"],
+    plugins: [
+      "expo-font",
+      "expo-status-bar",
+      ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#2F8F24", defaultChannel: "orders" }],
+    ],
     icon: "./assets/icon.png",
 
     splash: {
@@ -35,6 +51,7 @@ export default {
     android: {
       package: "com.hosurbasket.customer",
       adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FFFDF6" },
+      ...(hasFirebase ? { googleServicesFile: "./google-services.json" } : {}),
     },
 
     web: {

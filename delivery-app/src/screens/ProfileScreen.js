@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../api/client";
+import { keepRinging, setKeepRinging } from "../ringer";
 import { useAuth } from "../context/AuthContext";
 import { colors, radius, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, Loading, Notice, Pill } from "../components/ui";
@@ -12,6 +13,10 @@ export default function ProfileScreen() {
   const [week, setWeek] = useState(null);
   const [loading, setLoading] = useState(true);
   const [testingNotifications, setTestingNotifications] = useState(false);
+  const [keep, setKeep] = useState(true);
+  useEffect(() => {
+    keepRinging().then(setKeep);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +108,17 @@ export default function ProfileScreen() {
                     ? "Couldn't turn on notifications. Try again."
                     : "Get alerts for new deliveries."}
         </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", marginTop: spacing.sm }}>
+          <Text style={[type.small, { flex: 1 }]}>Keep ringing until I open the order</Text>
+          <Switch
+            value={keep}
+            onValueChange={(on) => {
+              setKeep(on);
+              setKeepRinging(on);
+            }}
+            trackColor={{ true: colors.primary }}
+          />
+        </View>
         {!notificationReady ? (
           <Button
             title="Enable notifications"

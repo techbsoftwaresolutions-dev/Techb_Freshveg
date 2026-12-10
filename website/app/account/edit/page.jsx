@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { MorphingSquare } from "@/components/ui/morphing-square";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ export default function EditProfilePage() {
       await api.patch("/auth/me", { name: form.name.trim(), email: form.email.trim() });
       await refreshUser();
       setSaved(true);
-      setTimeout(() => router.push("/account"), 600);
+      setTimeout(() => router.replace("/account"), 600);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -91,9 +92,9 @@ export default function EditProfilePage() {
     return (
       <div className="wrap">
         <div className="cat-mobile-head acct-head">
-          <Link href="/account" aria-label="Back" className="cat-mobile-btn">
+          <BackLink href="/account" aria-label="Back" className="cat-mobile-btn">
             <IconBack width={22} height={22} strokeWidth={2} />
-          </Link>
+          </BackLink>
           <h1 className="cat-mobile-title">Edit profile</h1>
         </div>
         <div className="page-loading"><MorphingSquare message="Loading…" /></div>
@@ -105,16 +106,16 @@ export default function EditProfilePage() {
     <div className="wrap wrap-narrow edit-page">
       {/* Phone: app-style bar instead of the site header and search. */}
       <div className="cat-mobile-head acct-head">
-        <Link href="/account" aria-label="Back" className="cat-mobile-btn">
+        <BackLink href="/account" aria-label="Back" className="cat-mobile-btn">
           <IconBack width={22} height={22} strokeWidth={2} />
-        </Link>
+        </BackLink>
         <h1 className="cat-mobile-title">Edit profile</h1>
       </div>
 
       <header className="page-title edit-title-desktop">
-        <Link href="/account" className="section-link">
-          ← Back to account
-        </Link>
+        <BackLink href="/account" className="section-link">
+          ← Back
+        </BackLink>
         <h1>Edit profile</h1>
       </header>
 

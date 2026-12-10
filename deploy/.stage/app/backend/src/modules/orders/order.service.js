@@ -1,4 +1,6 @@
 const crypto = require("crypto");
+const realtime = require("../../core/realtime");
+const orderAlerts = require("./orderAlerts");
 
 const Order = require("./order.model");
 const Cart = require("../cart/cart.model");
@@ -279,7 +281,7 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
   const awaitsOnlinePayment = !paidByWallet && paymentMethod !== "cod";
   if (!awaitsOnlinePayment) {
     await announce(order, "ORDER_PLACED");
-    notifyOwnerNewOrder(order).catch(() => {});
+    alertNewOrder(order).catch(() => {});
   }
 
 
@@ -434,6 +436,10 @@ async function transition(order, to, actor = {}, note = "") {
 
   appendStatus(order, to, actor, note);
   await order.save();
+  // Open admin screens, the customer's order page and the rider's app refresh now.
+  realtime.orderUpdated(order);
+  // Someone is working on it: the new-order alert stops everywhere.
+  if (!orderAlerts.WAITING.includes(to)) orderAlerts.seen(order._id).catch(() => {});
 
   // Tell the customer last, once the state change has actually stuck — a
   // notification about something that then failed to save is worse than none.
@@ -457,15 +463,12 @@ async function transition(order, to, actor = {}, note = "") {
     // is worked out now that it is a real order, so the owner's alert below
     // already carries it.
     await promiseDelivery(order);
-    notifyOwnerNewOrder(order).catch(() => {});
+    alertNewOrder(order).catch(() => {});
   }
   if (!silent) await announce(order, to, ["CANCELLED", "REJECTED"].includes(to) ? note : "");
   if (to === "ASSIGNED_TO_DELIVERY" && order.delivery?.partner) {
     await announceDeliveryPartner(order);
   }
-
-  // Send owner-specific WhatsApp alert on key status changes
-  if (!silent) notifyOwnerStatusUpdate(order, to).catch(() => {});
 
   // A rider was already chosen while the store was preparing this order, so
   // hand it over the moment it is ready instead of waiting for a second click.
@@ -558,150 +561,19 @@ async function announceDeliveryPartner(order) {
   );
 }
 
-// The owner's WhatsApp number, or null while WhatsApp is not set up.
-async function ownerWhatsApp() {
-  let settings = null;
-  const mongoose = require("mongoose");
-  if (mongoose.connection.readyState === 1) {
-    try {
-      const Settings = require("../settings/settings.model");
-      settings = await Settings.load();
-    } catch {
-      // In dev/demo or if settings not yet seeded
-    }
-  }
-
-  const callmebotKey = process.env.CALLMEBOT_API_KEY || "";
-  const isWhatsAppOn =
-    settings?.notifications?.channels?.whatsapp ||
-    process.env.WHATSAPP_DRY_RUN === "true" ||
-    (callmebotKey.trim() !== "" && !callmebotKey.includes("←") && !callmebotKey.includes("paste"));
-  if (!isWhatsAppOn) return null;
-  return settings?.notifications?.ownerWhatsApp || process.env.OWNER_WHATSAPP_NUMBER || "+919003597158";
-}
-
 // "7:00 am" in India time.
 const istClock = (date) =>
   new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toLowerCase();
 
-// The morning reminder to the owner: the after-hours orders that go out in
-// the coming morning run, so packing can start on time.
-async function notifyOwnerMorningRun(orders) {
-  if (!orders.length) return;
-  try {
-    const ownerPhone = await ownerWhatsApp();
-    if (!ownerPhone) return;
-    const channels = require("../notifications/channels");
-    const by = istClock(orders[0].delivery.expectedBy);
-    const lines = orders
-      .slice(0, 15)
-      .map((o) => `• #${o.code} · ${o.customerSnapshot?.name || "Customer"} · ₹${((o.pricing?.total || 0) / 100).toFixed(0)}${o.payment?.method === "cod" ? " (COD)" : ""}`)
-      .join("\n");
-    await channels.whatsapp(
-      {
-        event: "OWNER_MORNING_RUN",
-        title: `🌅 FreshVeg - ${orders.length} morning deliver${orders.length === 1 ? "y" : "ies"} due by ${by}`,
-        body: `Orders placed after last night's cut-off — please pack and dispatch:\n${lines}${orders.length > 15 ? `\n…and ${orders.length - 15} more` : ""}\n\n🔗 Admin Link: http://localhost:5180/orders`,
-      },
-      { phone: ownerPhone }
-    );
-  } catch (err) {
-    console.warn("[order] notifyOwnerMorningRun error:", err.message);
-  }
-}
-
-// Sends owner-tailored WhatsApp notifications on key order lifecycle stages
-async function notifyOwnerStatusUpdate(order, status) {
-  try {
-    const channels = require("../notifications/channels");
-    const ownerPhone = await ownerWhatsApp();
-    if (!ownerPhone) return;
-    const isCOD = order.payment?.method === "cod";
-    const totalFormatted = `₹${((order.pricing?.total || 0) / 100).toFixed(0)}`;
-    const customerName = order.customerSnapshot?.name || "Customer";
-    const customerPhone = order.customerSnapshot?.phone || "";
-    const partnerName = order.delivery?.partnerName || "Assigned Partner";
-    const partnerPhone = order.delivery?.partnerPhone || "";
-
-    const addr = order.delivery?.address;
-    const addressStr = addr
-      ? [addr.line1, addr.line2, addr.city, addr.pincode].filter(Boolean).join(", ")
-      : "Store pickup";
-
-    let title = "";
-    let body = "";
-    const event = `OWNER_${status}`;
-
-    // Estimated delivery time in minutes
-    let minsToDeliver = 30;
-    if (order.delivery?.expectedBy) {
-      const diffMs = new Date(order.delivery.expectedBy).getTime() - Date.now();
-      minsToDeliver = Math.max(5, Math.round(diffMs / 60000));
-    }
-
-    // Owner only receives concise, essential business notifications to avoid message rush:
-    // 1. New Order Confirmed (items, payment mode, payment amount, ETA in mins, delivered status: NO)
-    // 2. Order Delivered (payment collected, delivered status: YES)
-    switch (status) {
-      case "ORDER_PLACED":
-      case "ORDER_CONFIRMED": {
-        const paymentModeText = isCOD
-          ? `⚠️ Cash on Delivery (COD) - Collect ${totalFormatted}`
-          : `✅ Online Payment (PAID)`;
-
-        const itemsSummary = (order.items || [])
-          .map((item) => `• ${item.name} (${item.quantity} ${item.unit || "unit"}) - ₹${((item.payable || item.lineTotal) / 100).toFixed(0)}`)
-          .join("\n");
-
-        title = `🚨 FreshVeg - New Order #${order.code}`;
-        body = 
-`🛒 Ordered Products:
-${itemsSummary || "• Order items"}
-
-💰 Payment Amount: ${totalFormatted}
-💳 Payment Mode: ${paymentModeText}
-${order.delivery?.etaOption === "next_morning" && order.delivery?.expectedBy
-  ? `🌅 Deliver: Morning run, by ${istClock(order.delivery.expectedBy)} (placed after cut-off)`
-  : `⏱️ To Deliver In: ~${minsToDeliver} mins`}
-📦 Status: ⏳ NOT DELIVERED (Pending)
-
-👤 Customer: ${customerName} (📞 ${customerPhone})
-📍 Address: ${addressStr}
-
-🔗 Admin Link: http://localhost:5180/orders`;
-        break;
-      }
-
-      case "DELIVERED": {
-        const paymentModeText = isCOD
-          ? `✅ Cash Collected (${totalFormatted})`
-          : `✅ Paid Online (${totalFormatted})`;
-
-        title = `✅ FreshVeg - Order #${order.code} Delivered`;
-        body = 
-`📦 Status: ✅ DELIVERED
-💰 Payment Amount: ${totalFormatted}
-💳 Payment Mode: ${paymentModeText}
-👤 Customer: ${customerName} (📞 ${customerPhone})`;
-        break;
-      }
-
-      default:
-        // Skip intermediate updates (OUT_FOR_DELIVERY, ARRIVED) for owner to avoid rush
-        return;
-    }
-
-    await channels.whatsapp({ event, title, body }, { phone: ownerPhone });
-  } catch (err) {
-    console.warn("[order] notifyOwnerStatusUpdate error:", err.message);
-  }
-}
-
-// Backwards compatibility alias
-const notifyOwnerNewOrder = (order) => {
-  // Alerts the admin's browser even when the page is closed or the laptop is locked.
+// A new order: told to the shop.
+const alertNewOrder = async (order) => {
+  // Rings until someone opens it (orderAlerts.js).
+  await orderAlerts.start(order).catch((err) => console.warn("[alerts] not started:", err.message));
+  // Open admin panels and partner apps ring at once (Socket.io)…
+  realtime.newOrder(order);
+  // …and closed ones get a push: admin browsers (Web Push) and the phones of
+  // staff and delivery partners (the partner app), even when locked.
   require("../push/webPush.service").notifyNewOrder(order).catch(() => {});
-  return notifyOwnerStatusUpdate(order, "ORDER_CONFIRMED");
 };
 
 // Told to the customer when some items of an order will come on a later day,
@@ -782,8 +654,8 @@ async function tellAfterHours(order, info) {
 
 // The morning after: an hour before the morning run, every after-hours order
 // that has not left yet gets a "good morning, it's being packed, arriving by
-// 7:00 am" (push, SMS, in-app — which the website shows too), and the owner
-// gets one WhatsApp listing that morning's orders. Each order is reminded once.
+// 7:00 am" (push, SMS, in-app — which the website shows too).
+// Each order is reminded once.
 const MORNING_REMINDER_LEAD_MIN = 60;
 const BEFORE_DISPATCH = [
   "ORDER_PLACED", "PAYMENT_CONFIRMED", "ORDER_CONFIRMED", "ORDER_ACCEPTED",
@@ -826,13 +698,6 @@ async function morningReminders(now = new Date()) {
     sent.push(order);
   }
 
-  const byStore = new Map();
-  for (const order of sent) {
-    const key = String(order.store);
-    byStore.set(key, [...(byStore.get(key) || []), order]);
-  }
-  for (const orders of byStore.values()) await notifyOwnerMorningRun(orders);
-
   return { reminded: sent.length };
 }
 
@@ -861,6 +726,8 @@ async function setDeliveryTime(order, optionKey, settings) {
     items: itemSummary(order),
     orderId: order._id.toString(),
     when,
+    // Templates seeded with "in about {{eta}}" instead of {{when}}.
+    eta: when.replace(/^(in about|in|within)\s+/i, ""),
   });
   return { expectedBy, label: choice.label, when };
 }
@@ -949,6 +816,7 @@ async function assignDeliveryPartner(order, partnerId, actor) {
     return transition(order, "ASSIGNED_TO_DELIVERY", actor, `Assigned to ${partner.name}`);
   }
   await order.save();
+  realtime.orderUpdated(order);
   await announceDeliveryPartner(order);
   return order;
 }
@@ -1014,7 +882,6 @@ module.exports = {
   trackingView,
   nextOrderCode,
   creditRewards,
-  notifyOwnerStatusUpdate,
   morningReminders,
   morningRunFilter,
   MORNING_REMINDER_LEAD_MIN,
