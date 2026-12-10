@@ -1,13 +1,16 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
-import { NavigationContainer } from "@react-navigation/native";
+import { NavigationContainer, createNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCart } from "../context/CartContext";
+import { Notifications, forgetRegistration, orderIdOf, registerForPushNotifications } from "../notifications";
+import { onLive, startRealtime, stopRealtime } from "../realtime";
+import { startRinging, stopAllRinging } from "../ringer";
 import { useAuth } from "../context/AuthContext";
 import { colors, fontFamily, type } from "../theme";
 
@@ -101,6 +104,62 @@ function Splash() {
   );
 }
 
+// Signed in: turn on push notifications (order updates and offers even with
+// the app closed) and the live connection (instant updates while it is open),
+// and open the order a tapped notification is about.
+const navigationRef = createNavigationContainerRef();
+
+function openOrder(orderId, tries = 0) {
+  if (navigationRef.isReady()) navigationRef.navigate("OrderTrack", { orderId });
+  else if (tries < 20) setTimeout(() => openOrder(orderId, tries + 1), 250);
+}
+
+// Order news that keeps ringing until the order is opened. What happens right
+// at checkout, delivery times and offers do not.
+const KEEP_EVENTS = [
+  "ORDER_ACCEPTED", "PICKING", "PACKING", "READY_FOR_PICKUP", "ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY",
+  "ARRIVED", "DELIVERED", "CANCELLED", "REJECTED", "REFUNDED", "ITEMS_DELAYED", "DELAYED_ITEMS_DELIVERED",
+];
+
+function ringFor(note) {
+  if (!note?.order || !KEEP_EVENTS.includes(note.event)) return;
+  const route = navigationRef.isReady() ? navigationRef.getCurrentRoute() : null;
+  const looking = route?.name === "OrderTrack" && String(route.params?.orderId) === String(note.order);
+  startRinging(note.order, { title: note.title, body: note.body, once: looking });
+}
+
+function LiveBridge() {
+  useEffect(() => {
+    registerForPushNotifications().catch((err) => {
+      if (__DEV__) console.warn("[push] not registered:", err.message);
+    });
+    startRealtime();
+    const offRing = onLive("notification", ringFor);
+
+    // Tapped while the app was closed: the tap that opened it.
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        const id = orderIdOf(response);
+        if (id) openOrder(id);
+      })
+      .catch(() => {});
+    // Tapped while it is running.
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const id = orderIdOf(response);
+      if (id) openOrder(id);
+    });
+    return () => {
+      sub.remove();
+      offRing();
+      stopAllRinging();
+      stopRealtime();
+      // Signed out: the next account to sign in registers this phone again.
+      forgetRegistration();
+    };
+  }, []);
+  return null;
+}
+
 export default function RootNavigator() {
   // The app opens on the login screen and shows the shop only once signed
   // in, like the website. Signing in or out swaps the whole stack.
@@ -118,7 +177,8 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
+      <LiveBridge />
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },

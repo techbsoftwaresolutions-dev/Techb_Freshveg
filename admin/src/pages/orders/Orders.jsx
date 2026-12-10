@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -44,6 +45,9 @@ const POS_PAY = [
 // Orders that are finished can no longer be handed to a rider.
 const CLOSED = ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED"];
 
+// Counter (POS) bills have no rider: this is shown as who delivered them.
+export const POS_DELIVERED_BY = "Super Admin";
+
 const AV_TONES = ["green", "blue", "amber", "violet", "pink", "indigo"];
 export function Avatar({ name = "", size = 34 }) {
   const tone = AV_TONES[[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AV_TONES.length];
@@ -71,11 +75,11 @@ export default function Orders() {
   const [statuses, setStatuses] = useState({});
   // A dashboard card (e.g. "Pending Orders") links here with ?status=..., so
   // that lands on the matching bucket instead of always opening on "All".
-  const [filters, setFilters] = useState({ status: searchParams.get("status") || "", channel: "online", page: 1 });
+  const [filters, setFilters] = usePageState("filters", { status: searchParams.get("status") || "", channel: "online", page: 1 });
   // The calendar button next to the status chips: { from, to } as yyyy-mm-dd.
   // Arriving from a dashboard link (?status=...) means "show me all of these",
   // so the day filter starts at All Time instead of hiding older orders.
-  const [range, setRange] = useState(defaultRange);
+  const [range, setRange] = usePageState("range", defaultRange);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -138,9 +142,11 @@ export default function Orders() {
   // Search box: anything on the bill (order id, bill no, customer, phone,
   // item, code, amount). Sent a moment after typing stops. While searching,
   // all dates are looked through — a bill being looked up is rarely today's.
-  const [search, setSearch] = useState("");
-  const [q, setQ] = useState("");
+  const [search, setSearch] = usePageState("search", "");
+  const [q, setQ] = usePageState("q", "");
   useEffect(() => {
+    // Nothing new typed (the page just opened, or was come back to).
+    if (search.trim() === q) return undefined;
     const t = setTimeout(() => {
       setQ(search.trim());
       setFilters((f) => ({ ...f, page: 1 }));
@@ -149,11 +155,25 @@ export default function Orders() {
   }, [search]);
   const ordersQ = useApi(
     "/orders",
-    { limit: 20, ...filters, ...(q ? { q, from: "", to: "" } : range) },
+    { limit: 20, ...filters, ...(q ? { q, from: "", to: "" } : filters.unopened === "true" ? { from: "", to: "" } : range) },
     // 10s so a rider starting / finishing a delivery shows without a reload.
     { refreshMs: 10000 }
   );
   const data = ordersQ.data || { items: [], meta: null };
+
+  // Orders nobody has opened yet: highlighted below, counted in the menu.
+  const alertsQ = useApi("/orders/alerts", undefined, { refreshMs: 30000 });
+  const unopened = alertsQ.data?.unopened || 0;
+  async function markAllRead() {
+    setError("");
+    try {
+      await api.post("/orders/seen-all", {});
+      window.dispatchEvent(new Event("hb:orders-read")); // the bell stops ringing
+      await Promise.all([load(), alertsQ.reload()]);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
   const loading = ordersQ.loading;
 
   // A handful of useful buckets rather than all 19 statuses as chips. The
@@ -230,6 +250,20 @@ export default function Orders() {
             <option key={p.value} value={p.value}>{p.label}</option>
           ))}
         </Select>
+        {filters.channel === "online" ? (
+          <Select
+            aria-label="Opened or unopened"
+            value={filters.unopened || ""}
+            onChange={(e) => {
+              const value = e.target.value;
+              setFilters((f) => ({ ...f, unopened: value, page: 1 }));
+            }}
+          >
+            <option value="">All orders</option>
+            <option value="true">{unopened ? `Unopened (${unopened})` : "Unopened"}</option>
+            <option value="false">Opened</option>
+          </Select>
+        ) : null}
         <span className="spacer" />
         {q ? <span className="muted orders-search-note">Searching all dates</span> : null}
         <DateFilter
@@ -240,6 +274,17 @@ export default function Orders() {
           }}
         />
       </div>
+
+      {unopened > 0 && filters.channel === "online" ? (
+        <div className="orders-unread">
+          <span className="notif-dot" />
+          <strong>
+            {unopened} unopened {unopened === 1 ? "order" : "orders"}
+          </strong>
+          <span className="spacer" />
+          <button type="button" className="btn sm" onClick={markAllRead}>Mark all as read</button>
+        </div>
+      ) : null}
 
       <Card tight>
         {loading ? (
@@ -254,7 +299,10 @@ export default function Orders() {
                   label: "Order",
                   render: (row) => (
                     <div className="stack">
-                      <span className="row-title mono">{row.code}</span>
+                      <span className="row-title mono">
+                        {row.code}
+                        {row.alertSince ? <span className="order-new-tag">NEW</span> : null}
+                      </span>
                       <span className="row-sub">{when(row.placedAt)}</span>
                     </div>
                   ),
@@ -298,15 +346,26 @@ export default function Orders() {
                   key: "status",
                   label: "Status",
                   render: (row) => (
-                    <Pill tone={statusTone(row.status, statuses)}>
-                      {statuses[row.status]?.label || row.status}
-                    </Pill>
+                    <div className="stack">
+                      <Pill tone={statusTone(row.status, statuses)}>
+                        {statuses[row.status]?.label || row.status}
+                      </Pill>
+                      {row.cancellation?.reason ? (
+                        <span className="row-sub order-cancel-why" title={row.cancellation.reason}>
+                          {row.cancellation.byRole === "customer" ? "Customer: " : ""}
+                          {row.cancellation.reason}
+                        </span>
+                      ) : null}
+                    </div>
                   ),
                 },
                 {
                   key: "partner",
                   label: "Delivery",
                   render: (row) => {
+                    if (row.source === "pos" && !row.delivery?.partnerName) {
+                      return <span className="person-cell"><Avatar name={POS_DELIVERED_BY} size={26} /><span>{POS_DELIVERED_BY}</span></span>;
+                    }
                     const assigned = row.delivery?.partner ? String(row.delivery.partner) : "";
                     // Riders for this order's store (a rider with no store set works for all).
                     const choices = partners.filter(
@@ -402,7 +461,8 @@ export default function Orders() {
                     ]
                   : []),
               ]}
-              rows={data.items.map((row) => ({ ...row, partner: row.delivery?.partnerName || "" }))}
+              rows={data.items.map((row) => ({ ...row, partner: row.delivery?.partnerName || (row.source === "pos" ? POS_DELIVERED_BY : "") }))}
+              rowClass={(row) => (row.alertSince ? "order-unopened" : "")}
               onRowClick={(row) => navigate(`/orders/${row.id}`)}
               empty={<Empty title="No orders" hint="Orders placed from the app or website land here." />}
             />

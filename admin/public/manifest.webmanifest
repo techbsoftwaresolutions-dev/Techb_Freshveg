@@ -1,0 +1,17 @@
+{
+  "name": "Hosur Basket Admin",
+  "short_name": "HB Admin",
+  "description": "Orders, packing and delivery for Hosur Basket — with new-order alerts.",
+  "id": "/",
+  "start_url": "/orders",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#0f4a23",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

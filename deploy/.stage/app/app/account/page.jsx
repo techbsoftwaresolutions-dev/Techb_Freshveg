@@ -170,6 +170,12 @@ export default function AccountPage() {
               <span>Update your name and email</span>
             </span>
           </Link>
+          <Link href="/account/notifications" className="list-row">
+            <span className="list-row-main">
+              <strong>Notifications</strong>
+              <span>Order updates, offers, sound and your devices</span>
+            </span>
+          </Link>
           <Link href="/terms" className="list-row">
             <span className="list-row-main">
               <strong>Terms &amp; Conditions</strong>

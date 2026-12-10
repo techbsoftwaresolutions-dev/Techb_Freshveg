@@ -78,7 +78,6 @@ const settingsSchema = new mongoose.Schema(
         email: { type: Boolean, default: false },
         whatsapp: { type: Boolean, default: false },
       },
-      ownerWhatsApp: { type: String, default: "" },
       abandonedCart: {
         enabled: { type: Boolean, default: true },
         firstReminderMinutes: { type: Number, default: 30 },
@@ -95,6 +94,8 @@ const settingsSchema = new mongoose.Schema(
         sound: { type: String, default: "bell" },
         volume: { type: Number, default: 100, min: 10, max: 100 },
         repeat: { type: Number, default: 3, min: 1, max: 5 },
+        // Keep ringing until the order is opened (otherwise: `repeat` times).
+        continuous: { type: Boolean, default: true },
       },
     },
 

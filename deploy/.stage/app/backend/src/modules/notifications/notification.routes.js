@@ -63,7 +63,9 @@ router.post(
     const { token, platform } = req.body;
     if (!token) throw ApiError.badRequest("A device token is required");
 
-    await User.updateOne({ _id: req.user.id }, { $pull: { devices: { token } } });
+    // A phone belongs to whoever signed in on it last: taking the token off
+    // every account first stops the previous person's messages reaching it.
+    await User.updateMany({ "devices.token": token }, { $pull: { devices: { token } } });
     await User.updateOne(
       { _id: req.user.id },
       { $push: { devices: { token, platform, lastSeenAt: new Date() } } }

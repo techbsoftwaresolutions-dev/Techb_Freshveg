@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client-api";
+import { startRealtime } from "@/lib/realtime";
 
 // The website's copy of the delivery-time messages the app gets as push:
 //   - "Order confirmed — delivery tomorrow morning at 7:00 am" (ordered after the cut-off)
@@ -12,7 +13,15 @@ import { api } from "@/lib/client-api";
 // right of whatever page the shopper is on, once each (remembered in this
 // browser). Checked every minute while the tab is visible, and straight away
 // when the shopper comes back to it.
-const EVENTS = ["AFTER_HOURS_ORDER", "MORNING_DELIVERY_REMINDER", "DELIVERY_TIME_SET"];
+// Order progress too: with the live connection (lib/realtime.js) these show
+// the moment the store moves the order on.
+const MORNING_EVENTS = ["AFTER_HOURS_ORDER", "MORNING_DELIVERY_REMINDER"];
+const EVENTS = [
+  ...MORNING_EVENTS,
+  "DELIVERY_TIME_SET",
+  "ORDER_CONFIRMED", "ORDER_ACCEPTED", "PACKING", "READY_FOR_PICKUP", "ASSIGNED_TO_DELIVERY", "PICKED_UP",
+  "OUT_FOR_DELIVERY", "ARRIVED", "CANCELLED", "REJECTED", "REFUNDED", "ITEMS_DELAYED", "DELAYED_ITEMS_DELIVERED",
+];
 const RECENT_MS = 12 * 60 * 60 * 1000; // older messages are not shown as toasts
 const SEEN_KEY = "commerce.web.orderNoticesSeen";
 
@@ -55,6 +64,9 @@ export default function OrderNoticeToast({ signedIn }) {
           saveSeen(seen);
           const n = fresh[0];
           const orderId = n.order || (String(n.deeplink || "").startsWith("order:") ? n.deeplink.slice(6) : "");
+          // That order's own page already announces its status changes.
+          const ownPage = window.location.pathname === `/orders/${orderId}`;
+          if (ownPage && !MORNING_EVENTS.includes(n.event) && n.event !== "DELIVERY_TIME_SET") return schedule(60000);
           setToast({ key: n.id || n._id, event: n.event, title: n.title, body: n.body, orderId });
         }
       } catch {
@@ -73,9 +85,15 @@ export default function OrderNoticeToast({ signedIn }) {
     // Placing an order fires the message within a second or two; look again shortly after.
     const onPlaced = () => setTimeout(check, 4000);
     window.addEventListener("order:placed", onPlaced);
+    // Live: a new message arrived over the connection — show it now.
+    const stopLive = startRealtime();
+    const onLive = () => check();
+    window.addEventListener("hb:notification", onLive);
     check();
     return () => {
       alive = false;
+      stopLive();
+      window.removeEventListener("hb:notification", onLive);
       clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("order:placed", onPlaced);
@@ -89,7 +107,7 @@ export default function OrderNoticeToast({ signedIn }) {
   }, [toast]);
 
   if (!toast) return null;
-  const morning = toast.event !== "DELIVERY_TIME_SET";
+  const morning = MORNING_EVENTS.includes(toast.event);
   return (
     <div key={toast.key} className="placed-toast order-notice-toast" role="status">
       <i aria-hidden="true">

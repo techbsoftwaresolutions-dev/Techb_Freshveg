@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import { useStore } from "../context/StoreContext";
 import { colors, radius, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, EmptyState, Pill } from "../components/ui";
+import { onLive } from "../realtime";
 
 const SUPPORT_PHONE = "+919003597158";
 const SUPPORT_PHONE_LABEL = "+91 90035 97158";
@@ -23,6 +24,15 @@ export default function AccountScreen({ navigation }) {
       if (!signedIn) return;
       api.get("/notifications", { limit: 1 }).then((d) => setUnread(d.unread || 0)).catch(() => {});
     }, [signedIn])
+  );
+
+  // Live: a new message bumps the badge at once.
+  useEffect(
+    () =>
+      onLive("notification", () => {
+        if (signedIn) api.get("/notifications", { limit: 1 }).then((d) => setUnread(d.unread || 0)).catch(() => {});
+      }),
+    [signedIn]
   );
 
   if (!signedIn) {

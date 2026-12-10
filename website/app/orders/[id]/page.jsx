@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import CallButton from "@/components/CallButton";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ const PAY_NAMES = { cod: "Cash on delivery", wallet: "Wallet", upi: "UPI", card:
 const payName = (method) => PAY_NAMES[method] || String(method || "").toUpperCase();
 import { payWithRazorpay } from "@/lib/razorpay";
 import EmptyState from "@/components/EmptyState";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import CancelOrderDialog from "@/components/CancelOrderDialog";
 import ReturnRequest from "@/components/ReturnRequest";
 import OrderTrackMap from "@/components/OrderTrackMap";
 import { arrivalText, stageText } from "@/lib/orderStatus";
@@ -98,11 +99,11 @@ function groupedProgress(timeline = [], currentStatus) {
 function MobileHead() {
   return (
     <div className="cat-mobile-head">
-      <Link href="/orders" aria-label="Back to my orders" className="cat-mobile-btn">
+      <BackLink href="/orders" aria-label="Back to my orders" className="cat-mobile-btn">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>
-      </Link>
+      </BackLink>
       <span className="cat-mobile-title">Order details</span>
     </div>
   );
@@ -233,15 +234,24 @@ function OrderDetail() {
     return () => { clearInterval(poller.current); document.removeEventListener("visibilitychange", onVisible); };
   }, [tracking, load]);
 
+  // Live: the store or rider moved this order on — show it now, not at the next poll.
+  useEffect(() => {
+    const onUpdate = (e) => {
+      if (String(e.detail?.id) === String(id) || e.detail?.code === tracking?.code) load();
+    };
+    window.addEventListener("hb:order-updated", onUpdate);
+    return () => window.removeEventListener("hb:order-updated", onUpdate);
+  }, [id, tracking?.code, load]);
+
   // The review prompt (components/ReviewPrompt) listens for this.
   useEffect(() => {
     if (tracking?.status === "DELIVERED") window.dispatchEvent(new Event("reviews:check"));
   }, [tracking?.status]);
 
-  async function cancel() {
+  async function cancel(reason) {
     setCancelling(true);
     try {
-      await api.post(`/orders/${id}/cancel`, { reason: "Cancelled from the website" });
+      await api.post(`/orders/${id}/cancel`, { reason });
       await load();
     } catch (err) {
       setError(err.message);
@@ -295,17 +305,7 @@ function OrderDetail() {
   return (
     <div className="wrap orders-page">
       <MobileHead />
-      <ConfirmDialog
-        open={cancelOpen}
-        title="Cancel this order?"
-        message="Your order will be cancelled and this can't be undone."
-        confirmLabel="Yes, cancel order"
-        cancelLabel="Keep order"
-        busy={cancelling}
-        busyLabel="Cancelling…"
-        onConfirm={cancel}
-        onCancel={() => setCancelOpen(false)}
-      />
+      <CancelOrderDialog open={cancelOpen} busy={cancelling} onConfirm={cancel} onClose={() => setCancelOpen(false)} />
       {tracking.status === "PAYMENT_PENDING" && order?.payment?.method === "upi" ? (
         <div className="notice warn" role="status" style={{ marginBottom: 14 }}>
           <strong>Payment pending.</strong> Your order is saved but not confirmed until it is paid.

@@ -1,11 +1,14 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../../api/client";
 import { Banner, Field, Loading, Tabs } from "../../components/ui";
 import { Affix, FormSection, Segmented, SwitchRow } from "../../components/FormKit";
 import { DEFAULT_TEMPLATE, INVOICE_TEMPLATES, RECEIPT_FONT, invoiceHtml, sampleInvoice } from "../orders/invoice";
 import { DEFAULT_POS_TEMPLATE, POS_TEMPLATES as POS_BILL_TEMPLATES, posBillHtml, posBillPage, samplePosBill } from "../pos/posBill";
 import { ALERT_SOUNDS, alertConfig, previewAlert } from "../../lib/alertSounds";
+import DeviceAlerts from "../../components/DeviceAlerts";
 // The POS bill can use its own formats or any of the online invoice templates:
 // the two thermal receipts (80mm, 58mm) first, then the 80mm counter
 // bills, the A4 invoices, and the manual A5 / A4 bills last.
@@ -52,11 +55,20 @@ const POS_TEMPLATES = {
 
 export default function General() {
   const [settings, setSettings] = useState(null);
-  const [section, setSection] = useState("company");
+  // ?section=notifications opens that tab (the bell's "Manage alerts" link).
+  const [section, setSection] = usePageState("section", () => {
+    const asked = new URLSearchParams(window.location.search).get("section");
+    return SECTIONS.some((s) => s.key === asked) ? asked : "company";
+  });
+  const location = useLocation();
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("section");
+    if (SECTIONS.some((s) => s.key === asked)) setSection(asked);
+  }, [location.search]);
   const [draft, setDraft] = useState({});
   // Settings -> Print has two sets of formats: the online-order invoice and
   // the POS (walk-in) bill. This picks which one the page is showing.
-  const [printKind, setPrintKind] = useState("pos");
+  const [printKind, setPrintKind] = usePageState("printKind", "pos");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -316,7 +328,11 @@ export default function General() {
 
         {section === "notifications" ? (
           <>
-            <FormSection step="1" title="Channels">
+            <FormSection step="1" title="New-order alerts (this device)">
+              <DeviceAlerts />
+            </FormSection>
+
+            <FormSection step="2" title="Channels">
               <div className="type-grid">
                 {["push", "sms", "email", "whatsapp"].map((channel) => {
                   const on = Boolean(draft.channels?.[channel]);
@@ -338,14 +354,14 @@ export default function General() {
               </div>
             </FormSection>
 
-            <FormSection step="2" title="Order alert sound">
+            <FormSection step="3" title="Order alert sound">
               <AlertSoundPicker
                 value={alertConfig(draft.alertSound)}
                 onChange={(alertSound) => setDraft((d) => ({ ...d, alertSound }))}
               />
             </FormSection>
 
-            <FormSection step="3" title="Abandoned cart">
+            <FormSection step="4" title="Abandoned cart">
               {nestedFlag("abandonedCart", "enabled", "Nudge customers who leave something in the cart")}
               <div className="grid cols-3">
                 <Field label="First nudge after">
@@ -362,22 +378,6 @@ export default function General() {
                     onChange={setNested("abandonedCart", "secondReminderCoupon")}
                   />
                 </Field>
-              </div>
-            </FormSection>
-
-            <FormSection step="4" title="Owner alerts">
-              <div style={{ maxWidth: 420 }}>
-                <Field label="Owner WhatsApp number (with country code)">
-                  <input
-                    type="tel"
-                    placeholder="+919003597158"
-                    value={draft.ownerWhatsApp || ""}
-                    onChange={set("ownerWhatsApp")}
-                  />
-                </Field>
-                <p className="muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
-                  Order alerts include the product list, customer phone, and payment status.
-                </p>
               </div>
             </FormSection>
 
@@ -783,7 +783,13 @@ function AlertSoundPicker({ value, onChange }) {
         </label>
         <label className="alert-sound-repeat">
           <span>Play</span>
-          <select value={value.repeat} onChange={(e) => set({ repeat: Number(e.target.value) })}>
+          <select
+            value={value.continuous ? "keep" : value.repeat}
+            onChange={(e) =>
+              set(e.target.value === "keep" ? { continuous: true } : { continuous: false, repeat: Number(e.target.value) })
+            }
+          >
+            <option value="keep">until the order is opened</option>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
                 {n === 1 ? "once" : `${n} times`}
@@ -796,7 +802,10 @@ function AlertSoundPicker({ value, onChange }) {
         </button>
       </div>
       <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-        Plays when a new order arrives. Click Save to keep it.
+        {value.continuous
+          ? "Keeps ringing until someone opens the new order in the admin. With the admin closed, the notification repeats every 30 seconds for up to 30 minutes."
+          : "Plays when a new order arrives."}{" "}
+        Click Save to keep it.
       </p>
     </div>
   );

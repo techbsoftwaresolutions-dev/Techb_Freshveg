@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import DatePicker from "../../components/DatePicker";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,15 +27,15 @@ export default function Inventory() {
   const tab = TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "stock";
   const setTab = (key) => setParams(key === "stock" ? {} : { tab: key }, { replace: true });
   const [stores, setStores] = useState([]);
-  const [store, setStore] = useState("");
+  const [store, setStore] = usePageState("store", "");
   // `tab` records which view the rows belong to. Switching tabs renders once
   // with the previous tab's rows before the new request even starts, and a
   // stock row is not an expiring row (no `batches`) — drawing one as the other
   // is what blanked the whole page.
   const [data, setData] = useState({ items: [], meta: null, tab: null });
   const requestId = useRef(0);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [adjusting, setAdjusting] = useState(null);
@@ -44,9 +45,10 @@ export default function Inventory() {
   // on "All" covers the whole category.
   // The search box: what is typed, and what has been sent to the server after a
   // short pause so it is not asked on every keystroke.
-  const [search, setSearch] = useState("");
-  const [term, setTerm] = useState("");
+  const [search, setSearch] = usePageState("search", "");
+  const [term, setTerm] = usePageState("term", "");
   useEffect(() => {
+    if (search.trim() === term) return undefined; // just opened, or come back to
     const timer = setTimeout(() => {
       setTerm(search.trim());
       setPage(1);
@@ -55,8 +57,8 @@ export default function Inventory() {
   }, [search]);
 
   const [tree, setTree] = useState([]);
-  const [category, setCategory] = useState("");
-  const [subcategory, setSubcategory] = useState("");
+  const [category, setCategory] = usePageState("category", "");
+  const [subcategory, setSubcategory] = usePageState("subcategory", "");
   const subcategories = tree.find((node) => node.id === category)?.children || [];
   const categoryFilter = subcategory || category;
 
@@ -73,7 +75,7 @@ export default function Inventory() {
       .get("/stores/public")
       .then(({ stores: list }) => {
         setStores(list);
-        if (list.length) setStore(list[0].id);
+        if (list.length) setStore((chosen) => chosen || list[0].id);
       })
       .catch((err) => setError(err.message));
   }, []);

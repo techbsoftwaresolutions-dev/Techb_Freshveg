@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -53,9 +54,9 @@ export default function Users() {
   const [minPassword, setMinPassword] = useState(8);
   const [items, setItems] = useState([]);
   const [meta, setMeta] = useState(null);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
-  const [filters, setFilters] = useState({ search: "", role: "", status: "" });
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
+  const [filters, setFilters] = usePageState("filters", { search: "", role: "", status: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deleted, setDeleted] = useState("");

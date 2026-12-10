@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { api, uploadImage } from "../api/client";
 import { colors, clockTime, deliverTo, formatAddress, payInfo, radius, rupees, spacing, type } from "../theme";
+import { stopRinging } from "../ringer";
 import QrScanModal from "../components/QrScanModal";
 import PhotoCaptureModal from "../components/PhotoCaptureModal";
 import UpiQrModal from "../components/UpiQrModal";
@@ -110,6 +111,9 @@ export default function DeliveryScreen({ route, navigation }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // This delivery is open: its alert stops ringing.
+  useEffect(() => stopRinging(orderId), [orderId]);
 
   // While the store is still preparing it, check back so the "Start" button
   // appears the moment the order is ready.

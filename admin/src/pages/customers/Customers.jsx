@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -14,14 +15,14 @@ export default function Customers() {
   const { can } = useAuth();
   const canManage = can("customers.manage");
 
-  const [filters, setFilters] = useState({ search: "", status: "", activeWithin: "", page: 1 });
+  const [filters, setFilters] = usePageState("filters", { search: "", status: "", activeWithin: "", page: 1 });
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(null);
 
   // Typing in the search box waits 250 ms before asking the server; the 20-row page then comes
   // from the shared cache, and the previous page stays visible while the next one loads.
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = usePageState("searchTerm", "");
   useEffect(() => {
     const timer = setTimeout(() => setSearchTerm(filters.search), filters.search ? 250 : 0);
     return () => clearTimeout(timer);
@@ -203,7 +204,7 @@ export function CustomerEditPage() {
       backLabel="Customers"
       load={async (id) => (id ? (await api.get(`/customers/${id}`)).customer : null)}
       render={(customer, back) => (
-        <EditCustomerModal customer={customer} onClose={() => back()} onSaved={() => back("/customers")} />
+        <EditCustomerModal customer={customer} onClose={() => back()} onSaved={() => back()} />
       )}
     />
   );
@@ -212,7 +213,7 @@ export function CustomerEditPage() {
 function CustomerDrawer({ id, canManage, onClose, onChanged }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState("orders");
+  const [tab, setTab] = usePageState("tab", "orders");
   const [adjusting, setAdjusting] = useState(null);
   const [deletingCustomer, setDeletingCustomer] = useState(false);
   const [error, setError] = useState("");
@@ -319,7 +320,7 @@ function CustomerDrawer({ id, canManage, onClose, onChanged }) {
               label: "Order",
               render: (row) => (
                 <div className="stack">
-                  <Link to={`/orders/${row.id}`} className="mono" onClick={onClose}>{row.code}</Link>
+                  <Link to={`/orders/${row.id}`} className="mono">{row.code}</Link>
                   <span className="row-sub">{when(row.placedAt)}</span>
                 </div>
               ),

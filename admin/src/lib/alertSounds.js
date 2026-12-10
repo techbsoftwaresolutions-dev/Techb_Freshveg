@@ -13,13 +13,15 @@ export const ALERT_SOUNDS = [
   { id: "marimba", label: "Marimba", note: "Soft and pleasant" },
 ];
 
-export const DEFAULT_ALERT = { sound: "bell", volume: 100, repeat: 3 };
+// continuous: keep ringing until the order is opened (the default); otherwise
+// the sound plays `repeat` times.
+export const DEFAULT_ALERT = { sound: "bell", volume: 100, repeat: 3, continuous: true };
 
 export function alertConfig(raw) {
   const sound = ALERT_SOUNDS.some((s) => s.id === raw?.sound) ? raw.sound : DEFAULT_ALERT.sound;
   const volume = Math.min(100, Math.max(10, Number(raw?.volume) || DEFAULT_ALERT.volume));
   const repeat = Math.min(5, Math.max(1, Math.round(Number(raw?.repeat) || DEFAULT_ALERT.repeat)));
-  return { sound, volume, repeat };
+  return { sound, volume, repeat, continuous: raw?.continuous !== false };
 }
 
 // One tone: `voices` are [wave, level] mixed together.
@@ -127,6 +129,7 @@ export function playAlert(ctx, config) {
   const ring = RINGS[sound] || RINGS.bell;
   let t = ctx.currentTime + 0.02;
   for (let round = 0; round < repeat; round += 1) t += ring(ctx, master, t) + 0.05;
+  return t - ctx.currentTime; // how long it plays, in seconds
 }
 
 let shared = null;

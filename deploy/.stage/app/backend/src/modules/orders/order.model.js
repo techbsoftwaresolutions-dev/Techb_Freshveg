@@ -272,6 +272,12 @@ const orderSchema = new mongoose.Schema(
     posReprints: { type: Number, default: 0 },
 
     placedAt: { type: Date, default: Date.now, index: true },
+
+    // New-order alert (orderAlerts.js): since when it has been ringing (null =
+    // someone has opened it), and when it was last pushed again.
+    alertSince: { type: Date, index: { sparse: true } },
+    alertPushedAt: Date,
+    alertPhoneAt: Date,
   },
   baseOptions
 );

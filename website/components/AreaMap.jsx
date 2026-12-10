@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { loadLeaflet, OSM_TILES } from "@/lib/leaflet";
+import { loadLeaflet, addStreets } from "@/lib/leaflet";
 import { HOSUR } from "@/lib/area-geo";
 
 // The address form's big map: every delivery area of the pincode marked by
@@ -47,7 +47,7 @@ export default function AreaMap({ centres = {}, selected = "", radius = 1500, ra
       .then((L) => {
         if (cancelled || !box.current || map.current) return;
         map.current = L.map(box.current, { zoomControl: true, scrollWheelZoom: false }).setView(HOSUR, 13);
-        L.tileLayer(OSM_TILES, { maxZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map.current);
+        addStreets(L, map.current);
         layer.current = L.layerGroup().addTo(map.current);
         map.current.on("click", (e) => onPinRef.current?.([e.latlng.lat, e.latlng.lng]));
         setReady(true);

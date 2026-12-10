@@ -1190,7 +1190,6 @@ textarea { min-height: 76px; resize: vertical; }
 .next-step-go { padding-inline: 18px; }
 .next-step-wa { display: inline-flex; align-items: center; gap: 6px; }
 .next-step-wa svg { color: #25d366; }
-.next-step .btn.next-step-wa.sent { color: var(--ok); border-color: currentColor; }
 .next-step-sep { width: 1px; height: 22px; background: var(--border); margin: 0; }
 .next-step .btn.next-step-exit { padding-inline: 10px; }
 .next-step .btn.next-step-exit { color: var(--danger); }
@@ -3729,3 +3728,138 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 .stock-clear-link:disabled { opacity: 0.5; cursor: wait; }
 /* Store → area Location box: text that isn't a location yet */
 .pin-area-fee input.point-bad { color: var(--danger); text-decoration: underline wavy var(--danger); text-underline-offset: 3px; }
+
+/* ---- "Never miss an order" alert card (components/NotificationBell.jsx) ---- */
+.alert-card {
+  position: fixed; right: 24px; bottom: 24px; z-index: 1000; width: min(380px, calc(100vw - 32px));
+  padding: 20px 20px 16px; border-radius: 18px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(16, 18, 24, .18), 0 2px 6px rgba(16, 18, 24, .06);
+  animation: alert-card-in .32s cubic-bezier(.2, .9, .3, 1.1);
+}
+@keyframes alert-card-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.alert-card-close {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 30px; height: 30px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.alert-card-close:hover { background: var(--surface-2); color: var(--text); }
+.alert-card-head { display: flex; align-items: center; gap: 12px; padding-right: 28px; }
+.alert-card-head strong { display: block; font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; }
+.alert-card-sub { display: block; margin-top: 1px; font-size: 12.5px; color: var(--text-muted); }
+.alert-card-icon {
+  position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px;
+  background: var(--ok-soft); color: var(--ok);
+}
+.alert-card-icon svg { animation: alert-card-ring 2.4s ease-in-out 0.6s infinite; transform-origin: 50% 15%; }
+.alert-card-icon i {
+  position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--danger); box-shadow: 0 0 0 2px var(--ok-soft);
+}
+@keyframes alert-card-ring { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 82% { transform: rotate(-12deg); } 89% { transform: rotate(8deg); } 95% { transform: rotate(-4deg); } }
+.alert-card-desc { margin: 14px 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--text-muted); }
+.alert-card-points, .alert-card-steps { display: grid; gap: 7px; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; color: var(--text); }
+.alert-card-points { list-style: none; }
+.alert-card-points li { position: relative; padding-left: 24px; }
+.alert-card-points li::before {
+  content: ""; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 11px no-repeat;
+}
+.alert-card-steps { padding-left: 32px; }
+.alert-card-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.alert-card-actions .btn { height: 38px; padding: 0 16px; font-weight: 600; }
+@media (max-width: 640px) { .alert-card { left: 12px; right: 12px; bottom: 12px; width: auto; } }
+@media (prefers-reduced-motion: reduce) { .alert-card, .alert-card-icon svg { animation: none; } }
+
+/* ---- Bell: alerts on/off row ---- */
+.notif-push-on { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.notif-push-on .notif-text { flex: 1; min-width: 0; }
+.notif-push-actions { display: flex; gap: 2px; flex: none; }
+
+/* ---- Settings → Notifications → New-order alerts (components/DeviceAlerts.jsx) ---- */
+.dev-alerts { display: grid; gap: 14px; }
+.dev-alerts-main {
+  display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--surface-2);
+}
+.dev-alerts-main.on { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); background: var(--ok-soft); }
+.dev-alerts-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; background: var(--surface); color: var(--text-muted); border: 1px solid var(--border); }
+.dev-alerts-main.on .dev-alerts-icon { color: var(--ok); border-color: transparent; }
+.dev-alerts-copy { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.dev-alerts-copy strong { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14.5px; }
+.dev-alerts-copy > span { font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.dev-alerts-pill {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--surface); color: var(--text-muted); border: 1px solid var(--border);
+}
+.dev-alerts-pill.on { background: var(--ok); color: #fff; border-color: transparent; }
+.dev-alerts-pill.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.dev-alerts-switch { flex: none; display: flex; align-items: center; }
+.dev-alerts-row { display: flex; gap: 8px; }
+.dev-alerts-note { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+.dev-alerts-note.ok { background: var(--ok-soft); color: var(--ok); }
+.dev-alerts-note.error { background: var(--danger-soft); color: var(--danger); }
+.dev-alerts-list { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.dev-alerts-list-head {
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); background: var(--surface-2); border-bottom: 1px solid var(--border);
+}
+.dev-alerts-list-head span { padding: 0 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); font-size: 11px; }
+.dev-alerts-device { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.dev-alerts-device + .dev-alerts-device { border-top: 1px solid var(--border); }
+.dev-alerts-device > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dev-alerts-device strong { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.dev-alerts-device span:not(.dev-alerts-pill) { font-size: 12px; color: var(--text-muted); }
+.dev-alerts-empty { margin: 0; padding: 14px 16px; font-size: 13px; color: var(--text-muted); }
+
+/* ---- "Order sound is paused" (components/NotificationBell.jsx) ---- */
+.sound-unlock {
+  position: fixed; left: 50%; bottom: 20px; z-index: 1001; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 18px 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border)); border-radius: 999px; cursor: pointer; font: inherit; text-align: left;
+  background: var(--warn-soft); color: var(--text); box-shadow: 0 12px 32px rgba(16, 18, 24, .16); animation: alert-card-in .3s ease-out;
+}
+.sound-unlock > span:first-child { font-size: 20px; }
+.sound-unlock strong { display: block; font-size: 13.5px; }
+.sound-unlock small { display: block; font-size: 12px; color: var(--text-muted); }
+.sound-unlock:hover { filter: brightness(.98); }
+
+/* New orders nobody has opened yet: stays up, ringing, until one is opened. */
+.order-ring {
+  position: fixed; top: 76px; right: 20px; z-index: 1002; width: min(340px, calc(100vw - 24px)); padding: 12px;
+  display: grid; gap: 8px; border-radius: 16px; background: var(--surface); color: var(--text);
+  border: 2px solid var(--accent); box-shadow: 0 18px 44px rgba(16, 18, 24, .28); animation: notif-in .25s ease-out;
+}
+.order-ring-head { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.order-ring-head svg { animation: order-ring-shake 1s ease-in-out infinite; }
+.order-ring-head span { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.order-ring button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; width: 100%;
+  border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; text-align: left; cursor: pointer;
+}
+.order-ring button:hover { filter: brightness(1.05); }
+.order-ring button small { display: block; font-size: 12px; opacity: .9; }
+.order-ring p { margin: 0; font-size: 12.5px; color: var(--text-muted); text-align: center; }
+@keyframes order-ring-shake { 0%, 60%, 100% { transform: none; } 10%, 30% { transform: rotate(-16deg); } 20%, 40% { transform: rotate(16deg); } }
+@media (prefers-reduced-motion: reduce) { .order-ring-head svg { animation: none; } }
+
+/* Orders nobody has opened yet. */
+.orders-unread {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 12px; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border)); border-radius: 12px; background: var(--warn-soft); color: var(--text);
+}
+.orders-unread .spacer { flex: 1; }
+.products-page.orders-page table.data tbody tr.order-unopened { background: var(--warn-soft); }
+.products-page.orders-page table.data tbody tr.order-unopened:hover { background: color-mix(in srgb, var(--warn) 16%, var(--warn-soft)); }
+.orders-page table.data tbody tr.order-unopened > td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+.order-new-tag {
+  display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; vertical-align: middle;
+  background: var(--danger); color: #fff; font-family: inherit; font-size: 10px; font-weight: 800; letter-spacing: .05em;
+}
+
+/* Why an order was cancelled: on the order, and under its status in the list. */
+.order-cancel-note {
+  display: grid; gap: 2px; margin-bottom: 12px; padding: 12px 16px; border-radius: 12px; overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border)); border-left: 4px solid var(--danger); background: var(--surface); color: var(--text);
+}
+.order-cancel-note strong { color: var(--danger); }
+.order-cancel-note small { color: var(--text-muted); }
+.order-cancel-why { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

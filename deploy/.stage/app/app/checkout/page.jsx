@@ -72,7 +72,7 @@ function CheckoutInner() {
       }
       await Promise.all([cart.refresh(), refreshUser()]).catch(() => {});
       if (paid) {
-        router.push(`/orders/${orderId}?placed=1&paid=1`);
+        router.replace(`/orders/${orderId}?placed=1&paid=1`);
         return;
       }
       setPlacing(false);
@@ -100,7 +100,7 @@ function CheckoutInner() {
       frozenSummary.current = null;
       if (!paid) return backToCart(id);
       await Promise.all([cart.refresh(), refreshUser()]).catch(() => {});
-      router.push(`/orders/${id}?placed=1&paid=1`);
+      router.replace(`/orders/${id}?placed=1&paid=1`);
     },
     [cart, refreshUser, router, qrOrderId, setQrOrderId, backToCart]
   );
@@ -263,11 +263,11 @@ function CheckoutInner() {
         } catch {
           paid = false;
         }
-        if (paid) router.push(`/orders/${order.id}?placed=1&paid=1`);
+        if (paid) router.replace(`/orders/${order.id}?placed=1&paid=1`);
         else await backToCart(order.id);
         return;
       }
-      router.push(`/orders/${order.id}?placed=1`);
+      router.replace(`/orders/${order.id}?placed=1`);
     } catch (err) {
       setError(err.message);
       setPlacing(false);

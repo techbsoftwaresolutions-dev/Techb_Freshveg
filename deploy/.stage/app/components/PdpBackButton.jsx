@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 export default function PdpBackButton({ fallback = "/" }) {
   const router = useRouter();
   const back = () => {
-    if (typeof window !== "undefined" && window.history.length > 1) router.back();
+    // canGoBack counts only our own pages, so this never leaves the shop.
+    if (window.navigation ? window.navigation.canGoBack : window.history.length > 1) router.back();
     else router.push(fallback);
   };
   return (

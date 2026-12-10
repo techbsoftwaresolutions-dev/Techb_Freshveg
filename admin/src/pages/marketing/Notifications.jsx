@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -57,7 +58,7 @@ const AUDIENCE_LABEL = {
 };
 
 export default function Notifications() {
-  const [tab, setTab] = useState("templates");
+  const [tab, setTab] = usePageState("tab", "templates");
 
   return (
     <div className="page products-page notifications-page">
@@ -93,9 +94,9 @@ function Templates() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
-  const [who, setWho] = useState("");
-  const [state, setState] = useState("");
+  const [query, setQuery] = usePageState("query", "");
+  const [who, setWho] = usePageState("who", "");
+  const [state, setState] = usePageState("state", "");
   const navigate = useNavigate();
   const openTemplate = (template) =>
     navigate(
@@ -734,7 +735,7 @@ function fill(text, context) {
 
 function DeliveryLog() {
   const [data, setData] = useState({ items: [], meta: null });
-  const [filters, setFilters] = useState({ event: "", page: 1 });
+  const [filters, setFilters] = usePageState("filters", { event: "", page: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [events, setEvents] = useState([]);

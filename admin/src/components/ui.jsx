@@ -164,7 +164,7 @@ function ModalAsPage({ title, onClose, children, footer, backLabel, pageError, p
       <div className="page form-page">
         <div className="form-page-head">
           <button type="button" className="btn ghost sm form-page-back" onClick={onClose}>
-            ← {backLabel}
+            ← Back
           </button>
           <h1>{title}</h1>
         </div>
@@ -766,7 +766,7 @@ function rowText(row, columns) {
 // `search` (default on): a box above the table that filters its rows by
 // anything in them. Pages whose list is searched on the server pass
 // search={false} and keep their own box.
-export function Table({ columns: allColumns, rows, empty, onRowClick, keyOf, title, onReorder, search = true }) {
+export function Table({ columns: allColumns, rows, empty, onRowClick, rowClass, keyOf, title, onReorder, search = true }) {
   const [hidden, setHidden] = useHiddenColumns(title);
   const [query, setQuery] = useState("");
   // Columns the user unticked are left out of the table and of downloads.
@@ -859,7 +859,7 @@ export function Table({ columns: allColumns, rows, empty, onRowClick, keyOf, tit
               key={keyOf ? keyOf(row) : row.id || index}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               style={onRowClick ? { cursor: "pointer" } : undefined}
-              className={[drag.from === index ? "dragging" : "", drag.over === index && drag.from !== index ? "drop-target" : ""].filter(Boolean).join(" ") || undefined}
+              className={[rowClass?.(row) || "", drag.from === index ? "dragging" : "", drag.over === index && drag.from !== index ? "drop-target" : ""].filter(Boolean).join(" ") || undefined}
               draggable={canDrag || undefined}
               onDragStart={canDrag ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(index)); setDrag({ from: index, over: index }); } : undefined}
               onDragOver={canDrag ? (e) => { e.preventDefault(); if (drag.over !== index) setDrag((d) => ({ ...d, over: index })); } : undefined}

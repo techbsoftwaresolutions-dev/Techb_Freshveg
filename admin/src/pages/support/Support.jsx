@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -22,10 +23,10 @@ export default function Support() {
   const { can, user } = useAuth();
   const canManage = can("customers.manage");
 
-  const [tab, setTab] = useState("open");
+  const [tab, setTab] = usePageState("tab", "open");
   const [data, setData] = useState({ items: [], meta: null, counts: {} });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const navigate = useNavigate();

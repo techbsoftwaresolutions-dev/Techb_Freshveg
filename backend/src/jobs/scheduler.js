@@ -89,6 +89,9 @@ function start() {
   purge.unref?.();
   timers.push(purge);
 
+  // New orders nobody has opened yet are pushed again every half minute.
+  require("../modules/orders/orderAlerts").startRepeating();
+
   console.log(`[jobs] ${JOBS.length} scheduled rules running`);
 }
 
@@ -98,6 +101,7 @@ function stop() {
     clearInterval(timer);
   }
   timers.length = 0;
+  require("../modules/orders/orderAlerts").stopRepeating();
 }
 
 /** Runs one job immediately — used by the admin's "run now" button and tests. */

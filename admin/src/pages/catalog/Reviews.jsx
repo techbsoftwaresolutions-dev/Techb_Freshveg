@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
@@ -281,12 +282,12 @@ export default function Reviews() {
   const { can } = useAuth();
   const canModerate = can("catalog.manage");
 
-  const [status, setStatus] = useState("pending");
-  const [rating, setRating] = useState("");
+  const [status, setStatus] = usePageState("status", "pending");
+  const [rating, setRating] = usePageState("rating", "");
   const [data, setData] = useState({ items: [], meta: null });
   const [counts, setCounts] = useState({});
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(PAGE_LIMIT);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", PAGE_LIMIT);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");

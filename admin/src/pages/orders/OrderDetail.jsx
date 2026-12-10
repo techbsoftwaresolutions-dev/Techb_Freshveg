@@ -1,3 +1,4 @@
+import { useGoBack } from "../../lib/pageState";
 import DatePicker from "../../components/DatePicker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -6,11 +7,11 @@ import { useAuth } from "../../context/AuthContext";
 import { Banner, Card, Empty, Field, Loading, Modal, Pill, payStatus, rupees, useConfirm, when } from "../../components/ui";
 import SelectMenu from "../../components/SelectMenu";
 import { toast } from "../../components/toast";
-import { Avatar, statusTone } from "./Orders";
+import { Avatar, POS_DELIVERED_BY, statusTone } from "./Orders";
 import {
   buildInvoice,
   downloadInvoiceFile,
-  invoiceText,
+  invoicePdfBlob,
   loadInvoiceSetup,
   printInvoice,
   whatsappUrl,
@@ -20,10 +21,18 @@ import {
 const LIVE_CLOSED = ["DELIVERED", "CANCELLED", "REJECTED", "REFUNDED"];
 const LIVE_RIDING = ["ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED"];
 
+const blobBase64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(new Error("The bill could not be read"));
+    reader.readAsDataURL(blob);
+  });
+
 export default function OrderDetail() {
   const [, confirmDialog] = useConfirm();
   const { id } = useParams();
-  const navigate = useNavigate();
+  const goBack = useGoBack("/orders");
   const { can } = useAuth();
 
   const [order, setOrder] = useState(null);
@@ -42,7 +51,6 @@ export default function OrderDetail() {
   // Items ticked for "Deliver later", and the popup that asks for the date.
   const [picked, setPicked] = useState([]);
   const [delaying, setDelaying] = useState(false);
-  const [ownerNotified, setOwnerNotified] = useState(false);
   const [deliveryTimes, setDeliveryTimes] = useState([]);
 
   const load = useCallback(async () => {
@@ -117,20 +125,6 @@ export default function OrderDetail() {
   }
 
 
-
-  async function notifyOwner() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.post(`/orders/${id}/notify-owner`);
-      setOwnerNotified(true);
-      setTimeout(() => setOwnerNotified(false), 3000);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function openAssign() {
     setAssigning(true);
@@ -242,17 +236,36 @@ export default function OrderDetail() {
     }
   }
 
-  async function shareWhatsapp() {
+  // Sends the customer their bill on WhatsApp: one line, with the PDF. The
+  // server sends it by itself when the shop's WhatsApp Business account is
+  // connected. The button never leaves this page; `manual` (Share → WhatsApp)
+  // opens the customer's chat instead, with the message ready to send.
+  async function whatsappBill({ manual = false } = {}) {
     // Open the tab first (synchronously) so the browser doesn't block it as a popup.
-    const tab = window.open("", "_blank");
+    const tab = manual ? window.open("", "_blank") : null;
+    setBusy(true);
+    setError("");
     try {
-      const inv = await currentInvoice();
-      const url = whatsappUrl(order.customerSnapshot?.phone, invoiceText(inv));
-      if (tab) tab.location.href = url;
-      else window.location.href = url;
+      const pdf = await blobBase64(await invoicePdfBlob(await currentInvoice()));
+      const res = await api.post(`/orders/${id}/whatsapp-bill`, { pdf, manual });
+      if (manual) {
+        const url = whatsappUrl(res.phone, res.text);
+        if (tab) tab.location.href = url;
+        else window.location.href = url;
+      } else if (res.sent) {
+        toast(`Bill sent to the customer on WhatsApp (${res.phone})`);
+      } else {
+        setError(
+          res.reason
+            ? `WhatsApp did not send the bill: ${res.reason}`
+            : "The bill was not sent: the shop's WhatsApp Business account is not connected yet. To send it yourself, use Share → WhatsApp."
+        );
+      }
     } catch (err) {
       tab?.close();
-      setError(err.message);
+      setError(`Could not send the bill: ${err.message}`);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -266,7 +279,7 @@ export default function OrderDetail() {
             hint="It may have been deleted. Refunds stay under Payments → Refunds."
           />
           <div style={{ textAlign: "center", paddingBottom: 20 }}>
-            <button className="btn primary" onClick={() => navigate("/orders")}>Back to orders</button>
+            <button className="btn primary" onClick={goBack}>Back</button>
           </div>
         </Card>
       </div>
@@ -280,6 +293,8 @@ export default function OrderDetail() {
     (a) => a.kind !== "danger" && (a.status !== "ASSIGNED_TO_DELIVERY" || can("orders.assign"))
   );
   const exits = actions.filter((a) => a.kind === "danger");
+  // A counter (POS) bill is handed over in the shop: nothing to track, no rider.
+  const isPos = order.source === "pos";
 
   // Items can be moved to a later delivery only until the order goes out: once it is
   // delivered (or closed) everything on it has already reached the customer.
@@ -319,10 +334,25 @@ export default function OrderDetail() {
           }}
         />
       ) : null}
+      {order.cancellation?.reason ? (
+        <div className="order-cancel-note" role="note">
+          <strong>
+            {order.cancellation.byRole === "customer"
+              ? "Cancelled by the customer"
+              : order.status === "REJECTED"
+                ? "Rejected by the store"
+                : order.cancellation.byRole === "system"
+                  ? "Cancelled automatically"
+                  : "Cancelled by the store"}
+          </strong>
+          <span>Reason: {order.cancellation.reason}</span>
+          {order.cancellation.at ? <small>{when(order.cancellation.at)}</small> : null}
+        </div>
+      ) : null}
       <div className="page-head order-head">
         <div>
-          <button type="button" className="form-page-back order-back" onClick={() => navigate("/orders")}>
-            ← All orders
+          <button type="button" className="form-page-back order-back" onClick={goBack}>
+            ← Back
           </button>
           <h1 className="mono">{order.code}</h1>
           <p>
@@ -347,7 +377,7 @@ export default function OrderDetail() {
             icon={<IconShare />}
             items={[
               { label: "Copy link", onClick: shareLink },
-              { label: "WhatsApp", onClick: shareWhatsapp },
+              { label: "WhatsApp", onClick: () => whatsappBill({ manual: true }) },
             ]}
           />
           <button className="btn" onClick={printOrderInvoice}>
@@ -383,16 +413,16 @@ export default function OrderDetail() {
         </div>
         <div className="order-sum-tile">
           <span className="order-sum-label">Delivery</span>
-          <strong>{order.delivery?.partnerName || "Not assigned"}</strong>
+          <strong>{order.delivery?.partnerName || (isPos ? POS_DELIVERED_BY : "Not assigned")}</strong>
           <span className="order-sum-foot">
-            {order.delivery?.partnerName ? order.delivery.partnerPhone : "Waiting for a partner"}
+            {order.delivery?.partnerName ? order.delivery.partnerPhone : isPos ? "Handed over at the counter" : "Waiting for a partner"}
           </span>
         </div>
       </div>
 
       {/* Where the order is on its way from "placed" to "delivered", at a
           glance — the same steps the customer sees on their tracker. */}
-      <StageTracker timeline={timeline} status={order.status} statuses={statuses} />
+      {isPos ? null : <StageTracker timeline={timeline} status={order.status} statuses={statuses} />}
 
       {can("orders.manage") && (forward.length || exits.length) ? (
         <div className="next-step">
@@ -432,13 +462,13 @@ export default function OrderDetail() {
             ))}
             <button
               type="button"
-              className={`btn secondary next-step-wa${ownerNotified ? " sent" : ""}`}
+              className="btn secondary next-step-wa"
               disabled={busy}
-              onClick={notifyOwner}
-              title="Send (or resend) the owner a WhatsApp alert for this order's current status"
+              onClick={() => whatsappBill()}
+              title="Send this order's bill (PDF) to the customer on WhatsApp"
             >
               <svg viewBox="0 0 32 32" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M16.02 3.2A12.65 12.65 0 0 0 5.12 22.27L3.4 28.6l6.48-1.7a12.63 12.63 0 1 0 6.14-23.7Zm0 22.96c-1.91 0-3.78-.51-5.42-1.48l-.39-.23-3.85 1.01 1.03-3.75-.25-.4a10.26 10.26 0 1 1 8.88 4.85Zm5.63-7.69c-.31-.16-1.82-.9-2.1-1-.29-.1-.5-.15-.71.16-.21.32-.8 1-.98 1.21-.18.21-.36.24-.67.08-.31-.16-1.31-.48-2.5-1.52-.92-.82-1.54-1.83-1.72-2.14-.18-.32-.02-.49.14-.65.14-.14.31-.36.47-.53.16-.18.21-.31.31-.52.11-.21.06-.4-.03-.56-.08-.16-.71-1.71-.97-2.34-.25-.61-.51-.53-.7-.54h-.6c-.21 0-.55.08-.84.4-.29.32-1.1 1.06-1.1 2.59s1.12 3 1.28 3.21c.15.21 2.2 3.36 5.33 4.71.75.32 1.33.51 1.78.65.75.24 1.43.21 1.97.13.6-.09 1.82-.74 2.08-1.45.25-.71.25-1.32.18-1.45-.08-.13-.29-.21-.6-.37Z" /></svg>
-              {ownerNotified ? "Owner alerted ✓" : "WhatsApp owner"}
+              WhatsApp bill
             </button>
             {exits.length ? <span className="next-step-sep" aria-hidden="true" /> : null}
             {exits.map((action) => (
@@ -653,7 +683,7 @@ export default function OrderDetail() {
         </div>
 
         <div style={{ display: "grid", gap: 14 }}>
-          <Card
+          {isPos ? null : <Card
             className="track-card"
             title={
               <h2 className="track-title">
@@ -663,7 +693,7 @@ export default function OrderDetail() {
             }
           >
             <TrackingSteps timeline={timeline} status={order.status} />
-          </Card>
+          </Card>}
 
           <Card title="Customer">
             {/* Who to call and deliver to: the name and number saved on the
@@ -716,6 +746,14 @@ export default function OrderDetail() {
                 {order.delivery.partnerPhone ? (
                   <a className="btn sm person-call" href={`tel:${order.delivery.partnerPhone}`}>Call</a>
                 ) : null}
+              </div>
+            ) : isPos ? (
+              <div className="person-cell person-big">
+                <Avatar name={POS_DELIVERED_BY} size={44} />
+                <div className="stack">
+                  <strong>{POS_DELIVERED_BY}</strong>
+                  <span className="muted">Handed over at the counter</span>
+                </div>
               </div>
             ) : (
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>

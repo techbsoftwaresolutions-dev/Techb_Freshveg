@@ -1,3 +1,4 @@
+import { usePageState } from "../lib/pageState";
 import DatePicker from "../components/DatePicker";
 import Select from "../components/Select";
 import { useEffect, useState } from "react";
@@ -50,10 +51,10 @@ export default function Offers() {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [meta, setMeta] = useState(null);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
+  const [status, setStatus] = usePageState("status", "");
+  const [kind, setKind] = usePageState("kind", "");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");

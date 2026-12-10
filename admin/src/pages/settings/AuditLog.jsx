@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
@@ -81,8 +82,8 @@ function dayTime(value) {
 
 export default function AuditLog() {
   const [data, setData] = useState({ items: [], meta: null });
-  const [filters, setFilters] = useState({ search: "", entity: "", action: "", page: 1 });
-  const [range, setRange] = useState(defaultRange);
+  const [filters, setFilters] = usePageState("filters", { search: "", entity: "", action: "", page: 1 });
+  const [range, setRange] = usePageState("range", defaultRange);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [detail, setDetail] = useState(null);

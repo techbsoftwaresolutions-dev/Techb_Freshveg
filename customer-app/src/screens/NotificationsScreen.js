@@ -1,8 +1,9 @@
-import React, { useCallback, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import React, { useCallback, useEffect, useState } from "react";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Switch, View } from "react-native";
 import { Text } from "../components/AppText";
 import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../api/client";
+import { keepRinging, setKeepRinging } from "../ringer";
 import { useAuth } from "../context/AuthContext";
 import { colors, radius, spacing, type } from "../theme";
 import { Button, EmptyState, Loading, Notice } from "../components/ui";
@@ -24,6 +25,10 @@ export default function NotificationsScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [keep, setKeep] = useState(true);
+  useEffect(() => {
+    keepRinging().then(setKeep);
+  }, []);
 
   const load = useCallback(async () => {
     if (!signedIn) {
@@ -98,6 +103,17 @@ export default function NotificationsScreen({ navigation }) {
       ListHeaderComponent={
         <View>
           {error ? <Notice tone="error">{error}</Notice> : null}
+          <View style={styles.headRow}>
+            <Text style={[type.small, { flex: 1 }]}>Keep ringing until I open the order</Text>
+            <Switch
+              value={keep}
+              onValueChange={(on) => {
+                setKeep(on);
+                setKeepRinging(on);
+              }}
+              trackColor={{ true: colors.primary }}
+            />
+          </View>
           {unread > 0 ? (
             <View style={styles.headRow}>
               <Text style={type.small}>{unread} unread</Text>

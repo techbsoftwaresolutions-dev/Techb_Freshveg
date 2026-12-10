@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import AreaRadiusMap from "../../components/AreaRadiusMap";
 import { useEffect, useRef, useState } from "react";
@@ -31,8 +32,8 @@ export default function Stores() {
 
   const [items, setItems] = useState([]);
   const [meta, setMeta] = useState(null);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [deleted, setDeleted] = useState("");

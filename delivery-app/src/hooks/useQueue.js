@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../api/client";
+import { onLive, startRealtime } from "../realtime";
 
 // The rider's live runs, the orders still being prepared for them, and today's
 // numbers. Refetches when the screen comes forward and every 10 s while open,
@@ -35,6 +36,12 @@ export default function useQueue() {
       return () => clearInterval(timer);
     }, [load])
   );
+
+  // Live: refresh the moment an order is placed, assigned or moved on.
+  useEffect(() => {
+    startRealtime();
+    return onLive(() => load());
+  }, [load]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);

@@ -8,8 +8,14 @@
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="theme-color" content="#0f4a23" />
-    <script type="module" crossorigin src="/assets/index-CMpJfJeN.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-DElWqDtc.css">
+    <!-- Installable on phones: needed for new-order alerts on iPhone (iOS 16.4+, Add to Home Screen). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="HB Admin" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <script type="module" crossorigin src="/assets/index-swMElGH4.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dkl9pFNQ.css">
   </head>
   <body>
     <div id="root"></div>

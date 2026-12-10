@@ -119,7 +119,14 @@ router.get(
       // Orders currently sitting open — not yet delivered, and not dropped.
       // A live queue size, not a per-day count.
       Order.countDocuments({
-        status: { $nin: ["DELIVERED", "CANCELLED", "REJECTED"] },
+        // The same statuses as PENDING_ORDER_STATUSES in the admin's Dashboard.jsx,
+        // so the number matches the list it opens (refunds and returns are not pending).
+        status: {
+          $in: [
+            "ORDER_PLACED", "PAYMENT_PENDING", "ORDER_CONFIRMED", "ORDER_ACCEPTED", "PICKING", "PACKING",
+            "READY_FOR_PICKUP", "ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED",
+          ],
+        },
         ...storeFilter,
       }),
       // Totals for the header tiles: one cheap count each instead of three list calls.

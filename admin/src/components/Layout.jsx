@@ -1,3 +1,4 @@
+import { useScrollMemory } from "../lib/pageState";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -81,7 +82,7 @@ const NAV = [
       {
         to: "/orders",
         label: "All Orders",
-        badge: "pending",
+        badge: "unopened",
         permission: "orders.view",
         icon: IconOrders,
       },
@@ -298,10 +299,11 @@ function useCollapsedGroups() {
 function useNavBadges(can) {
   // Shown from memory at once, refreshed in the background each minute while the tab is
   // visible; the notification bell asks for the same support count, which is shared.
+  const alerts = useApi("/orders/alerts", undefined, { refreshMs: 30000, enabled: can("orders.view") }).data;
   const dash = useApi("/reports/dashboard", undefined, { refreshMs: 60000, enabled: can("reports.view") }).data;
   const tix = useApi("/support", { open: "true", limit: 1 }, { refreshMs: 60000, enabled: can("customers.view") }).data;
   return {
-    pending: dash?.lifetime?.pendingOrders || 0,
+    unopened: alerts?.unopened || 0, // highlighted in the orders list
     lowStock: dash?.lowStockCount || 0,
     tickets: tix?.meta?.total || 0,
   };
@@ -322,6 +324,7 @@ export default function Layout() {
   const [theme, setTheme] = useTheme();
   const [collapsedGroups, toggleGroup, expandGroup] = useCollapsedGroups();
   const location = useLocation();
+  useScrollMemory();
   const navigate = useNavigate();
   const now = useClock();
   const badges = useNavBadges(can);
@@ -425,7 +428,7 @@ export default function Layout() {
                   {ItemIcon ? <ItemIcon className="nav-item-icon" /> : null}
                   <span className="nav-item-label">{item.label}</span>
                   {item.badge && badges[item.badge] > 0 ? (
-                    <span className={`nav-badge ${item.badge === "pending" ? "amber" : item.badge === "lowStock" ? "red" : "blue"}`}>
+                    <span className={`nav-badge ${item.badge === "unopened" ? "amber" : item.badge === "lowStock" ? "red" : "blue"}`}>
                       {badges[item.badge] > 99 ? "99+" : badges[item.badge]}
                     </span>
                   ) : null}

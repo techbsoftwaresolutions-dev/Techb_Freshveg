@@ -15,6 +15,7 @@ const Order = require("./order.model");
 const User = require("../auth/user.model");
 const Store = require("../stores/store.model");
 const orderService = require("./order.service");
+const orderAlerts = require("./orderAlerts");
 const { nextSequence } = require("../../core/sequence");
 const deliveryTimes = require("../stores/deliveryTime");
 const audit = require("../audit/audit.service");
@@ -42,6 +43,22 @@ const forViewer = (req, order) => (isRider(req) ? withoutOtp(order) : order);
 // if their last position is recent (a stale dot is worse than none).
 const RIDER_VISIBLE = ["ASSIGNED_TO_DELIVERY", "PICKED_UP", "OUT_FOR_DELIVERY", "ARRIVED"];
 const RIDER_FRESH_MS = 5 * 60 * 1000;
+
+// An address saved without a map pin (every one added in the app) still has a
+// place on the map: its delivery area, which the admin put there in
+// Settings → Stores. Marked `approx` so the map can say so.
+function areaPoint(store, address) {
+  const areas = (store?.pincodeAreas || []).filter(
+    (r) => r.pincode === address?.pincode && Array.isArray(r.point) && r.point.length === 2
+  );
+  if (!areas.length) return null;
+  const text = [address.line1, address.line2, address.landmark].filter(Boolean).join(" ").toLowerCase();
+  const named =
+    areas.find((r) => r.area && r.area === address.area) ||
+    areas.find((r) => r.area && text.includes(r.area.toLowerCase()));
+  const found = named || areas.find((r) => r.area === store.defaultArea) || areas[0];
+  return { lat: found.point[0], lng: found.point[1], approx: true, area: named ? named.area : "" };
+}
 router.use(requireAuth);
 
 // Orders keep a snapshot of each item's photo, but ones placed before photos
@@ -174,7 +191,7 @@ router.get(
     // The tracking map: the store, where it's going, and — while the order is
     // actually on its way — the rider's latest position (if recent).
     const [store, rider] = await Promise.all([
-      Store.findById(order.store).select("name location").lean(),
+      Store.findById(order.store).select("name location pincodeAreas defaultArea").lean(),
       order.delivery.partner && RIDER_VISIBLE.includes(order.status)
         ? User.findById(order.delivery.partner).select("liveLocation").lean()
         : null,
@@ -184,7 +201,7 @@ router.get(
     const live = rider?.liveLocation;
     tracking.map = {
       store: point(store?.location?.coordinates) && { ...point(store.location.coordinates), name: store.name },
-      destination: point(order.delivery.address?.location?.coordinates),
+      destination: point(order.delivery.address?.location?.coordinates) || areaPoint(store, order.delivery.address),
       rider:
         live?.lat && live?.at && Date.now() - new Date(live.at).getTime() < RIDER_FRESH_MS
           ? { lat: live.lat, lng: live.lng, heading: live.heading ?? null, at: live.at }
@@ -224,12 +241,15 @@ router.post(
     const order = await Order.findById(req.params.id);
     if (!order) throw ApiError.notFound("Order not found");
     if (String(order.customer) !== req.user.id) throw ApiError.forbidden("Not your order");
+    // The customer has to say why; the admin sees it on the order.
+    const reason = String(req.body.reason || "").trim().slice(0, 300);
+    if (!reason) throw ApiError.badRequest("Please tell us why you are cancelling this order");
 
     await orderService.transition(
       order,
       "CANCELLED",
       { id: req.user.id, name: req.user.name, role: "customer" },
-      req.body.reason || "Cancelled by customer"
+      reason
     );
     res.json({ success: true, order });
   })
@@ -262,6 +282,9 @@ router.get(
     if (req.query.store) filter.store = req.query.store;
     if (req.query.partner) filter["delivery.partner"] = req.query.partner;
     if (isRider(req)) filter["delivery.partner"] = req.user.id;
+    // The Unopened / Opened dropdown: has anyone opened its page yet?
+    if (req.query.unopened === "true") filter.alertSince = { $ne: null };
+    else if (req.query.unopened === "false") filter.alertSince = null;
     if (req.query.paymentStatus) filter["payment.status"] = req.query.paymentStatus;
     // Counter (POS) bills and online orders are listed apart.
     if (req.query.channel === "pos") filter.source = "pos";
@@ -347,6 +370,38 @@ router.get(
   })
 );
 
+// New orders nobody has opened yet: the admin rings until this is empty.
+router.get(
+  "/alerts",
+  requirePermission("orders.view"),
+  asyncHandler(async (req, res) => {
+    if (isRider(req)) return res.json({ success: true, items: [], unopened: 0 });
+    const [items, unopened] = await Promise.all([orderAlerts.list(), orderAlerts.countUnopened()]);
+    res.json({ success: true, items, unopened });
+  })
+);
+
+// "Mark all as read" on the orders page.
+router.post(
+  "/seen-all",
+  requirePermission("orders.view"),
+  asyncHandler(async (req, res) => {
+    if (isRider(req)) throw ApiError.forbidden("Only the store can do this");
+    res.json({ success: true, marked: await orderAlerts.seenAll() });
+  })
+);
+
+// "I have opened this order": its alert stops on every device.
+router.post(
+  "/:id/seen",
+  requirePermission("orders.view"),
+  asyncHandler(async (req, res) => {
+    if (!/^[a-f0-9]{24}$/i.test(req.params.id)) throw ApiError.badRequest("Unknown order");
+    if (isRider(req)) throw ApiError.forbidden("Only the store can do this");
+    res.json({ success: true, stopped: await orderAlerts.seen(req.params.id) });
+  })
+);
+
 router.get(
   "/:id",
   requirePermission("orders.view"),
@@ -398,7 +453,6 @@ router.post(
   })
 );
 
-// Manual or resend trigger for Store Owner WhatsApp Alert from Admin Panel
 // The order's invoice number, given out the first time an invoice is printed
 // or downloaded. Same series as POS bills: STORE/DD-MM-YY/0001 (one running
 // number per store per day), so online and counter invoices never clash and a
@@ -430,14 +484,15 @@ router.post(
   })
 );
 
+// Sends the bill (a PDF the admin page has drawn) to the customer on WhatsApp.
 router.post(
-  "/:id/notify-owner",
+  "/:id/whatsapp-bill",
   requirePermission("orders.manage"),
   asyncHandler(async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) throw ApiError.notFound("Order not found");
-    await orderService.notifyOwnerStatusUpdate(order, order.status);
-    res.json({ success: true, message: `Owner WhatsApp alert sent for ${order.status}` });
+    const site = (process.env.SITE_URL || process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
+    res.json({ success: true, ...(await require("./bill.service").sendBill(order, req.body?.pdf, site, { manual: req.body?.manual === true })) });
   })
 );
 

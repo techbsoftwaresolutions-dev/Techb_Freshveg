@@ -11,6 +11,7 @@ import { colors, fontFamily, radius, rupees, spacing, type } from "../theme";
 import { Card, EmptyState, Loading, Notice, Pill, SectionHeader } from "../components/ui";
 import ProductTile from "../components/ProductTile";
 import CopyCode from "../components/CopyCode";
+import { onLive } from "../realtime";
 
 // Flat product tiles, a little under three to a screen so the next one peeks in.
 const TILE_WIDTH = 124;
@@ -74,6 +75,15 @@ export default function HomeScreen({ navigation }) {
       }
       api.get("/notifications", { limit: 1 }).then((d) => setUnread(d.unread || 0)).catch(() => {});
     }, [signedIn])
+  );
+
+  // Live: a new message bumps the badge at once.
+  useEffect(
+    () =>
+      onLive("notification", () => {
+        if (signedIn) api.get("/notifications", { limit: 1 }).then((d) => setUnread(d.unread || 0)).catch(() => {});
+      }),
+    [signedIn]
   );
 
   const [data, setData] = useState(null);

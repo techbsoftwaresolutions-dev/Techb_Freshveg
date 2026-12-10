@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -132,8 +133,8 @@ function Schedule() {
 
 function Assets() {
   const [data, setData] = useState({ items: [], meta: null, summary: {}, types: [] });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState("");
@@ -385,9 +386,9 @@ function AssetDetail({ id, onClose }) {
 
 function Jobs() {
   const [data, setData] = useState({ items: [], meta: null });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
-  const [openOnly, setOpenOnly] = useState(true);
+  const [page, setPage] = usePageState("page1", 1);
+  const [limit, setLimit] = usePageState("limit1", 20);
+  const [openOnly, setOpenOnly] = usePageState("openOnly", true);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const [error, setError] = useState("");

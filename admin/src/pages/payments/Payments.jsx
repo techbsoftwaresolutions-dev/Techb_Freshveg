@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -19,7 +20,7 @@ const STATUS_TONE = {
 
 export default function Payments() {
   const { can } = useAuth();
-  const [tab, setTab] = useState("transactions");
+  const [tab, setTab] = usePageState("tab", "transactions");
 
   return (
     <div className="page">
@@ -62,8 +63,8 @@ const stamp = (value) =>
 
 function Transactions() {
   const [data, setData] = useState({ items: [], meta: null, totals: null });
-  const [range, setRange] = useState(defaultRange);
-  const [filters, setFilters] = useState({ status: "", method: "", search: "", page: 1 });
+  const [range, setRange] = usePageState("range", defaultRange);
+  const [filters, setFilters] = usePageState("filters", { status: "", method: "", search: "", page: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -205,8 +206,8 @@ function Transactions() {
 
 function Refunds() {
   const [data, setData] = useState({ items: [], meta: null });
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = usePageState("page", 1);
+  const [limit, setLimit] = usePageState("limit", 20);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

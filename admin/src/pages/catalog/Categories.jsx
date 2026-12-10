@@ -1,3 +1,4 @@
+import { usePageState } from "../../lib/pageState";
 import Select from "../../components/Select";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -231,20 +232,20 @@ export default function Categories() {
   const [tree, setTree] = useState([]);
   const [features, setFeatures] = useState([]);
   const [attributes, setAttributes] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = usePageState("selectedId", null);
   const [detail, setDetail] = useState(null);
   const [schema, setSchema] = useState(null);
-  const [tab, setTab] = useState("details");
+  const [tab, setTab] = usePageState("tab", "details");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [blockingProducts, setBlockingProducts] = useState([]);
   const [notice, setNotice] = useState("");
-  const [treeQuery, setTreeQuery] = useState("");
+  const [treeQuery, setTreeQuery] = usePageState("treeQuery", "");
   const navigate = useNavigate();
   // Phone only: false shows the list, true shows the editor for selectedId.
   // Desktop ignores it and always shows both side by side.
-  const [mobileEditing, setMobileEditing] = useState(() => Boolean(new URLSearchParams(window.location.search).get("select")));
+  const [mobileEditing, setMobileEditing] = usePageState("mobileEditing", () => Boolean(new URLSearchParams(window.location.search).get("select")));
   // ?select=<id> opens that category — how the new-category page lands you on
   // what you just created.
   const [params] = useSearchParams();
@@ -269,7 +270,7 @@ export default function Categories() {
         if (preselect) {
           setSelectedId(preselect);
           if (params.get("created")) setNotice("Category created. Bind fields to it under the Fields tab.");
-        } else if (first) setSelectedId(first.id);
+        } else if (first) setSelectedId((chosen) => chosen || first.id);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));

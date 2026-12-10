@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { api } from "../api/client";
 import { colors, radius, rupees, spacing, type } from "../theme";
 import { Button, Card, Divider, EmptyState, Loading, Notice, Pill } from "../components/ui";
+import CancelOrderModal from "../components/CancelOrderModal";
 import TrackingMap from "../components/TrackingMap";
 import { arrivalText, stageText } from "../lib/orderStatus";
+import { onLive } from "../realtime";
+import { stopRinging } from "../ringer";
 
 // The order QR is switched off: the delivery partner only needs the OTP.
 const SHOW_QR = false;
@@ -22,6 +25,7 @@ export default function OrderTrackScreen({ route, navigation }) {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [error, setError] = useState("");
   const poller = useRef(null);
   // Once delivered, the progress shows just "Order placed" and "Delivered";
@@ -50,9 +54,14 @@ export default function OrderTrackScreen({ route, navigation }) {
     load();
   }, [load]);
 
-  // Poll while the order is live. A websocket would be better, but polling a
-  // small endpoint every 20s is honest about what exists today and costs
-  // nothing while the order is closed.
+  // This order is open: its alert stops ringing.
+  useEffect(() => stopRinging(orderId), [orderId]);
+
+  // Live: the store or rider moved this order on — show it now.
+  useEffect(() => onLive("order:updated", (o) => { if (String(o?.id) === String(orderId)) load(); }), [orderId, load]);
+
+  // Poll while the order is live, as a safety net behind the live connection;
+  // costs nothing once the order is closed.
   useEffect(() => {
     clearInterval(poller.current);
     if (!tracking || CLOSED.includes(tracking.status)) return undefined;
@@ -63,15 +72,16 @@ export default function OrderTrackScreen({ route, navigation }) {
     return () => clearInterval(poller.current);
   }, [tracking, load]);
 
-  async function cancel() {
+  async function cancel(reason) {
     setCancelling(true);
     try {
-      await api.post(`/orders/${orderId}/cancel`, { reason: "Cancelled from the app" });
+      await api.post(`/orders/${orderId}/cancel`, { reason });
       await load();
     } catch (err) {
       setError(err.message);
     } finally {
       setCancelling(false);
+      setCancelOpen(false);
     }
   }
 
@@ -382,14 +392,10 @@ export default function OrderTrackScreen({ route, navigation }) {
           title="Cancel order"
           variant="ghost"
           loading={cancelling}
-          onPress={() =>
-            Alert.alert("Cancel this order?", "This cannot be undone.", [
-              { text: "Keep it", style: "cancel" },
-              { text: "Cancel order", style: "destructive", onPress: cancel },
-            ])
-          }
+          onPress={() => setCancelOpen(true)}
         />
       ) : null}
+      <CancelOrderModal visible={cancelOpen} busy={cancelling} onClose={() => setCancelOpen(false)} onConfirm={cancel} />
 
       <Button
         title="Need help with this order?"
