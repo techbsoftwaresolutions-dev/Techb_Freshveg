@@ -31,6 +31,10 @@ const productSchema = new mongoose.Schema(
     // The Tamil name in English letters ("vengaayam") — "Tanglish". Worked out
     // from nameTa when left empty; the admin can correct it.
     nameTanglish: { type: String, default: "", trim: true },
+    // Active / inactive per product: an inactive name is kept and still found
+    // by search, but not shown on the website or app.
+    showNameTa: { type: Boolean, default: true },
+    showNameTanglish: { type: Boolean, default: true },
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     shortDescription: { type: String, default: "", trim: true },
     description: { type: String, default: "" },

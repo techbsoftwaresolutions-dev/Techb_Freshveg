@@ -1,5 +1,5 @@
 import DatePicker from "./DatePicker";
-import Select from "./Select";
+import SelectMenu from "./SelectMenu";
 import { Field } from "./ui";
 
 // Renders a product form from whatever `GET /catalog/categories/:id/schema`
@@ -11,7 +11,14 @@ import { Field } from "./ui";
 // vegetable should be able to see that "Variety" came from the department, not
 // from this product.
 
-function Input({ field, value, onChange, error }) {
+function Input({ field, value, onChange, error, onAddOption, onRenameOption, onDeleteOption }) {
+  const choices = {
+    options: (field.options || []).map((o) => ({ value: o.value, label: o.label })),
+    onCreate: onAddOption ? (text) => onAddOption(field, text) : undefined,
+    onRename: onRenameOption ? (option, label) => onRenameOption(field, option, label) : undefined,
+    onDelete: onDeleteOption ? (option) => onDeleteOption(field, option) : undefined,
+    createNoun: field.label.toLowerCase(),
+  };
   const invalid = error ? "true" : undefined;
   const common = {
     "aria-invalid": invalid,
@@ -63,14 +70,14 @@ function Input({ field, value, onChange, error }) {
 
     case "select":
       return (
-        <Select {...common} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-          <option value="">— Select —</option>
-          {field.options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+        <SelectMenu
+          {...choices}
+          id={common.id}
+          invalid={invalid === "true"}
+          value={value ?? ""}
+          onChange={onChange}
+          emptyLabel="— Select —"
+        />
       );
 
     case "multiselect": {
@@ -82,6 +89,20 @@ function Input({ field, value, onChange, error }) {
             : [...selected, optionValue]
         );
       return (
+        <div className="stack">
+        {choices.onCreate ? (
+          <SelectMenu
+            {...choices}
+            id={common.id}
+            multiple
+            value={selected}
+            onChange={onChange}
+            emptyLabel="— Select —"
+            multipleLabel={() =>
+              field.options.filter((o) => selected.includes(o.value)).map((o) => o.label).join(", ")
+            }
+          />
+        ) : (
         <div className="inline">
           {field.options.map((option) => (
             <label key={option.value} className="checkbox">
@@ -93,6 +114,8 @@ function Input({ field, value, onChange, error }) {
               <span>{option.label}</span>
             </label>
           ))}
+        </div>
+        )}
         </div>
       );
     }
@@ -134,7 +157,7 @@ function Input({ field, value, onChange, error }) {
   }
 }
 
-export default function SchemaForm({ groups, values, errors = {}, onChange, scope = "product", showAxes = false }) {
+export default function SchemaForm({ groups, values, errors = {}, onChange, scope = "product", showAxes = false, onAddOption, onRenameOption, onDeleteOption }) {
   const visible = (groups || [])
     .map((group) => ({
       ...group,
@@ -175,6 +198,9 @@ export default function SchemaForm({ groups, values, errors = {}, onChange, scop
                 field={field}
                 value={values[field.code]}
                 error={errors[field.code]}
+                onAddOption={onAddOption}
+                onRenameOption={onRenameOption}
+                onDeleteOption={onDeleteOption}
                 onChange={(next) => onChange({ ...values, [field.code]: next })}
               />
             </Field>

@@ -123,6 +123,107 @@ router.patch(
   })
 );
 
+// One choice added from inside a dropdown on the product form ("+ Add Copper").
+// A single push rather than a rewrite of the whole list, so two people adding
+// at once keep both choices. Adding a name that exists returns that choice.
+router.post(
+  "/attributes/:id/options",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const label = String(req.body.label || "").trim().replace(/\s+/g, " ");
+    if (!label) throw ApiError.badRequest("Type a name first");
+    if (label.length > 60) throw ApiError.badRequest("Keep the name under 60 characters");
+    const attribute = await Attribute.findById(req.params.id);
+    if (!attribute) throw ApiError.notFound("Attribute not found");
+    const isChoice = ["select", "multiselect"].includes(attribute.inputType) || attribute.options.length > 0;
+    if (!isChoice) throw ApiError.badRequest(`${attribute.name} is not a list of choices`);
+
+    const same = attribute.options.find((o) => o.label.toLowerCase() === label.toLowerCase());
+    if (same) return res.json({ success: true, option: same });
+
+    const base = label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "option";
+    const taken = new Set(attribute.options.map((o) => o.value));
+    let value = base;
+    for (let n = 2; taken.has(value); n += 1) value = `${base}_${n}`;
+    const seq = attribute.options.reduce((max, o) => Math.max(max, o.seq || 0), 0) + 1;
+    const option = { value, label, hex: "", image: "", seq };
+
+    const result = await Attribute.updateOne(
+      { _id: attribute._id, "options.value": { $ne: value } },
+      { $push: { options: option } }
+    );
+    if (!result.modifiedCount) throw ApiError.conflict("Someone just added this. Reload and pick it from the list.");
+    return res.status(201).json({ success: true, option });
+  })
+);
+
+// Rename a choice. Only its label changes: products store its value.
+router.patch(
+  "/attributes/:id/options",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const value = String(req.body.value || "");
+    const label = String(req.body.label || "").trim().replace(/\s+/g, " ");
+    if (!label) throw ApiError.badRequest("Type a name first");
+    if (label.length > 60) throw ApiError.badRequest("Keep the name under 60 characters");
+    const attribute = await Attribute.findById(req.params.id);
+    if (!attribute) throw ApiError.notFound("Attribute not found");
+    const option = attribute.options.find((o) => o.value === value);
+    if (!option) throw ApiError.notFound("This choice no longer exists");
+    if (attribute.options.some((o) => o.value !== value && o.label.toLowerCase() === label.toLowerCase())) {
+      throw ApiError.conflict(`"${label}" is already in the list`);
+    }
+    await Attribute.updateOne({ _id: attribute._id, "options.value": value }, { $set: { "options.$.label": label } });
+    // Packs keep a copy of the label of the choice they were split by.
+    await Variant.updateMany(
+      { axisValues: { $elemMatch: { code: attribute.code, value } } },
+      { $set: { "axisValues.$[a].label": label } },
+      { arrayFilters: [{ "a.code": attribute.code, "a.value": value }] }
+    );
+    option.label = label;
+    res.json({ success: true, option });
+  })
+);
+
+// Remove a choice, unless a product still uses it: that product could no
+// longer be saved with a value missing from the list.
+router.delete(
+  "/attributes/:id/options/:value",
+  canManage,
+  asyncHandler(async (req, res) => {
+    const { value } = req.params;
+    const attribute = await Attribute.findById(req.params.id);
+    if (!attribute) throw ApiError.notFound("Attribute not found");
+    const option = attribute.options.find((o) => o.value === value);
+    if (!option) return res.json({ success: true });
+    if (attribute.options.length === 1) {
+      throw ApiError.badRequest("This is the only choice in the list. Add another one before removing it.");
+    }
+
+    const key = `attributes.${attribute.code}`;
+    const variantProducts = await Variant.distinct("product", {
+      status: { $ne: "archived" },
+      $or: [{ axisValues: { $elemMatch: { code: attribute.code, value } } }, { [key]: value }],
+    });
+    const using = { status: { $ne: "archived" }, $or: [{ _id: { $in: variantProducts } }, { [key]: value }] };
+    const count = await Product.countDocuments(using);
+    if (count) {
+      const sample = await Product.find(using).select("name").limit(3).lean();
+      const names = sample.map((p) => p.name).join(", ");
+      throw ApiError.conflict(
+        `"${option.label}" is used by ${count} product${count === 1 ? "" : "s"}: ${names}${count > sample.length ? "…" : ""}. Change ${count === 1 ? "it" : "them"} first.`
+      );
+    }
+    const defaulting = await Category.findOne({
+      attributeBindings: { $elemMatch: { attribute: attribute._id, defaultValue: value } },
+    }).select("name");
+    if (defaulting) throw ApiError.conflict(`"${option.label}" is the default for ${defaulting.name}. Change that first.`);
+
+    await Attribute.updateOne({ _id: attribute._id }, { $pull: { options: { value } } });
+    return res.json({ success: true });
+  })
+);
+
 router.delete(
   "/attributes/:id",
   canManage,

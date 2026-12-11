@@ -19,6 +19,8 @@ const emptyProduct = {
   name: "",
   nameTa: "", // Tamil name, translated from the name
   nameTanglish: "", // the Tamil name in English letters ("vengaayam")
+  showNameTa: true, // Active: shown on the website
+  showNameTanglish: true,
   category: "",
   brand: "",
   shortDescription: "",
@@ -68,6 +70,8 @@ function duplicateOf({ product, variants }) {
     name: product.name,
     nameTa: product.nameTa || "",
     nameTanglish: product.nameTanglish || "",
+    showNameTa: product.showNameTa !== false,
+    showNameTanglish: product.showNameTanglish !== false,
     category: product.category?.id || product.category,
     brand: product.brand?.id || product.brand || "",
     shortDescription: product.shortDescription || "",
@@ -115,6 +119,22 @@ export default function ProductForm() {
   // The Tamil name was set from the typed Tanglish name: don't translate over it.
 
   const [tamilFromTanglish, setTamilFromTanglish] = useState(false);
+  // Which extra names the website shows at all (same rule as the storefront).
+  const [siteNames, setSiteNames] = useState({ tamil: true, tanglish: true });
+  useEffect(() => {
+    api
+      .get("/settings/public")
+      .then(({ settings }) => {
+        const w = settings?.website || {};
+        const on = w.tamilNames !== false;
+        const style = w.nameStyle || "tamil";
+        setSiteNames({
+          tamil: typeof w.showTamil === "boolean" ? w.showTamil : on && style === "tamil",
+          tanglish: typeof w.showTanglish === "boolean" ? w.showTanglish : on && style === "tanglish",
+        });
+      })
+      .catch(() => {}); // only a hint
+  }, []);
   const [variants, setVariants] = useState([]);
   const [schema, setSchema] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -217,6 +237,62 @@ export default function ProductForm() {
     }
   }
 
+  // Choices added or renamed inside a dropdown are saved to the attribute at
+  // once, then shown everywhere this form lists them.
+  const patchOptions = (code, change) =>
+    setSchema((s) => {
+      if (!s) return s;
+      const fix = (f) => (f.code === code ? { ...f, options: change(f.options || []) } : f);
+      return {
+        ...s,
+        fields: s.fields.map(fix),
+        groups: s.groups.map((g) => ({ ...g, fields: g.fields.map(fix) })),
+        variantAxes: s.variantAxes.map(fix),
+      };
+    });
+
+  async function addOption(field, label) {
+    const { option } = await api.post(`/catalog/attributes/${field.attributeId}/options`, { label });
+    patchOptions(field.code, (list) => (list.some((o) => o.value === option.value) ? list : [...list, option]));
+    return option.value;
+  }
+
+  async function renameOption(field, value, label) {
+    const { option } = await api.patch(`/catalog/attributes/${field.attributeId}/options`, { value, label });
+    patchOptions(field.code, (list) => list.map((o) => (o.value === value ? { ...o, label: option.label } : o)));
+  }
+
+  async function deleteOption(field, value) {
+    await api.delete(`/catalog/attributes/${field.attributeId}/options/${encodeURIComponent(value)}`);
+    patchOptions(field.code, (list) => list.filter((o) => o.value !== value));
+    // Clear it from this form too, where it may be picked but not saved yet.
+    setProduct((p) => {
+      const now = p.attributes?.[field.code];
+      const next = Array.isArray(now) ? now.filter((v) => v !== value) : now === value ? "" : now;
+      return next === now ? p : { ...p, attributes: { ...p.attributes, [field.code]: next } };
+    });
+    setVariants((vs) =>
+      vs.map((v) => (v.axis?.[field.code] === value ? { ...v, axis: { ...v.axis, [field.code]: "" } } : v))
+    );
+  }
+
+  async function deleteBrand(brandId) {
+    await api.delete(`/catalog/brands/${brandId}`);
+    setBrands((list) => list.filter((b) => b.id !== brandId));
+    setProduct((p) => (p.brand === brandId ? { ...p, brand: "" } : p));
+  }
+
+  async function addBrand(name) {
+    const { brand } = await api.post("/catalog/brands", { name });
+    setBrands((list) => [...list, brand]);
+    return brand.id;
+  }
+
+  async function renameBrand(brandId, name) {
+    const { brand } = await api.patch(`/catalog/brands/${brandId}`, { name });
+    setBrands((list) => list.map((b) => (b.id === brandId ? { ...b, name: brand.name } : b)));
+  }
+
   const axes = schema?.variantAxes || [];
   // The product's "Discount" offer %, when one is switched on — it sets every
   // variant's selling price from its MRP.
@@ -267,6 +343,8 @@ export default function ProductForm() {
       name: product.name,
       nameTa: (product.nameTa || "").trim(),
       nameTanglish: (product.nameTanglish || "").trim(),
+      showNameTa: product.showNameTa !== false,
+      showNameTanglish: product.showNameTanglish !== false,
       category: product.category,
       brand: product.brand || null,
       shortDescription: product.shortDescription,
@@ -521,7 +599,8 @@ export default function ProductForm() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product.name, product.category, schema]);
+    // The schema's category, not the schema: adding a choice must not re-run this.
+  }, [product.name, product.category, schema?.category?.id]);
 
   if (loading) return <div className="page"><Loading /></div>;
 
@@ -584,6 +663,15 @@ export default function ProductForm() {
               <TanglishName
                 tamil={product.nameTa || ""}
                 value={product.nameTanglish || ""}
+                active={
+                  <NameActive
+                    kind="Tanglish"
+                    allowed={siteNames.tanglish}
+                    checked={product.showNameTanglish !== false}
+                    onChange={(showNameTanglish) => setProduct((p) => ({ ...p, showNameTanglish }))}
+                    disabled={!editable}
+                  />
+                }
                 onChange={(nameTanglish) => setProduct((p) => ({ ...p, nameTanglish }))}
                 onTamil={(nameTa) => {
                   setTamilFromTanglish(true);
@@ -596,6 +684,15 @@ export default function ProductForm() {
                 onTranslate={() => setTamilFromTanglish(false)}
                 name={product.name}
                 value={product.nameTa || ""}
+                active={
+                  <NameActive
+                    kind="Tamil"
+                    allowed={siteNames.tamil}
+                    checked={product.showNameTa !== false}
+                    onChange={(showNameTa) => setProduct((p) => ({ ...p, showNameTa }))}
+                    disabled={!editable}
+                  />
+                }
                 onChange={(nameTa) => setProduct((p) => ({ ...p, nameTa }))}
                 disabled={!editable}
               />
@@ -618,6 +715,10 @@ export default function ProductForm() {
                   onChange={(brand) => setProduct({ ...product, brand })}
                   disabled={!editable}
                   emptyLabel="No brand"
+                  onCreate={editable ? addBrand : undefined}
+                  onRename={editable ? renameBrand : undefined}
+                  onDelete={editable ? deleteBrand : undefined}
+                  createNoun="brand"
                   options={brands.map((b) => ({ value: b.id, label: b.name }))}
                 />
               </Field>
@@ -709,6 +810,9 @@ export default function ProductForm() {
                 values={product.attributes || {}}
                 errors={{ ...fieldErrors, ...formErrors.attributes }}
                 onChange={(attributes) => setProduct({ ...product, attributes })}
+                onAddOption={editable ? addOption : undefined}
+                onRenameOption={editable ? renameOption : undefined}
+                onDeleteOption={editable ? deleteOption : undefined}
               />
             </Card>
           )}
@@ -722,6 +826,9 @@ export default function ProductForm() {
               errors={formErrors}
               discountPct={discountPct}
               onChange={setVariants}
+              onAddOption={addOption}
+              onRenameOption={renameOption}
+              onDeleteOption={deleteOption}
               onDefault={saveDefaultPack}
             />
           )}
@@ -1480,12 +1587,13 @@ const UNIT_NAMES = {
   pouch: "Pouch", jar: "Jar", can: "Can", tray: "Tray", bag: "Bag", nos: "Numbers (nos)", pair: "Pair",
   sachet: "Sachet", tin: "Tin", cup: "Cup", kit: "Kit", set: "Set",
 };
-function unitOptions(current) {
-  const units = current && !PACK_UNITS.includes(current) ? [...PACK_UNITS, current] : PACK_UNITS;
+// `used`: the units already on this product's packs, so an added one stays listed.
+function unitOptions(used) {
+  const units = [...new Set([...PACK_UNITS, ...used.filter(Boolean)])];
   return units.map((u) => ({ value: u, label: UNIT_NAMES[u] || u }));
 }
 
-function VariantEditor({ axes, variants, schema, editable, onChange, onDefault = null, discountPct = 0, errors = { variants: {} } }) {
+function VariantEditor({ axes, variants, schema, editable, onChange, onAddOption, onRenameOption, onDeleteOption, onDefault = null, discountPct = 0, errors = { variants: {} } }) {
   const set = (index, patch) =>
     onChange(variants.map((v, i) => (i === index ? { ...v, ...patch } : v)));
   // Selling price above the MRP: flagged live, and Save refuses it.
@@ -1572,22 +1680,22 @@ function VariantEditor({ axes, variants, schema, editable, onChange, onDefault =
                 {axes.map((axis) => (
                   <td key={axis.code}>
                     {axis.options?.length ? (
-                      <Select
+                      <SelectMenu
+                        ariaLabel={axis.label}
                         value={
                           variant.axis?.[axis.code] ??
                           variant.axisValues?.find((a) => a.code === axis.code)?.value ??
                           ""
                         }
-                        onChange={(e) => setAxis(index, axis.code, e.target.value)}
+                        onChange={(next) => setAxis(index, axis.code, next)}
                         disabled={!editable}
-                      >
-                        <option value="">—</option>
-                        {axis.options.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </Select>
+                        emptyLabel="—"
+                        options={axis.options.map((o) => ({ value: o.value, label: o.label }))}
+                        onCreate={(text) => onAddOption(axis, text)}
+                        onRename={(option, label) => onRenameOption(axis, option, label)}
+                        onDelete={(option) => onDeleteOption(axis, option)}
+                        createNoun={axis.label.toLowerCase()}
+                      />
                     ) : (
                       <input
                         type="text"
@@ -1682,7 +1790,9 @@ function VariantEditor({ axes, variants, schema, editable, onChange, onDefault =
                       searchable
                       disabled={!editable}
                       style={{ width: 92 }}
-                      options={unitOptions(variant.packSize?.unit)}
+                      options={unitOptions(variants.map((v) => v.packSize?.unit))}
+                      onCreate={async (text) => text}
+                      createNoun="unit"
                     />
                   </div>
                 </td>
@@ -1738,13 +1848,32 @@ function flatten(nodes, depth = 0, out = []) {
   return out;
 }
 
+// The Active tick under the Tanglish and Tamil names: only an active name is
+// shown on the website. `allowed` is the whole website's own switch for that
+// name (Settings → General → Website), which comes first.
+function NameActive({ kind, allowed, checked, onChange, disabled }) {
+  return (
+    <>
+      <label className="checkbox name-active">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} disabled={disabled} />
+        <span>{checked ? "Active: shown on website" : "Inactive: hidden on website"}</span>
+      </label>
+      {checked && !allowed ? (
+        <span className="name-active-off">
+          {kind} names are off for the whole website. Turn them on in Settings → General → Website.
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 // "Tamil name", next to the product name. Two ways to fill it:
 //   - Translate: the meaning of the English name (Onion → வெங்காயம்). Done
 //     automatically as the name is typed, until the admin types their own.
 //   - Type it in English letters, the way it sounds ("sakkaravalli kizhangu"),
 //     and pick the Tamil spelling from the choices (சக்கரவள்ளி கிழங்கு).
 const LATIN = /[A-Za-z]/;
-function TamilName({ name, value, onChange, disabled, keep = false, onTranslate }) {
+function TamilName({ name, value, onChange, disabled, active, keep = false, onTranslate }) {
   const [state, setState] = useState(""); // "" | "busy" | "error"
   const [options, setOptions] = useState([]); // Tamil spellings of what was typed
   const [converting, setConverting] = useState(false);
@@ -1886,6 +2015,7 @@ function TamilName({ name, value, onChange, disabled, keep = false, onTranslate 
           </span>
         ) : null
       )}
+      {active}
     </Field>
   );
 }
@@ -1896,7 +2026,7 @@ function TamilName({ name, value, onChange, disabled, keep = false, onTranslate 
 // What the admin types here is trusted over the translation: it is turned
 // into Tamil (vendakkai → வெண்டைக்காய்) and, if that differs from the Tamil
 // name, replaces it.
-function TanglishName({ tamil, value, onChange, onTamil, disabled }) {
+function TanglishName({ tamil, value, onChange, onTamil, disabled, active }) {
   const typed = useRef(false);
   const [note, setNote] = useState(""); // "" | "busy" | "same" | "changed"
   const tamilRef = useRef(tamil);
@@ -1994,6 +2124,7 @@ function TanglishName({ tamil, value, onChange, onTamil, disabled }) {
         disabled={disabled}
         placeholder="e.g. vengaayam"
       />
+      {active}
     </Field>
   );
 }

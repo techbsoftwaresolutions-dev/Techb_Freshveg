@@ -1,0 +1,205 @@
+/* Login page. Two layouts of the same markup:
+   - phones and upright tablets: a cream column (logo, basket, form, hills)
+   - everything wider: the grocery scene, with the form on a glass card
+   On the scene every size is a multiple of --u, one pixel of a 900px-tall
+   drawing, so the whole page scales to the window and never scrolls. */
+
+body:has(.hbl) .header,
+body:has(.hbl) .footer,
+body:has(.hbl) .crumbs,
+body:has(.hbl) .mobile-nav,
+body:has(.hbl) .whatsapp-chat,
+body:has(.hbl) .install-bar { display: none !important; }
+body:has(.hbl), body:has(.hbl) main { padding: 0 !important; margin: 0 !important; }
+/* the layout holds this much space for the site header while it loads */
+html:has(.hbl), body:has(.hbl) { --header-total: 0px !important; }
+
+/* ---------------------------------------------------------------- shared */
+.hbl { --ink: #0b3d24; color: var(--ink); }
+.hbl p, .hbl ul { margin: 0; padding: 0; list-style: none; }
+.hbl-h { position: relative; width: fit-content; margin: 0 auto; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; color: var(--ink); }
+.hbl-h::after { content: ""; display: block; width: 80px; height: 4px; margin: .3em auto 0; border-radius: 4px; background: #4f9a1f; }
+.hbl-h svg { position: absolute; left: 100%; top: -.45em; width: .9em; height: .9em; }
+.hbl-sub { text-align: center; margin-top: 10px !important; color: #46564b; }
+.hbl-sub span { white-space: nowrap; font-weight: 600; color: var(--ink); }
+.hbl label { display: block; font-weight: 600; color: #16291d; }
+.hbl-phone { display: flex; align-items: center; background: #fff; border: 1.5px solid #86ac8b; transition: border-color .15s, box-shadow .15s; }
+.hbl-phone:focus-within { border-color: #1d7a33; box-shadow: 0 0 0 4px rgba(47, 143, 36, .16); }
+.hbl-phone b { font-weight: 700; color: #14452a; border-right: 1.5px solid #86ac8b; line-height: 1.5; }
+.hbl-phone svg { flex: none; color: #8d918c; }
+.hbl .hbl-phone input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; box-shadow: none; letter-spacing: .02em; }
+.hbl .hbl-phone input::placeholder { color: #8d918c; letter-spacing: 0; }
+.hbl .otp-input, .hbl .otp-roll { border: 1.5px solid #86ac8b; background: #fff; }
+.hbl-btn {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: .6em; border: 0; cursor: pointer;
+  color: #fff; font: inherit; font-weight: 600;
+  background: linear-gradient(180deg, #0f5a28 0%, #11692b 55%, #1f8a35 100%);
+  box-shadow: 0 6px 16px rgba(10, 70, 30, .28), inset 0 1px 0 rgba(255, 255, 255, .25);
+  transition: filter .15s, transform .15s;
+}
+.hbl-btn svg { width: 1.2em; height: 1.2em; }
+.hbl-btn:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+.hbl-btn:disabled { cursor: not-allowed; }
+.hbl-btn:focus-visible, .hbl a:focus-visible { outline: 3px solid #8cc21f; outline-offset: 2px; }
+.hbl-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hbl-resend { display: block; margin: 12px auto 0; }
+.hbl-secure { display: flex; align-items: center; justify-content: center; gap: .5em; font-weight: 500; color: #1d3527; }
+.hbl-secure svg { width: 1.8em; height: 1.8em; }
+.hbl-links { display: flex; align-items: center; justify-content: center; border-top: 1px solid rgba(20, 60, 35, .28); }
+.hbl-links a { color: #14452a; font-weight: 500; text-decoration: underline; text-decoration-color: #4f9a1f; text-underline-offset: 4px; }
+.hbl-links i { width: 1.5px; height: 1.3em; background: #4d6a56; }
+.hbl .notice.error { margin: 10px 0 0; padding: 8px 12px; font-size: 13px; }
+
+/* --------------------------------------------- phones, upright tablets */
+@media (max-width: 760px), (orientation: portrait) {
+  .hbl { background: #fbf3e3; min-height: 100vh; min-height: 100dvh; }
+  .hbl-stage {
+    position: relative; overflow: hidden; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
+    display: flex; flex-direction: column; padding-top: calc(26px + env(safe-area-inset-top, 0px));
+    background: linear-gradient(180deg, #f3e8cd 0, #f5ebd2 260px, #fbf3e3 420px, #fdf7eb 100%);
+  }
+  .hbl-leaves { position: absolute; top: 0; width: 34%; height: auto; filter: blur(1.5px); pointer-events: none; }
+  .hbl-leaves.left { left: -5%; }
+  .hbl-leaves.right { right: -5%; transform: scaleX(-1); }
+  .hbl-logo { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .hbl-logo-mark { width: 100px; height: auto; }
+  .hbl-logo-word { width: 62%; height: auto; margin-top: 2px; }
+  .hbl-basket { position: relative; display: block; width: 100%; height: auto; margin-top: 6px; }
+  .hbl-hero, .hbl-foot, .hbl-logo-wide { display: none !important; }
+  /* the basket picture ends in cream; its edges melt into the column */
+  .hbl-basket { -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 8%, #000 94%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 8%, #000 94%, transparent 100%); }
+  .hbl-card { position: relative; padding: 0 22px; margin-top: -14px; }
+  .hbl-h { font-size: 27px; }
+  .hbl-h::after { width: 58px; height: 3px; }
+  .hbl-sub { font-size: 14px; }
+  .hbl form { margin-top: 14px; }
+  .hbl label { font-size: 14.5px; margin-bottom: 7px; }
+  .hbl-phone { height: 50px; border-radius: 13px; }
+  .hbl-phone b { padding: 0 14px; font-size: 15.5px; }
+  .hbl-phone svg { width: 20px; height: 20px; margin-left: 14px; }
+  .hbl .hbl-phone input { font-size: 16px; padding: 0 12px; }
+  .hbl .otp-input, .hbl .otp-roll { height: 50px !important; border-radius: 13px; }
+  .hbl-btn { height: 52px; margin-top: 16px; border-radius: 14px; font-size: 16.5px; }
+  .hbl-secure { margin-top: 12px !important; font-size: 14px; }
+  .hbl-links { margin-top: 12px !important; padding-top: 12px !important; gap: 18px; font-size: 13.5px; }
+  .hbl-ground { display: block; width: 100%; height: auto; margin-top: auto; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%); mask-image: linear-gradient(180deg, transparent 0, #000 22%); }
+}
+
+/* ---------------------------------------------------- desktop, the scene */
+@media (min-width: 761px) and (orientation: landscape) {
+  .hbl {
+    --w: 1600;
+    --u: max(.62px, min(100vw / 1600, 100dvh / 900));
+    position: relative; overflow: hidden; min-height: max(100dvh, calc(900 * var(--u)));
+    background: #0c3f22 url("/login-art/v5-scene.webp") center bottom / cover no-repeat;
+  }
+  .hbl-stage { position: absolute; left: 50%; bottom: 0; width: calc(var(--w) * var(--u)); height: calc(900 * var(--u)); transform: translateX(-50%); }
+  .hbl-leaves, .hbl-basket, .hbl-ground, .hbl-logo-mark, .hbl-logo-word { display: none; }
+
+  .hbl-logo {
+    position: absolute; left: calc(520 * var(--u)); top: calc(40 * var(--u)); width: calc(560 * var(--u)); height: calc(172 * var(--u));
+    display: grid; place-items: center; background: linear-gradient(180deg, #fbf6ea, #f3ead6);
+    border-radius: 40% 60% 42% 58% / 62% 58% 52% 48%; border-radius: calc(80 * var(--u)) calc(230 * var(--u)) calc(110 * var(--u)) calc(110 * var(--u)) / calc(80 * var(--u)) calc(110 * var(--u)) calc(90 * var(--u)) calc(90 * var(--u));
+    box-shadow: 0 calc(8 * var(--u)) calc(30 * var(--u)) rgba(0, 0, 0, .3), 0 0 0 1px rgba(255, 255, 255, .6);
+  }
+  .hbl-logo-wide { width: 92%; height: auto; }
+
+  .hbl-hero { position: absolute; left: calc(130 * var(--u)); top: calc(262 * var(--u)); width: calc(600 * var(--u)); text-align: center; color: #fff; }
+  .hbl-title { position: relative; width: fit-content; margin: 0 auto !important; font-size: calc(62 * var(--u)); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); white-space: nowrap; }
+  .hbl-script { position: relative; font-family: var(--font-script), "Segoe Script", cursive; font-size: calc(66 * var(--u)); line-height: 1.2; color: #f6dc2e; transform: rotate(-4deg); white-space: nowrap; text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+  .hbl-script svg { position: absolute; left: 46%; bottom: -.2em; width: 38%; height: .34em; }
+  .hbl-chips { display: grid; grid-template-columns: repeat(3, 1fr); margin: calc(44 * var(--u)) calc(50 * var(--u)) 0 !important; padding: calc(16 * var(--u)) 0 !important; border: 1.5px solid rgba(170, 215, 150, .6); border-radius: calc(26 * var(--u)); background: rgba(8, 62, 34, .72); box-shadow: 0 10px 30px rgba(0, 0, 0, .2); }
+  .hbl-chips li { display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--u)); font-size: calc(19 * var(--u)); font-weight: 500; line-height: 1.15; }
+  .hbl-chips li + li { border-left: 1px solid rgba(190, 220, 170, .5); }
+  .hbl-chips svg { width: calc(54 * var(--u)); height: calc(42 * var(--u)); color: #eef6d8; }
+
+  .hbl-card {
+    position: absolute; left: calc(850 * var(--u)); top: calc(236 * var(--u)); width: calc(570 * var(--u)); min-height: calc(474 * var(--u));
+    display: flex; flex-direction: column; justify-content: center; padding: calc(24 * var(--u)) calc(50 * var(--u));
+    border: calc(2 * var(--u)) solid rgba(255, 255, 255, .85); border-radius: calc(38 * var(--u));
+    background: linear-gradient(150deg, rgba(243, 240, 226, .95) 0%, rgba(249, 244, 232, .95) 45%, rgba(233, 218, 194, .95) 100%);
+    box-shadow: 0 calc(18 * var(--u)) calc(50 * var(--u)) rgba(0, 0, 0, .35);
+  }
+  .hbl-h { font-size: calc(43 * var(--u)); }
+  .hbl-h::after { width: calc(80 * var(--u)); height: calc(4 * var(--u)); }
+  .hbl-sub { font-size: calc(18 * var(--u)); }
+  .hbl form { margin-top: calc(20 * var(--u)); }
+  .hbl label { font-size: calc(20 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+  .hbl-phone { height: calc(56 * var(--u)); border-radius: calc(15 * var(--u)); }
+  .hbl-phone b { padding: 0 calc(20 * var(--u)); font-size: calc(21 * var(--u)); }
+  .hbl-phone svg { width: calc(27 * var(--u)); height: calc(27 * var(--u)); margin-left: calc(20 * var(--u)); }
+  .hbl .hbl-phone input { font-size: calc(20 * var(--u)); padding: 0 calc(18 * var(--u)); }
+  .hbl .otp-input, .hbl .otp-roll { height: calc(56 * var(--u)) !important; border-radius: calc(15 * var(--u)); }
+  .hbl-btn { height: calc(60 * var(--u)); margin-top: calc(26 * var(--u)); border-radius: calc(20 * var(--u)); font-size: calc(23 * var(--u)); }
+  .hbl .link-btn { font-size: calc(17 * var(--u)); }
+  .hbl-secure { margin-top: calc(16 * var(--u)) !important; font-size: calc(19 * var(--u)); }
+  .hbl-links { margin-top: calc(16 * var(--u)) !important; padding-top: calc(16 * var(--u)) !important; gap: calc(30 * var(--u)); font-size: calc(18 * var(--u)); }
+
+  .hbl-foot { position: absolute; left: 0; right: 0; bottom: calc(20 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(38 * var(--u)); color: #16382a; }
+  .hbl-foot img { width: calc(300 * var(--u)); height: auto; }
+  .hbl-foot i { width: 1.5px; height: calc(56 * var(--u)); background: #5c7a66; }
+  .hbl-foot p { font-size: calc(21 * var(--u)); font-weight: 600; line-height: 1.25; }
+}
+
+/* squarer windows (4:3 laptops, iPads): the drawing at its original shape */
+@media (min-width: 761px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+  .hbl { --w: 1200; --u: max(.62px, min(100vw / 1200, 100dvh / 900)); background-image: url("/login-art/v5-scene-4x3.webp"); }
+  .hbl-logo { left: calc(348 * var(--u)); }
+  .hbl-hero { left: calc(56 * var(--u)); width: calc(436 * var(--u)); top: calc(276 * var(--u)); }
+  .hbl-title { font-size: calc(46 * var(--u)); }
+  .hbl-script { font-size: calc(50 * var(--u)); }
+  .hbl-chips { margin: calc(40 * var(--u)) calc(16 * var(--u)) 0 !important; }
+  .hbl-card { left: calc(504 * var(--u)); width: calc(516 * var(--u)); padding-left: calc(44 * var(--u)); padding-right: calc(44 * var(--u)); }
+}
+
+/* short phones: tighter, so the form still fits without scrolling */
+@media (max-width: 760px) and (max-height: 720px) {
+  .hbl-stage { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .hbl-logo-mark { width: 74px; }
+  .hbl-logo-word { width: 54%; }
+  .hbl-basket { margin-top: 0; }
+  .hbl form { margin-top: 8px; }
+  .hbl-btn { margin-top: 12px; }
+  .hbl-secure, .hbl-links { margin-top: 8px !important; }
+  .hbl-ground { margin-top: -18px; }
+}
+
+/* a tracking pixel after the page must not add a 1px scroll */
+body:has(.hbl) > img { position: fixed; bottom: 0; left: 0; pointer-events: none; }
+.hbl-card { z-index: 1; }
+
+/* usual laptop and monitor shapes: show the whole scene rather than crop its top */
+@media (min-width: 761px) and (min-aspect-ratio: 3/2) and (max-aspect-ratio: 43/20) {
+  .hbl { background-size: 100% 100%; }
+}
+
+/* "Welcome": handwritten, in the logo's two greens. The word rises and a line
+   draws itself under it. The word starts once the font is in (.on),
+   the vine once the browser is idle (.grow); see Welcome in page.jsx. Only transform and opacity move. */
+.hbl-welcome { --size: 46px; position: relative; width: fit-content; margin: 0 auto; padding-bottom: .36em; font-size: var(--size); line-height: 1; font-weight: 400; }
+.hbl-word {
+  position: relative; left: -.11em; /* optical centring: slanted letters lean right */
+  display: block; padding: .12em .14em .1em; font-family: var(--font-script), "Segoe Script", cursive; letter-spacing: .01em; line-height: 1.15;
+  color: #14602c; background: linear-gradient(100deg, #083a22 0%, #14702f 45%, #6fae1c 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.hbl-vine { position: absolute; left: -6.5%; bottom: 0; width: 112%; aspect-ratio: 260 / 40; }
+.hbl-vine svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hbl-draw { position: absolute; inset: 0; overflow: hidden; transform: translateX(-101%); }
+.hbl-draw svg { transform: translateX(101%); }
+.hbl-word { opacity: 0; }
+.hbl-word, .hbl-draw, .hbl-draw svg { will-change: transform, opacity; }
+.on .hbl-word { animation: hbl-rise .6s cubic-bezier(.2, .8, .3, 1) both; }
+/* same time and pace on both, so the window opens while the line stays put */
+.grow .hbl-draw, .grow .hbl-draw svg { animation: hbl-still .9s ease-out .1s both; }
+.grow .hbl-draw { --from: -101%; }
+.grow .hbl-draw svg { --from: 101%; }
+@keyframes hbl-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes hbl-still { from { transform: translateX(var(--from)); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .hbl-word, .hbl-draw, .hbl-draw svg { animation: none !important; transform: none; opacity: 1; }
+}
+@media (max-width: 760px) and (max-height: 720px) { .hbl-welcome { --size: 40px; margin-top: -10px; } }
+@media (min-width: 761px) and (orientation: landscape) { .hbl-welcome { --size: calc(78 * var(--u)); } .hbl-welcome + form { margin-top: calc(10 * var(--u)); } }
+@media (max-width: 760px) and (max-height: 720px) { .hbl-ground { margin-top: -30px; } }
+@media (min-width: 761px) and (orientation: landscape) { .hbl-card { padding-top: calc(14 * var(--u)); padding-bottom: calc(16 * var(--u)); } .hbl-welcome + form label { margin-bottom: calc(8 * var(--u)); } }

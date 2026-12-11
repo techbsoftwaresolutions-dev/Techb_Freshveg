@@ -65,7 +65,7 @@ export default async function CategoriesPage({ searchParams }) {
 
   return (
     <SearchProvider className="wrap">
-      <SearchHead title={heading} backHref={activeDepartment ? "/c" : "/"} />
+      <SearchHead title={heading} searchName={activeDepartment ? heading : ""} backHref={activeDepartment ? "/c" : "/"} />
 
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/">Home</Link>

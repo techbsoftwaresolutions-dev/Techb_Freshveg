@@ -6,6 +6,10 @@
 :root {
   color-scheme: light;
 
+  /* Space for the phone's own bottom bar. The Hosur Basket phone app leaves
+     this space itself, so there it is 0 (components/AppBridge.jsx). */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
   --bg: #ffffff;
   --bg-alt: #f5efe2;
   --surface: #ffffff;
@@ -676,7 +680,7 @@ a.utility-item:hover { color: #fff; opacity: 0.85; }
 .cart-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(24px + var(--safe-bottom, 0px));
   transform: translateX(-50%);
   z-index: 100;
   max-width: calc(100vw - 32px);
@@ -689,8 +693,8 @@ a.utility-item:hover { color: #fff; opacity: 0.85; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 @media (max-width: 720px) {
-  .cart-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
-  body:has(.cart-page) .cart-toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  .cart-toast { bottom: calc(76px + var(--safe-bottom, 0px)); }
+  body:has(.cart-page) .cart-toast { bottom: calc(140px + var(--safe-bottom, 0px)); }
 }
 .add-btn.block {
   width: 100%;
@@ -1295,25 +1299,24 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   z-index: 45;
   right: 52px;
   transform: none;
-  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(22px + var(--safe-bottom, 0px));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 52px;
   height: 52px;
   padding: 0;
-  border: 1px solid var(--brand-deep);
+  border: 0;
   border-radius: 999px;
-  background: var(--brand);
-  color: #fff;
+  background: none;
   box-shadow: 0 5px 18px rgba(15, 74, 35, .24);
   transition: transform .16s ease, box-shadow .16s ease;
 }
-.whatsapp-chat:hover { color: #fff; background: var(--brand-dark); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15, 74, 35, .3); }
-.whatsapp-chat svg { width: 23px; height: 23px; flex: 0 0 23px; }
+.whatsapp-chat:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15, 74, 35, .3); }
+.whatsapp-chat img { display: block; width: 100%; height: 100%; }
 @media (max-width: 720px) {
-  .whatsapp-chat { right: 50px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; }
-  body:has(.cart-page) .whatsapp-chat { bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
+  .whatsapp-chat { right: 50px; bottom: calc(76px + var(--safe-bottom, 0px)); width: 50px; height: 50px; }
+  body:has(.cart-page) .whatsapp-chat { bottom: calc(148px + var(--safe-bottom, 0px)); }
 }
 
 /* Department cards: photo on top, name and a line about it below. */
@@ -2089,7 +2092,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
   }
   .filters-foot {
     display: block;
-    padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+    padding: 12px 18px calc(12px + var(--safe-bottom, 0px));
     border-top: 1px solid var(--border);
   }
   .filter-option { padding: 9px 8px; font-size: 14px; }
@@ -2864,7 +2867,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
      it is obvious there is more. */
 
 @media (max-width: 720px) {
-  body { font-size: 14px; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body { font-size: 14px; padding-bottom: calc(64px + var(--safe-bottom, 0px)); }
   .wrap { padding: 0 16px; }
 
   /* ---- header */
@@ -3090,7 +3093,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
     background: var(--surface);
     border-top: 1px solid var(--border);
     box-shadow: 0 -4px 18px rgba(10, 30, 20, 0.06);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-bottom, 0px);
   }
   .mobile-nav-item {
     display: flex;
@@ -3141,7 +3144,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
     position: fixed;
     left: 10px;
     right: 10px;
-    bottom: calc(70px + env(safe-area-inset-bottom));
+    bottom: calc(70px + var(--safe-bottom, 0px));
     z-index: 61;
     padding: 10px 8px 10px 10px;
     background: var(--surface);
@@ -3329,7 +3332,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
   .review-prompt {
     width: 100%;
     max-height: 88dvh;
-    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+    padding: 20px 16px calc(16px + var(--safe-bottom, 0px));
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   }
   .review-prompt-item { flex-wrap: wrap; }
@@ -3798,7 +3801,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
     top: auto;
     z-index: 90;
     margin: 0;
-    padding: 12px 8px calc(12px + env(safe-area-inset-bottom));
+    padding: 12px 8px calc(12px + var(--safe-bottom, 0px));
     border-radius: 18px 18px 0 0;
     box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
   }
@@ -3881,7 +3884,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
     position: fixed;
     left: 6px;
     right: 6px;
-    bottom: calc(64px + env(safe-area-inset-bottom));
+    bottom: calc(64px + var(--safe-bottom, 0px));
     z-index: 55;
   }
   .cat-delivery:empty { display: none; }
@@ -4183,7 +4186,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
 @media (max-width: 720px) {
   .orders-title { display: none; }
   .orders-count { display: block; margin: 0 2px 8px; font-size: 12.5px; color: var(--text-muted); }
-  body .wrap.orders-page { padding-left: 12px; padding-right: 12px; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  body .wrap.orders-page { padding-left: 12px; padding-right: 12px; padding-bottom: calc(84px + var(--safe-bottom, 0px)); }
   .orders-page .cat-mobile-head { margin-left: -12px; margin-right: -12px; padding-left: 4px; }
   .orders-page .order-list { max-width: none; }
 }
@@ -4199,7 +4202,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
   body .wrap.acct-page {
     padding-left: 16px;
     padding-right: 16px;
-    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    padding-bottom: calc(92px + var(--safe-bottom, 0px));
   }
   .acct-page .cat-mobile-head { margin-left: -16px; margin-right: -16px; padding: 6px 10px 6px 6px; background: var(--bg-alt); }
 
@@ -4345,7 +4348,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
 @media (max-width: 720px) {
   /* a calmer page: light background, the site's tab bar and footer out of the
      way (the checkout bar takes the bottom), a compact sticky header */
-  body:has(.cart-page) { background: var(--bg-alt); padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+  body:has(.cart-page) { background: var(--bg-alt); padding-bottom: calc(156px + var(--safe-bottom, 0px)); }
   body:has(.cart-page) .utility,
   body:has(.cart-page) .catbar,
   body:has(.cart-page) .footer,
@@ -4486,7 +4489,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
     position: fixed;
     left: 0;
     right: 0;
-    bottom: calc(60px + env(safe-area-inset-bottom)); /* sits on top of the tab bar */
+    bottom: calc(60px + var(--safe-bottom, 0px)); /* sits on top of the tab bar */
     z-index: 59;
     align-items: center;
     justify-content: space-between;
@@ -4720,7 +4723,7 @@ body:has(.cart-page) .logo-img { height: 32px; }
 }
 .ae-label-pick button.on { border-color: var(--brand); background: var(--brand-mist); color: var(--brand-dark); font-weight: 600; }
 
-.ae-foot { padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--border); }
+.ae-foot { padding: 12px 14px calc(12px + var(--safe-bottom, 0px)); background: #fff; border-top: 1px solid var(--border); }
 .ae-save {
   width: 100%; height: 50px; border: 0; border-radius: 10px; cursor: pointer;
   background: var(--brand); color: #fff; font: inherit; font-size: 16px; font-weight: 600;
@@ -4754,7 +4757,7 @@ body:has(.cart-page) .logo-img { height: 32px; }
   color: var(--brand); letter-spacing: 0.03em; text-transform: uppercase;
 }
 .ap-add:hover { background: var(--brand-mist); }
-.ap-list { overflow-y: auto; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.ap-list { overflow-y: auto; padding-bottom: calc(10px + var(--safe-bottom, 0px)); }
 .ap-item { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); position: relative; }
 .ap-item.on { background: var(--brand-mist); }
 .ap-item.blocked .ap-pick { opacity: 0.45; cursor: not-allowed; }
@@ -5246,6 +5249,14 @@ body:has(.cart-page) .logo-img { height: 32px; }
   .cat-field-btn { flex: 0 0 28px; width: 28px; height: 28px; }
 }
 
+/* phone browse header: the search bar's icon and "Search groceries" */
+@media (max-width: 720px) {
+  .cat-mobile-pill.cat-mobile-pill-btn { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 12px; text-align: left; }
+  .cat-mobile-pill.cat-mobile-pill-btn svg { width: 15px; height: 15px; color: var(--text-muted); }
+  .cat-mobile-pill.cat-mobile-pill-btn span { display: block; font-size: 13.5px; font-weight: 400; color: var(--text-muted); }
+  .cat-mobile-head.ref .cat-search-field input::placeholder { color: var(--text-muted); opacity: 1; }
+}
+
 /* phone browse header: a little room above */
 @media (max-width: 720px) {
   .cat-mobile-head.ref { padding-top: 12px; padding-bottom: 6px; }
@@ -5597,7 +5608,7 @@ body:has(.help-page) .search-form { display: none; }
 @media (max-width: 400px) {
   .cart-drawer-controls { grid-column: 2 / -1; justify-self: end; }
 }
-.cart-drawer-foot { padding: 16px 24px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #e5eae5; }
+.cart-drawer-foot { padding: 16px 24px max(16px, var(--safe-bottom, 0px)); border-top: 1px solid #e5eae5; }
 .cart-drawer-foot p { margin: 0 0 12px; font-size: 13px; }
 @keyframes cart-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @media (max-width: 400px) {
@@ -6985,7 +6996,7 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
 
 /* Phone: free-delivery progress as a slim pill above the bottom nav (not a wide card over the products). */
 @media (max-width: 720px) {
-  .cat-delivery { left: 50% !important; right: auto !important; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); bottom: calc(72px + env(safe-area-inset-bottom)) !important; pointer-events: none; }
+  .cat-delivery { left: 50% !important; right: auto !important; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); bottom: calc(72px + var(--safe-bottom, 0px)) !important; pointer-events: none; }
   .fd-floating { position: relative; display: flex !important; align-items: center; gap: 8px; padding: 7px 14px 9px !important; border-radius: 999px !important; background: #fff !important; border: 1px solid rgba(27, 122, 58, .22) !important; box-shadow: 0 6px 18px rgba(10, 30, 20, .16) !important; overflow: hidden; pointer-events: auto; }
   .fd-floating .fd-head { gap: 6px; }
   .fd-floating .fd-head svg { width: 14px; height: 14px; flex: 0 0 14px; }
@@ -7006,12 +7017,12 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
 /* Phone category pages: no big blank band under the product list; the room for the bottom nav goes at the very end of the page. */
 @media (max-width: 720px) {
   .split.cat-layout { padding-bottom: 8px !important; }
-  body:has(.cat-mobile-head) { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  body:has(.cat-mobile-head) { padding-bottom: calc(112px + var(--safe-bottom, 0px)); }
 }
 
 /* Phone listing pages: only as much room under the content as the bottom nav needs. */
 @media (max-width: 720px) {
-  body:has(.cat-mobile-head) { padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important; }
+  body:has(.cat-mobile-head) { padding-bottom: calc(68px + var(--safe-bottom, 0px)) !important; }
   body:has(.cat-mobile-head) main { padding-bottom: 0 !important; margin-bottom: 0 !important; }
 }
 
@@ -7021,14 +7032,13 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
   .whatsapp-chat {
     right: 12px !important;
     left: auto !important;
-    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(74px + var(--safe-bottom, 0px)) !important;
     width: 46px !important;
     height: 46px !important;
     z-index: 60 !important;
   }
-  .whatsapp-chat svg { width: 22px !important; height: 22px !important; flex-basis: 22px !important; }
   .whatsapp-chat:hover { transform: none !important; }
-  body:has(.cart-page) .whatsapp-chat { bottom: calc(148px + env(safe-area-inset-bottom, 0px)) !important; }
+  body:has(.cart-page) .whatsapp-chat { bottom: calc(148px + var(--safe-bottom, 0px)) !important; }
 }
 
 /* ------------------------------------------------------------------
@@ -7068,7 +7078,7 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
 .cart-drawer-bill .bill-row.save-row > span:last-child { font-weight: 700; }
 .cart-drawer-bill .bill-row.total { margin-top: 2px; padding-top: 12px; font-size: 16px; color: var(--text); }
 .cart-drawer-bill .bill-row.total > span:last-child { font-weight: 800; }
-.cart-drawer-foot { padding: 12px 16px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid #e8eee8; background: #fff; box-shadow: 0 -6px 18px rgba(15,40,25,.06); }
+.cart-drawer-foot { padding: 12px 16px max(14px, var(--safe-bottom, 0px)); border-top: 1px solid #e8eee8; background: #fff; box-shadow: 0 -6px 18px rgba(15,40,25,.06); }
 .cart-drawer-foot .cart-drawer-cta { height: 50px; border-radius: 14px; font-size: 15.5px; font-weight: 800; }
 @media (max-width: 400px) {
   .cart-drawer-head, .cart-drawer-foot { padding-left: 14px; padding-right: 14px; }
@@ -7101,7 +7111,7 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
 .cart-drawer-bill h3 { font-size: 13.5px; }
 .cart-drawer-bill .bill-row { font-size: 12.5px; }
 .cart-drawer-bill .bill-row.total { font-size: 14.5px; padding-top: 10px; }
-.cart-drawer-foot { padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+.cart-drawer-foot { padding: 10px 14px max(12px, var(--safe-bottom, 0px)); }
 .cart-drawer-foot p { font-size: 12px; margin-bottom: 8px; }
 .cart-drawer-foot .cart-drawer-cta { height: 44px; font-size: 14px; border-radius: 12px; }
 
@@ -7127,7 +7137,7 @@ dialog.coming-soon img { display: block; width: 100%; height: auto; border-radiu
 }
 
 /* Cart drawer footer: total on the left, checkout button on the right. */
-.cart-drawer-foot { padding: 10px 14px max(12px, env(safe-area-inset-bottom)); }
+.cart-drawer-foot { padding: 10px 14px max(12px, var(--safe-bottom, 0px)); }
 .cart-drawer-min { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #fff6e5; color: #8a5a00; font-size: 11.5px; font-weight: 600; text-align: center; }
 .cart-drawer-checkout { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cdc-total { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
@@ -7580,7 +7590,7 @@ body:has(.auth-page) .crumbs { display: none !important; }
 
   .auth-page > .auth-card {
     flex: 1; max-width: none; width: 100%; margin: 0; border: 0; box-shadow: none;
-    border-radius: 26px 26px 0 0; padding: 26px 20px calc(28px + env(safe-area-inset-bottom, 0px));
+    border-radius: 26px 26px 0 0; padding: 26px 20px calc(28px + var(--safe-bottom, 0px));
     background: #fff;
   }
   .auth-card .auth-head { display: none; }
@@ -7808,7 +7818,7 @@ body:has(.auth-page) .crumbs { display: none !important; }
 
 /* Wishlist: bottom popup (one line) and the wishlist page */
 .wishlist-toast {
-  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom, 0px)); transform: translateX(-50%);
   z-index: 100; display: flex; align-items: center; gap: 14px; white-space: nowrap;
   max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 10px;
   background: #1f2a24; color: #fff; font-size: 13px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,.18);
@@ -7816,7 +7826,7 @@ body:has(.auth-page) .crumbs { display: none !important; }
 .wishlist-toast a { color: #8be0a4; font-weight: 700; text-decoration: none; }
 .wishlist-empty { text-align: center; padding: 48px 16px; color: var(--text-muted); display: grid; gap: 14px; justify-items: center; }
 @media (max-width: 720px) {
-  .wishlist-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .wishlist-toast { bottom: calc(76px + var(--safe-bottom, 0px)); }
   .wishlist-page .wishlist-title { display: none; }
 }
 
@@ -8452,7 +8462,7 @@ body:has(.auth-page) .crumbs { display: none !important; }
 .return-fine { margin: 10px 0 0; font-size: 11.5px; color: var(--text-muted); text-align: center; }
 @media (max-width: 640px) {
   .return-backdrop { align-items: flex-end; padding: 0; }
-  .return-sheet { max-width: none; border-radius: 18px 18px 0 0; max-height: 88vh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .return-sheet { max-width: none; border-radius: 18px 18px 0 0; max-height: 88vh; padding-bottom: calc(14px + var(--safe-bottom, 0px)); }
 }
 .return-req { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #fdecea; color: #c62828; font-size: 10.5px; font-weight: 600; }
 .return-hint { margin: -4px 0 8px; font-size: 12px; color: var(--text-muted); }
@@ -9281,7 +9291,7 @@ span.edit-profile-photo { cursor: default; }
 @media (max-width: 720px) {
   .auth-v2 .empty-hero-text { max-width: 300px; font-size: 14px; line-height: 1.5; margin-top: 14px; }
   /* clear the bottom tab bar and the WhatsApp button */
-  .auth-page.auth-v2 { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+  .auth-page.auth-v2 { padding-bottom: calc(150px + var(--safe-bottom, 0px)); }
 }
 /* Login picture: veg and fruit beside the phone, gently swaying */
 .auth-art .auth-produce { transform-box: fill-box; transform-origin: 50% 100%; animation: np-sway 4.4s ease-in-out infinite; }
@@ -9658,7 +9668,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 
 /* "Open in Chrome / Safari" — shown when the site runs inside WhatsApp, Instagram, … */
 .inapp-notice {
-  position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 2147483000;
+  position: fixed; left: 10px; right: 10px; bottom: calc(10px + var(--safe-bottom, 0px)); z-index: 2147483000;
   display: flex; align-items: flex-start; gap: 12px; max-width: 520px; margin: 0 auto; padding: 14px 40px 14px 14px;
   border-radius: 18px; background: #fff; color: #121812; border: 1px solid #d9e7d2;
   box-shadow: 0 18px 44px rgba(20, 60, 25, .22); animation: inapp-in .3s ease-out;
@@ -9835,7 +9845,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 
 /* ---- "Order sound is paused" (components/AlertSound.jsx) ---- */
 .sound-unlock {
-  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 2147482000; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(84px + var(--safe-bottom, 0px)); z-index: 2147482000; transform: translateX(-50%);
   display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 18px 10px 14px;
   border: 1px solid #f1d6a6; border-radius: 999px; cursor: pointer; font: inherit; text-align: left;
   background: #fff8ea; color: var(--text); box-shadow: 0 12px 32px rgba(15, 40, 20, .18);

@@ -23,7 +23,7 @@ export default {
     // delivery app). The project used to point at another person's account,
     // which made every `eas build` fail with "Entity not authorized".
     owner: "baranidharansm098",
-    version: "0.1.0",
+    version: "1.0.0",
     orientation: "portrait",
     userInterfaceStyle: "light",
     scheme: "hosurbasket",
@@ -46,10 +46,26 @@ export default {
     ios: {
       supportsTablet: false,
       bundleIdentifier: "com.hosurbasket.customer",
+      // What the website asks for: "use my location", a photo for a return.
+      infoPlist: {
+        NSLocationWhenInUseUsageDescription: "Used to find your delivery address.",
+        NSCameraUsageDescription: "Used to add a photo to a return request.",
+        NSPhotoLibraryUsageDescription: "Used to add a photo to a return request.",
+      },
     },
 
     android: {
       package: "com.hosurbasket.customer",
+      // "Use my location" when adding a delivery address.
+      permissions: ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"],
+      // Added by the template but not needed; Google asks about them.
+      blockedPermissions: [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+      ],
+      // Play Store: add 1 for every new upload (Google refuses a repeat).
+      versionCode: 1,
       adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FFFDF6" },
       ...(hasFirebase ? { googleServicesFile: "./google-services.json" } : {}),
     },

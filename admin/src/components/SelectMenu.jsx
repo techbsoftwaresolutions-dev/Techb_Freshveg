@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "./Toaster";
 
 // A dropdown drawn by the app rather than the browser. A native <select>
 // opens a list the page cannot style — system font, OS highlight colour,
@@ -13,6 +14,9 @@ import { createPortal } from "react-dom";
 //
 // Keyboard: ↑/↓ to move, Enter to choose, Esc to close, and typing goes
 // straight into the search box.
+//
+// With `onCreate`, the field itself becomes the search box and the list ends
+// with "+ Add “…” as new material"; with `onRename`, each row gets a pencil.
 export default function SelectMenu({
   value,
   onChange,
@@ -29,6 +33,10 @@ export default function SelectMenu({
   onAdd, // when set, the popover opens with a small "type a name + Add" bar on top
   addPlaceholder = "Type a name…",
   onRemove, // with `removable` options: shows × on that row
+  onCreate, // async (text) => value of the new option, which is then picked
+  createNoun = "option", // "material" → + Add "Copper" as new material
+  onRename, // async (value, label): saves an option's new name
+  onDelete, // async (value): removes an option for good, after asking in the row
   multiple = false, // value is an array; rows get checkboxes and the menu stays open while ticking
   multipleLabel = (n) => `${n} selected`,
 }) {
@@ -42,8 +50,16 @@ export default function SelectMenu({
   const listRef = useRef(null);
   const searchRef = useRef(null);
   const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null); // { value, label, remove } of the row being renamed or removed
+  // Adding is async; the choice it makes must go through the newest onChange.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const valueRef = useRef(value);
+  valueRef.current = value;
 
-  const withSearch = !onAdd && (searchable ?? options.filter((o) => !o.group).length > 8);
+  const combo = Boolean(onCreate);
+  const withSearch = !onAdd && !combo && (searchable ?? options.filter((o) => !o.group).length > 8);
 
   // Each option knows its section (the nearest depth-0 option above it), so
   // a search can keep the heading a match sits under.
@@ -72,11 +88,14 @@ export default function SelectMenu({
               (o.section && o.section.label.toLowerCase().includes(term)))
         )
       : annotated;
+    if (combo && term && !annotated.some((o) => !o.group && o.label.trim().toLowerCase() === term)) {
+      return [...list, { value: "__create__", label: query.trim(), depth: 0, isCreate: true }];
+    }
     return emptyLabel && !term ? [{ value: "", label: emptyLabel, depth: 0, isEmpty: true }, ...list] : list;
-  }, [annotated, query, emptyLabel]);
+  }, [annotated, query, emptyLabel, combo]);
 
   const picked = multiple ? (Array.isArray(value) ? value : []).map(String) : null;
-  const isPicked = (o) => !o.isEmpty && (multiple ? picked.includes(String(o.value)) : String(o.value) === String(value ?? ""));
+  const isPicked = (o) => !o.isEmpty && !o.isCreate && (multiple ? picked.includes(String(o.value)) : String(o.value) === String(value ?? ""));
   const pickedOptions = multiple ? annotated.filter((o) => !o.group && picked.includes(String(o.value))) : [];
   const selected = multiple
     ? pickedOptions.length === 1
@@ -115,6 +134,7 @@ export default function SelectMenu({
     if (!open) return undefined;
     setQuery("");
     setDraft("");
+    setEditing(null);
     const at = annotated.findIndex((o) => !o.group && isPicked(o));
     setActive(Math.max(0, (emptyLabel ? 1 : 0) + at));
     const onDown = (event) => {
@@ -129,7 +149,7 @@ export default function SelectMenu({
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", onScroll, true);
     // Focus the search, or the list itself, so the keyboard works at once.
-    requestAnimationFrame(() => (withSearch || onAdd ? searchRef.current : listRef.current)?.focus());
+    requestAnimationFrame(() => (withSearch || onAdd || combo ? searchRef.current : listRef.current)?.focus());
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("resize", measure);
@@ -151,11 +171,70 @@ export default function SelectMenu({
 
   const close = () => {
     setOpen(false);
-    buttonRef.current?.focus();
+    // Next frame: while open, an add-able dropdown shows an input in place of its button.
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  const createOption = async (text) => {
+    if (!text || busy) return;
+    setBusy(true);
+    try {
+      const created = await onCreate(text);
+      if (created == null) return;
+      if (multiple) {
+        const now = (Array.isArray(valueRef.current) ? valueRef.current : []).map(String);
+        if (!now.includes(String(created))) onChangeRef.current?.([...now, String(created)]);
+        setQuery("");
+      } else {
+        close();
+        onChangeRef.current?.(created);
+      }
+    } catch (err) {
+      toast.error(err.message || "Couldn't add this. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveRename = async () => {
+    const text = editing?.label.trim();
+    if (!text || busy) return;
+    const before = options.find((o) => String(o.value) === String(editing.value));
+    if (before && before.label !== text) {
+      setBusy(true);
+      try {
+        await onRename(editing.value, text);
+      } catch (err) {
+        toast.error(err.message || "Couldn't rename this. Try again.");
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setEditing(null);
+    requestAnimationFrame(() => (searchRef.current || listRef.current)?.focus());
+  };
+
+  const confirmRemove = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await onDelete(editing.value);
+    } catch (err) {
+      toast.error(err.message || "Couldn't remove this. Try again.");
+    } finally {
+      setBusy(false);
+      setEditing(null);
+      requestAnimationFrame(() => (searchRef.current || listRef.current)?.focus());
+    }
   };
 
   const choose = (option) => {
     if (!selectable(option)) return;
+    if (option.isCreate) {
+      createOption(option.label);
+      return;
+    }
     if (multiple) {
       // "All …" clears every tick; any other row toggles its own.
       if (option.isEmpty) onChange?.([]);
@@ -182,6 +261,8 @@ export default function SelectMenu({
   };
 
   const onKeyDown = (event) => {
+    // Enter on a row's own button (rename, save) presses that button.
+    if (event.key === "Enter" && event.target.closest("button")) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       move(1);
@@ -281,6 +362,68 @@ export default function SelectMenu({
                       </li>
                     );
                   }
+                  if (option.isCreate) {
+                    return (
+                      <li
+                        key="create"
+                        data-index={index}
+                        role="option"
+                        aria-selected={false}
+                        className={`select-menu-option create${index === active ? " active" : ""}`}
+                        onMouseEnter={() => setActive(index)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          choose(option);
+                        }}
+                      >
+                        {busy ? "Adding…" : `+ Add "${option.label}" as new ${createNoun}`}
+                      </li>
+                    );
+                  }
+                  if (editing && !option.isEmpty && String(option.value) === String(editing.value)) {
+                    if (editing.remove) {
+                      return (
+                        <li key={`remove-${option.value}`} className="select-menu-edit" role="presentation">
+                          <span className="select-menu-label" title={option.label}>Remove “{option.label}”?</span>
+                          <button type="button" className="select-menu-add-btn cancel" aria-label="No, keep it" disabled={busy} onClick={() => setEditing(null)}>
+                            No
+                          </button>
+                          <button type="button" autoFocus className="select-menu-add-btn danger" disabled={busy} onClick={confirmRemove}>
+                            {busy ? "…" : "Yes"}
+                          </button>
+                        </li>
+                      );
+                    }
+                    return (
+                      <li key={`edit-${option.value}`} className="select-menu-edit" role="presentation">
+                        <input
+                          type="text"
+                          autoFocus
+                          maxLength={60}
+                          value={editing.label}
+                          disabled={busy}
+                          aria-label={`New name for ${option.label}`}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => setEditing({ ...editing, label: e.target.value })}
+                          onKeyDown={(e) => {
+                            e.stopPropagation();
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              saveRename();
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditing(null);
+                              requestAnimationFrame(() => (searchRef.current || listRef.current)?.focus());
+                            }
+                          }}
+                        />
+                        <button type="button" className="select-menu-add-btn" disabled={busy || !editing.label.trim()} onClick={saveRename}>
+                          {busy ? "Saving…" : "Save"}
+                        </button>
+                      </li>
+                    );
+                  }
                   const isSelected = isPicked(option);
                   const checked = multiple && (option.isEmpty ? picked.length === 0 : isSelected);
                   return (
@@ -321,6 +464,40 @@ export default function SelectMenu({
                         {option.label}
                       </span>
                       {option.hint ? <span className="select-menu-hint">{option.hint}</span> : null}
+                      {onRename && !option.isEmpty ? (
+                        <button
+                          type="button"
+                          className="select-menu-rename"
+                          aria-label={`Rename ${option.label}`}
+                          title="Rename"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing({ value: option.value, label: option.label });
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 20h4L19 9l-4-4L4 16v4Z" />
+                          </svg>
+                        </button>
+                      ) : null}
+                      {onDelete && !option.isEmpty ? (
+                        <button
+                          type="button"
+                          className="select-menu-rename delete"
+                          aria-label={`Remove ${option.label}`}
+                          title="Remove"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing({ value: option.value, label: option.label, remove: true });
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+                          </svg>
+                        </button>
+                      ) : null}
                       {option.removable && onRemove ? (
                         <button
                           type="button"
@@ -346,6 +523,9 @@ export default function SelectMenu({
               ) : (
                 <li className="select-menu-none">Nothing matches “{query}”</li>
               )}
+              {combo && !query.trim() ? (
+                <li className="select-menu-create-hint" role="presentation">Type to search or add a new {createNoun}</li>
+              ) : null}
             </ul>
           </div>,
           document.body
@@ -358,6 +538,27 @@ export default function SelectMenu({
       ref={rootRef}
       style={style}
     >
+      {open && combo ? (
+        <div className="select-menu-button editing" ref={buttonRef}>
+          <input
+            ref={searchRef}
+            id={id}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-label={ariaLabel || `Search or add ${createNoun}`}
+            autoComplete="off"
+            maxLength={60}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={selected?.label || `Type to search or add ${createNoun}`}
+          />
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="select-menu-chevron" onMouseDown={(e) => e.preventDefault()} onClick={close}>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </div>
+      ) : (
       <button
         type="button"
         id={id}
@@ -394,6 +595,7 @@ export default function SelectMenu({
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
+      )}
       {pop}
     </div>
   );

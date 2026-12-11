@@ -11,6 +11,7 @@
     "web": "expo start --web",
     "preandroid": "node scripts/ensure-deps.mjs",
     "build:apk": "node scripts/build-apk.cjs",
+    "build:playstore": "node scripts/build-apk.cjs --aab",
     "build:apk:debug": "node scripts/build-apk.cjs --debug"
   },
   "dependencies": {
@@ -40,6 +41,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.26.0",
-    "babel-preset-expo": "~58.0.0"
+    "babel-preset-expo": "~58.0.0",
+    "react-refresh": "^0.14.2"
   }
 }
