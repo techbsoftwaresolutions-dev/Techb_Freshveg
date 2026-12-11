@@ -1,40 +1,28 @@
 "use client";
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/Providers";
-import { api } from "@/lib/client-api";
-import { rupees } from "@/lib/format";
 
 const REF_KEY = "commerce.web.ref";
 
-export default function LoginPage() {
-  return (
-    <Suspense fallback={<div className="wrap"><div className="empty">Loading…</div></div>}>
-      <LoginForm />
-    </Suspense>
-  );
+// Where to go after signing in. Checkout, orders and the like return the
+// customer to what they were doing; signing in from the Account tab lands on
+// the home page. Only on-site paths are accepted.
+function nextPath() {
+  const wanted = new URLSearchParams(window.location.search).get("next") || "/";
+  return !wanted.startsWith("/") || wanted.startsWith("//") || wanted === "/account" ? "/" : wanted;
 }
 
-function LoginForm() {
+// The address is read in the browser (not with useSearchParams), so the server
+// sends the finished page and nothing jumps while it loads.
+export default function LoginPage() {
   const router = useRouter();
-  const params = useSearchParams();
-  // Where to go after signing in. Checkout, orders and the like return the
-  // customer to what they were doing; signing in from the Account tab lands on
-  // the home page. Only on-site paths are accepted.
-  const wanted = params.get("next") || "/";
-  const next = !wanted.startsWith("/") || wanted.startsWith("//") || wanted === "/account" ? "/" : wanted;
   const { requestOtp, verifyOtp, signedIn } = useAuth();
 
   const [step, setStep] = useState("phone");
-  // Only Login now: the mobile number, then a one-time code. A first login
-  // creates the account. (The Sign Up form below is kept but never shown.)
-  const [mode] = useState("login");
-  const signup = mode === "signup";
   const [phone, setPhone] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [devCode, setDevCode] = useState(null);
   const [rolling, setRolling] = useState(false);
@@ -44,42 +32,22 @@ function LoginForm() {
   const timer = useRef(null);
 
   // A friend's code: from an invite link (?ref=CODE, remembered in case the
-  // page is reloaded) or typed here. It is only used if this turns out to be
-  // a brand-new account.
+  // page is reloaded). It is only used if this turns out to be a brand-new
+  // account.
   const [refCode, setRefCode] = useState("");
-  const [refOpen, setRefOpen] = useState(false);
-  const [refInfo, setRefInfo] = useState(null);
 
   useEffect(() => {
-    let value = (params.get("ref") || "").trim().toUpperCase();
+    let value = (new URLSearchParams(window.location.search).get("ref") || "").trim().toUpperCase();
     try {
       if (value) localStorage.setItem(REF_KEY, value);
       else value = localStorage.getItem(REF_KEY) || "";
     } catch {}
-    if (value) {
-      setRefCode(value);
-      setRefOpen(true);
-    }
-  }, [params]);
+    if (value) setRefCode(value);
+  }, []);
 
   useEffect(() => {
-    const value = refCode.trim();
-    if (value.length < 4) {
-      setRefInfo(null);
-      return undefined;
-    }
-    const timer2 = setTimeout(() => {
-      api
-        .get(`/referrals/validate/${encodeURIComponent(value)}`)
-        .then((data) => setRefInfo(data))
-        .catch(() => setRefInfo(null));
-    }, 350);
-    return () => clearTimeout(timer2);
-  }, [refCode]);
-
-  useEffect(() => {
-    if (signedIn) router.replace(next);
-  }, [signedIn, next, router]);
+    if (signedIn) router.replace(nextPath());
+  }, [signedIn, router]);
 
   useEffect(() => () => clearInterval(timer.current), []);
 
@@ -126,14 +94,13 @@ function LoginForm() {
       await verifyOtp(
         phone,
         code,
-        signup ? name.trim() : undefined,
-        refCode.trim() || undefined, // from an invite link; only counts for a new account
-        signup ? email.trim() || undefined : undefined
+        undefined, // a first login creates the account; the name is added later
+        refCode.trim() || undefined // from an invite link; only counts for a new account
       );
       try {
         localStorage.removeItem(REF_KEY);
       } catch {}
-      router.replace(next);
+      router.replace(nextPath());
     } catch (err) {
       setError(err.message);
     } finally {
@@ -141,291 +108,94 @@ function LoginForm() {
     }
   }
 
-  // One screen, never a scroll: the whole design shrinks evenly to fit the
-  // window's height (same layout, just smaller). Not while typing, so a
-  // phone keyboard opening doesn't shrink it under the shopper's thumb.
-  const frameRef = useRef(null);
-  const useIsoLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
-  useIsoLayout(() => {
-    const el = frameRef.current;
-    if (!el) return undefined;
-    // A resize while typing is the phone keyboard opening: leave the size be.
-    // Switching Login / Sign Up or showing an error always re-fits.
-    const fit = (fromResize) => {
-      if (fromResize === true && el.contains(document.activeElement) && document.activeElement?.tagName === "INPUT" && el.style.zoom) return;
-      el.style.zoom = "";
-      el.style.minHeight = "";
-      el.style.width = "";
-      el.style.maxWidth = "";
-      el.style.height = "";
-      el.style.backgroundSize = "";
-      const card = el.querySelector(".lg-card");
-      if (card) {
-        card.style.transform = "";
-        card.style.minHeight = "";
-        card.style.width = "";
-      }
-      // Desktop: the scene is the designed picture (1672 x 941) filling a
-      // frame as wide as the website's content (logo to cart) and as tall as
-      // the window. The picture may stretch up to 12% taller; past that it
-      // grows evenly and loses a little at the sides. The card follows the
-      // painted card in it.
-      if (window.innerWidth > 760) {
-        const maxW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--max")) || 1240;
-        const W = Math.min(window.innerWidth - 32, maxW);
-        const H = window.innerHeight; // top to bottom, no gap
-        const sy = H / 941;
-        const sx = Math.max(W / 1672, sy / 1.12);
-        const ox = (W - 1672 * sx) / 2;
-        el.style.width = `${W}px`;
-        el.style.height = `${H}px`;
-        el.style.backgroundSize = `${1672 * sx}px ${941 * sy}px`;
-        const logo = el.querySelector(".lg-desk-logo");
-        if (logo) {
-          // the painted logo tile: x 309-469, y 85-240 of the picture
-          logo.style.left = `${ox + 309 * sx}px`;
-          logo.style.top = `${85 * sy}px`;
-          logo.style.width = `${160 * sx}px`;
-          logo.style.height = `${155 * sy}px`;
-          logo.style.borderRadius = `${34 * sx}px`;
-        }
-        if (card) {
-          const left = ox + 306 * sx;
-          const top = 406 * sy;
-          // Wider than the painted card (936 x 412 at x 368) and centred on it.
-          const place = (s) => {
-            card.style.width = `${(1060 * sx) / s}px`;
-            card.style.minHeight = `${(412 * sy) / s}px`;
-          };
-          place(sx);
-          // A long Sign Up form shrinks a little more to stay on screen, and
-          // gets wider inside so it still covers the painted card.
-          let s = sx;
-          if (top + card.offsetHeight * s > H - 12) {
-            s = (H - top - 12) / card.offsetHeight;
-            place(s);
-            s = Math.min(s, (H - top - 12) / card.offsetHeight);
-            place(s);
-          }
-          card.style.transform = `translate(${left}px, ${top}px) scale(${s})`;
-        }
-        return;
-      }
-      // The frame keeps the website's content width (logo to cart) whatever
-      // the zoom: only what is inside it gets smaller.
-      const width = el.getBoundingClientRect().width;
-      const gap = window.innerWidth <= 760 ? 0 : 32; // the frame's margin on wide screens
-      const avail = window.innerHeight - gap;
-      // How tall the design really is: down to the card and the space under it
-      // (the hill and the hills picture behind are decoration, cut to fit).
-      const top = el.getBoundingClientRect().top;
-      const natural = card
-        ? card.getBoundingClientRect().bottom - top + (parseFloat(getComputedStyle(card).marginBottom) || 0)
-        : el.scrollHeight;
-      if (natural > avail + 1) {
-        const z = Math.max(0.5, avail / natural);
-        el.style.zoom = String(z);
-        el.style.minHeight = `${avail / z}px`;
-        el.style.width = `${width / z}px`;
-        el.style.maxWidth = "none";
-      }
-    };
-    fit();
-    const late = setTimeout(fit, 300); // once fonts and pictures have sized
-    const onResize = () => fit(true);
-    window.addEventListener("resize", onResize);
-    return () => {
-      clearTimeout(late);
-      window.removeEventListener("resize", onResize);
-    };
-  }, [step, refOpen, error, mode, Boolean(refInfo)]);
-
   const arrow = (
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
   );
 
+  // The layout and both sizes (desktop scene, phone column) are in login.css.
   return (
-    <div className="auth-page auth-v4">
-      {/* The welcome screen every visitor sees before the shop, laid out like
-          the design: sky and leaves, the title with three promises on the
-          left, the basket on the right, the login card on a green hill, and
-          the shop-to-door delivery scene along the bottom. Kept to the same
-          width as the rest of the website. */}
-      <div className="lg-frame" ref={frameRef}>
-      <img className="lg-leaves" src="/login-art/leaves.webp" alt="" width="315" height="170" />
-      <img className="lg-basket" src="/login-art/basket.webp" alt="" width="480" height="315" />
-      <span className="lg-hill" aria-hidden="true" />
+    <div className="hbl">
+      <div className="hbl-stage">
+        <img className="hbl-leaves left" src="/login-art/v5-leaves.webp" alt="" width="630" height="340" />
+        <img className="hbl-leaves right" src="/login-art/v5-leaves.webp" alt="" width="630" height="340" />
 
-      {/* desktop: our own logo over the one painted in the picture */}
-      <span className="lg-desk-logo" aria-hidden="true">
-        <img src="/logo-mark.png" alt="" width="512" height="423" />
-      </span>
-      <header className="lg-hero">
-        <span className="lg-logo">
-          <img src="/logo-mark.png" alt="Hosur Basket" width="92" height="76" />
-        </span>
-        <h1 className="lg-title">
-          <span className="lg-title-small">Welcome to</span>
-          <span className="lg-title-big">
-            Hosur <em>Basket</em>
-            <svg className="lg-title-leaf" viewBox="0 0 40 34" width="40" height="34" aria-hidden="true">
-              <path d="M4 30C6 14 18 4 36 3c-2 16-14 27-32 27z" fill="#3fae2a" />
-              <path d="M6 28C14 18 22 12 32 7" stroke="#e8f6dc" strokeWidth="2" fill="none" strokeLinecap="round" />
-            </svg>
-          </span>
-        </h1>
-        <p className="lg-tagline">
-          Fresh Groceries at Your <span>Doorstep</span>
-        </p>
-        <ul className="lg-chips">
-          <li>
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#f5b400" /></svg>
-            Fast Delivery
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 20c0-8 5-13 13-14-1 8-6 13-13 14z" fill="#43a047" /><path d="M10 19c1-7 5-12 11-13-1 7-5 11-11 13z" fill="#7cc35a" /></svg>
-            Farm Fresh
-          </li>
-          <li>
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z" fill="#2e9b3a" /><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Trusted Quality
-          </li>
-        </ul>
-        <img className="lg-scooter" src="/login-art/scooter-small.webp" alt="" width="148" height="95" />
-      </header>
+        <div className="hbl-logo">
+          <img className="hbl-logo-wide" src="/logo-horizontal.png" alt="Hosur Basket, your everyday supermarket" width="1200" height="370" />
+          <img className="hbl-logo-mark" src="/logo-mark.png" alt="" width="512" height="423" />
+          <img className="hbl-logo-word" src="/login-art/v5-wordmark.webp" alt="Hosur Basket, your everyday supermarket" width="743" height="132" />
+        </div>
 
-      <div className="auth-card lg-card">
-        {step === "phone" ? (
-          <div className="lg-tabs lg-tabs-one">
-            <span className="on">Login</span>
-          </div>
-        ) : null}
+        <section className="hbl-hero">
+          <p className="hbl-title">
+            Fresh Groceries
+          </p>
+          <p className="hbl-script">
+            at Your Doorstep
+            <svg viewBox="0 0 170 22" aria-hidden="true"><path d="M3 18C50 6 110 3 167 5 120 7 90 10 62 17" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>
+          </p>
+          <ul className="hbl-chips">
+            <li>
+              <svg viewBox="0 0 48 40" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12h8M3 18h6M1 24h6" /><rect x="12" y="12" width="11" height="10" rx="1.5" fill="currentColor" /><path d="M11 33c0-5 3-8 8-8h10l3 4h5l-3-15h5M29 25l-3-7 4-3 5 4" /><circle cx="29" cy="6" r="4" fill="currentColor" stroke="none" /><circle cx="16" cy="34" r="4" /><circle cx="40" cy="34" r="4" /><path d="M20 34h12c0-4 2-6 5-6" /></svg>
+              <span>Fast<br />Delivery</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 48 40" aria-hidden="true"><path d="M13 17 20 4M35 17 28 4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /><path fill="currentColor" d="M4 15h40v5h-2l-4 15a3 3 0 0 1-3 2H13a3 3 0 0 1-3-2L6 20H4z" /><path d="M17 24v8M24 24v8M31 24v8" stroke="#14532a" strokeWidth="2.6" strokeLinecap="round" /></svg>
+              <span>Farm<br />Fresh</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M20 1 4 7v12c0 10 7 17 16 20 9-3 16-10 16-20V7z" /><path d="m13 20 5 5 10-11" fill="none" stroke="#14532a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span>Trusted<br />Quality</span>
+            </li>
+          </ul>
+        </section>
 
-        {step === "code" ? (
-          <div className="lg-card-head">
-            <h2>Enter your code</h2>
-            <p>
-              We sent a 6-digit code to <span className="auth-nowrap">+91 {phone}.</span>
+        <img className="hbl-basket" src="/login-art/v5-m-basket.webp" alt="" width="1014" height="501" />
+
+        <div className="hbl-card">
+          {step === "phone" ? (
+            <Welcome />
+          ) : (
+            <h1 className="hbl-h">Enter your code</h1>
+          )}
+
+          {step === "code" ? (
+            <p className="hbl-sub">
+              We sent a 6-digit code to <span>+91 {phone}</span>
             </p>
-          </div>
-        ) : null}
+          ) : null}
 
-        {error ? <p className="notice error">{error}</p> : null}
+          {error ? <p className="notice error" role="alert">{error}</p> : null}
 
-        {step === "phone" ? (
-          <form onSubmit={send} className={signup ? "lg-signup" : undefined}>
-            <div className={signup ? "lg-row" : undefined}>
-            {signup ? (
-              <div className="field lg-field">
-                <label htmlFor="name">Full name<b className="req"> *</b></label>
-                <div className="lg-input">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
-                  <input
-                    id="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value.slice(0, 60))}
-                    placeholder="Your name"
-                    autoComplete="name"
-                    autoFocus
-                    required
-                  />
-                </div>
-              </div>
-            ) : null}
-            <div className="field lg-field">
-              <label htmlFor="phone" className={signup ? undefined : "sr-only"}>
-                Mobile number{signup ? <b className="req"> *</b> : null}
-              </label>
-              <div className="phone-input lg-phone">
-                <span>+91</span>
-                <svg className="lg-phone-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+          {step === "phone" ? (
+            <form onSubmit={send}>
+              <label htmlFor="phone">Mobile number</label>
+              <div className="hbl-phone">
+                <b>+91</b>
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.600 2.500 9.500 3l1.500 5-2.300 2a14 14 0 0 0 5.300 5.300l2-2.300 5 1.500.500 2.900c0 2-1.500 3.600-3.500 3.600C9.500 21 3 14.500 3 6c0-2 1.600-3.500 3.600-3.500z" /></svg>
                 <input
                   id="phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  placeholder={signup ? "10-digit number" : "10-digit mobile number"}
+                  placeholder="Enter mobile number"
                   inputMode="numeric"
                   autoComplete="tel-national"
-                  autoFocus={!signup}
+                  autoFocus
                   required
                 />
               </div>
-            </div>
-            </div>
-
-            {signup ? (
-              <>
-                <div className="field lg-field">
-                  <label htmlFor="email">Email <span className="lg-optional">(optional)</span></label>
-                  <div className="lg-input">
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
-                    <input
-                      id="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value.trim().slice(0, 120))}
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                    />
-                  </div>
-                </div>
-                <div className="ref-field">
-                  {/* The heading stays and opens or closes the box below it. */}
-                  <button
-                    type="button"
-                    className={`lg-ref-toggle${refOpen ? " open" : ""}`}
-                    onClick={() => setRefOpen((v) => !v)}
-                    aria-expanded={refOpen}
-                    aria-controls="refcode"
-                  >
-                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9z" /><circle cx="8" cy="8" r="1.6" /></svg>
-                    <span>Have a referral code? <span className="lg-optional">(optional)</span></span>
-                    <svg className="lg-ref-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </button>
-                  {refOpen ? (
-                    <div className="lg-ref-body">
-                      <input
-                        id="refcode"
-                        aria-label="Referral code"
-                        value={refCode}
-                        onChange={(e) => setRefCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12))}
-                        placeholder="Friend's code"
-                        autoComplete="off"
-                        spellCheck={false}
-                        autoFocus={!refCode}
-                      />
-                      {refInfo?.valid ? (
-                        <p className="ref-ok">
-                          Invited by <strong>{refInfo.referrerName}</strong> — you get {rupees(refInfo.friendReward)} after your first delivered order
-                          {refInfo.minFirstOrderValue ? ` of ${rupees(refInfo.minFirstOrderValue)} or more` : ""}.
-                        </p>
-                      ) : refInfo && refCode.trim().length >= 4 ? (
-                        <p className="ref-bad">This code isn&apos;t valid. You can still continue without it.</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <div className="lg-login-gap" />
-            )}
-
-            <button className="lg-btn" disabled={phone.length !== 10 || (signup && name.trim().length < 2) || busy}>
-              {busy ? "Sending code…" : signup ? "Create account" : "Continue"} {busy ? null : arrow}
-            </button>
-            <p className="auth-terms">
-              By continuing you agree to our <Link href="/terms">Terms &amp; Conditions</Link>
-            </p>
-          </form>
-        ) : (
-          <form onSubmit={verify} className="lg-code">
-            <button type="button" className="link-btn auth-change" onClick={() => setStep("phone")}>
-              ← Change number
-            </button>
-
-            <div className="field">
-              <label htmlFor="code">One-time code<b className="req"> *</b></label>
+              <button className="hbl-btn" disabled={phone.length !== 10 || busy}>
+                {busy ? "Sending code…" : "Continue with OTP"} {busy ? null : arrow}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={verify}>
+              <div className="hbl-row">
+                <label htmlFor="code">One-time code</label>
+                <button type="button" className="link-btn" onClick={() => setStep("phone")}>
+                  Change number
+                </button>
+              </div>
               {rolling ? (
                 <OtpRoll
                   code={devCode}
@@ -435,40 +205,134 @@ function LoginForm() {
                   }}
                 />
               ) : (
-              <input
-                id="code"
-                type="tel"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="······"
-                autoFocus
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                className="otp-input"
-                required
-              />
+                <input
+                  id="code"
+                  type="tel"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  placeholder="······"
+                  autoFocus
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  className="otp-input"
+                  required
+                />
               )}
-            </div>
+              <button className="hbl-btn" disabled={code.length !== 6 || busy || rolling}>
+                {busy ? "Verifying…" : "Verify & continue"} {busy ? null : arrow}
+              </button>
+              <button
+                type="button"
+                className="link-btn hbl-resend"
+                onClick={secondsLeft > 0 ? undefined : send}
+                disabled={secondsLeft > 0}
+              >
+                {secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}
+              </button>
+            </form>
+          )}
 
-            <button className="lg-btn" disabled={code.length !== 6 || busy || rolling}>
-              {busy ? "Verifying…" : "Verify & continue"} {busy ? null : arrow}
-            </button>
+          <p className="hbl-secure">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 3 4.500V11c0 6 4 10 9 12 5-2 9-6 9-12V4.500z" fill="#1d6b2c" /><path d="M12 3.200 5 6v5c0 4.800 3 8 7 9.700 4-1.700 7-4.900 7-9.700V6z" fill="#8cc21f" /><path d="m8 11.500 3 3 5.500-6" fill="none" stroke="#fff" strokeWidth="2.400" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Secure OTP verification
+          </p>
+          <p className="hbl-links">
+            <Link href="/terms">Terms &amp; Conditions</Link>
+            <i aria-hidden="true" />
+            <Link href="/privacy">Privacy Policy</Link>
+          </p>
+        </div>
 
-            <button
-              type="button"
-              className="link-btn auth-resend"
-              onClick={secondsLeft > 0 ? undefined : send}
-              disabled={secondsLeft > 0}
-            >
-              {secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : "Resend code"}
-            </button>
-          </form>
-        )}
-      </div>
-
-      <img className="lg-ground" src="/login-art/ground.webp" alt="" width="1120" height="255" />
+        <div className="hbl-foot">
+          <img src="/login-art/v5-scooter.webp" alt="" width="730" height="235" />
+          <i aria-hidden="true" />
+          <p>Made for Hosur.<br />Delivered to your home.</p>
+        </div>
+        <img className="hbl-ground" src="/login-art/v5-m-ground.webp" alt="" width="984" height="300" />
       </div>
     </div>
+  );
+}
+
+// "Welcome": the word rises in, and a line draws itself underneath. Each moving part is its own element, moved only by transform and
+// opacity, so the graphics chip runs it and it stays smooth while the page is
+// still loading (see login.css).
+//
+// The word (class "on") comes in as soon as the handwritten font is ready, from a
+// script in the HTML, so the heading isn't blank while a slow page loads. The
+// vine (class "grow") waits until the page is loaded and the browser is idle, so
+// it never shares its frames with loading work.
+const START_WELCOME = `(function(){
+  var h=document.querySelector(".hbl-welcome"),done=false;if(!h)return;
+  function go(){if(done)return;done=true;requestAnimationFrame(function(){requestAnimationFrame(function(){h.classList.add("on")})})}
+  setTimeout(go,3000);
+  try{document.fonts.load("40px "+getComputedStyle(h.firstElementChild).fontFamily,"Welcome").then(go,go)}catch(e){go()}
+})()`;
+
+function Welcome() {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    let alive = true;
+    let frame;
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const loaded = new Promise((done) => {
+      if (document.readyState === "complete") done();
+      else window.addEventListener("load", done, { once: true });
+    });
+    const family = getComputedStyle(ref.current.firstElementChild).fontFamily;
+    const font = document.fonts ? document.fonts.load(`40px ${family}`, "Welcome").catch(() => {}) : null;
+    // Resolves after 12 frames in a row arrive on time.
+    const calm = () =>
+      new Promise((done) => {
+        let last = 0;
+        let good = 0;
+        const tick = (now) => {
+          if (!alive) return;
+          good = last && now - last < 34 ? good + 1 : 0;
+          last = now;
+          if (good >= 12) done();
+          else frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+      });
+
+    (async () => {
+      await Promise.race([font, wait(3000)]);
+      if (!alive) return;
+      ref.current?.classList.add("on"); // also covers arriving from another page
+      await Promise.race([loaded, wait(5000)]);
+      await Promise.race([calm(), wait(4000)]); // a very slow device still gets its vine
+      cancelAnimationFrame(frame);
+      if (alive) ref.current?.classList.add("grow");
+    })();
+    return () => {
+      alive = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <>
+    <h1 className="hbl-welcome" ref={ref} suppressHydrationWarning>
+      <span className="hbl-word">Welcome</span>
+      <span className="hbl-vine" aria-hidden="true">
+        {/* the line slides out from behind its own window, so it looks drawn */}
+        <span className="hbl-draw">
+          <svg viewBox="-11 0 260 40">
+            <defs>
+              <linearGradient id="hbl-vine" x1="0" x2="1">
+                <stop offset="0" stopColor="#0f5a28" />
+                <stop offset="1" stopColor="#8cc21f" />
+              </linearGradient>
+            </defs>
+            <path d="M8 27C52 12 104 12 138 21s64 8 92-5" fill="none" stroke="url(#hbl-vine)" strokeWidth="4" strokeLinecap="round" />
+          </svg>
+        </span>
+      </span>
+    </h1>
+    <script dangerouslySetInnerHTML={{ __html: START_WELCOME }} />
+    </>
   );
 }
 

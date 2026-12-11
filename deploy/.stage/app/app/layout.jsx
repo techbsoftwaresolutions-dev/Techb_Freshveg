@@ -16,6 +16,7 @@ import AlertSound from "@/components/AlertSound";
 import ReviewPrompt from "@/components/ReviewPrompt";
 import WhatsAppChat from "@/components/WhatsAppChat";
 import OfferPopup from "@/components/OfferPopup";
+import AppBridge from "@/components/AppBridge";
 import { getCategories, SITE_URL } from "@/lib/api";
 import { ORGANIZATION, SOCIAL_LINKS, STORE_ADDRESS, WEBSITE } from "@/lib/seo";
 import Analytics from "@/components/Analytics";
@@ -125,6 +126,7 @@ export default async function RootLayout({ children }) {
           <ReviewPrompt />
           <WhatsAppChat />
           <OfferPopup />
+          <AppBridge />
           {/* Not signed in: the website opens on the login page first. */}
           <Suspense fallback={null}>
             <LoginGate />

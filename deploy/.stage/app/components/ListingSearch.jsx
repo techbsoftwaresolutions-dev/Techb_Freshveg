@@ -52,7 +52,8 @@ const icon = {
 // Phone header: round back · title + "Delivering to" pill · round share, and a
 // search row underneath (typing swaps the listing for live results; the mic
 // searches by voice where the browser supports it).
-export function SearchHead({ title, backHref = "/" }) {
+export function SearchHead({ title, searchName, backHref = "/" }) {
+  const searchLabel = `Search ${searchName || "groceries"}`;
   const { open, setOpen, query, setQuery } = useSearch();
   const input = useRef(null);
 
@@ -136,6 +137,7 @@ export function SearchHead({ title, backHref = "/" }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => event.key === "Escape" && close()}
+              placeholder={searchLabel}
               aria-label="Search products"
               enterKeyHint="search"
             />
@@ -162,7 +164,13 @@ export function SearchHead({ title, backHref = "/" }) {
         </>
       ) : (
         <>
-          <button type="button" className="cat-mobile-pill cat-mobile-pill-btn" aria-label="Search products" onClick={() => setOpen(true)} />
+          <button type="button" className="cat-mobile-pill cat-mobile-pill-btn" aria-label="Search products" onClick={() => setOpen(true)}>
+            <svg {...icon} aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m20 20-4-4" />
+            </svg>
+            <span>{searchLabel}</span>
+          </button>
           {/* Search icon button hidden for now — the bar above opens search instead.
           <button type="button" className="cat-mobile-btn round" aria-label="Search" onClick={() => setOpen(true)}>
             <svg {...icon}>
