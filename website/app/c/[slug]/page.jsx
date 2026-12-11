@@ -134,7 +134,7 @@ export default async function CategoryPage({ params, searchParams }) {
           screen readers, which need a page title to know what this is. */}
       <h1 className="sr-only">{category.name}</h1>
 
-      <SearchHead title={category.name} backHref={parent ? `/c/${parent.slug}` : "/c"} />
+      <SearchHead title={category.name} searchName={category.name} backHref={parent ? `/c/${parent.slug}` : "/c"} />
 
       {children.length ? (
         <nav className="top-cats aisle-tiles cat-hide-mobile" aria-label={`Inside ${category.name}`}>

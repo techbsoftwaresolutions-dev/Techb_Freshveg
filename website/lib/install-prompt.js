@@ -26,10 +26,15 @@ if (typeof window !== "undefined") {
   });
 }
 
-// Already running as the installed app (home-screen icon).
+// Inside the Hosur Basket phone app (customer-app), which shows this website.
+export function inPhoneApp() {
+  return typeof navigator !== "undefined" && /HosurBasketApp\//.test(navigator.userAgent || "");
+}
+
+// Already running as the installed app (home-screen icon, or the phone app).
 export function isStandalone() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  return inPhoneApp() || window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 }
 
 // "ios" (Safari has no prompt — Share → Add to Home Screen), "android", or "desktop".
@@ -127,7 +132,7 @@ const IN_APP = [
   [/MicroMessenger/i, "WeChat"],
 ];
 export function inAppBrowser() {
-  if (typeof navigator === "undefined") return "";
+  if (typeof navigator === "undefined" || inPhoneApp()) return "";
   const ua = navigator.userAgent || "";
   for (const [pattern, name] of IN_APP) if (pattern.test(ua)) return name;
   // Android WebView marks itself "; wv)"; an iPhone app's browser leaves

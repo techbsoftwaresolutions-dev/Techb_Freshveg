@@ -1,4 +1,5 @@
 import { api } from "@/lib/client-api";
+import { inPhoneApp } from "@/lib/install-prompt";
 
 // Loads Razorpay's checkout script once.
 function loadScript() {
@@ -98,6 +99,15 @@ async function openCheckout(checkout, confirm, checkStatus) {
       ...(logo ? { image: logo } : {}),
       prefill: checkout.prefill,
       theme: { color: "#16803c" },
+      // The phone app can't open Razorpay's pop-up windows: UPI apps open
+      // directly, and bank pages load in place and come back through our server.
+      ...(inPhoneApp()
+        ? {
+            webview_intent: true,
+            redirect: true,
+            callback_url: `${window.location.origin}/api/v1/payments/razorpay/return?order=${encodeURIComponent(checkout.orderId)}`,
+          }
+        : {}),
       // UPI first, then the other options.
       config: {
         display: {

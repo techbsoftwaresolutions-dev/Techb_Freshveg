@@ -3,6 +3,7 @@
 //
 //   npm run build:apk            -> release APK pointed at production
 //   npm run build:apk -- --debug -> debug APK
+//   npm run build:playstore      -> .aab for the Play Store, signed with the upload key
 //   npm run build:apk -- --clean -> regenerate android/ from app.config.js first
 //   API_BASE_URL=http://... npm run build:apk   -> point at another server
 //
@@ -17,6 +18,7 @@ const { join } = require("node:path");
 const PRODUCTION_URL = "https://hosurbasket.com"; // same as eas.json "preview"
 const debug = process.argv.includes("--debug");
 const clean = process.argv.includes("--clean");
+const aab = process.argv.includes("--aab");
 const type = debug ? "debug" : "release";
 const isWin = process.platform === "win32";
 
@@ -32,6 +34,25 @@ env.NODE_ENV = debug ? "development" : "production";
 // Some Windows terminals start without these; Gradle and Node child processes need them.
 env.SystemRoot = env.SystemRoot || env.SYSTEMROOT || "C:\\Windows";
 env.windir = env.windir || env.SystemRoot;
+
+// The Play Store upload key lives outside the project (never in git). Its
+// folder holds upload-key.jks and key.properties (password, alias).
+if (aab) {
+  const keyDir = process.env.PLAYSTORE_KEY_DIR || join(root, "..", "..", "HosurBasket-PlayStore-Key");
+  const propsFile = join(keyDir, "key.properties");
+  if (!existsSync(propsFile)) {
+    console.error(`The Play Store upload key was not found in ${keyDir}.`);
+    process.exit(1);
+  }
+  const props = Object.fromEntries(
+    readFileSync(propsFile, "utf8").split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
+  );
+  const signing = "ORG_GRADLE_PROJECT_android.injected.signing.";
+  env[`${signing}store.file`] = join(keyDir, "upload-key.jks");
+  env[`${signing}store.password`] = props.password;
+  env[`${signing}key.alias`] = props.alias;
+  env[`${signing}key.password`] = props.password;
+}
 
 const run = (cmd, args, opts = {}) => {
   // Through cmd on Windows so npx/gradlew.bat resolve; every part quoted
@@ -59,6 +80,19 @@ if (clean || !existsSync(androidDir)) {
     console.error("\nexpo prebuild failed.");
     process.exit(1);
   }
+}
+
+// The version numbers always come from app.config.js.
+{
+  const config = readFileSync(join(root, "app.config.js"), "utf8");
+  const code = config.match(/versionCode:\s*(\d+)/)?.[1];
+  const name = config.match(/\bversion:\s*"([^"]+)"/)?.[1];
+  const gradleFile = join(androidDir, "app", "build.gradle");
+  let text = readFileSync(gradleFile, "utf8");
+  if (code) text = text.replace(/versionCode \d+/, `versionCode ${code}`);
+  if (name) text = text.replace(/versionName "[^"]*"/, `versionName "${name}"`);
+  writeFileSync(gradleFile, text);
+  console.log(`Version ${name} (${code})`);
 }
 
 // 2. Windows path fixes (see the delivery app's build script for the story).
@@ -105,10 +139,10 @@ if ((existsSync(marker) ? readFileSync(marker, "utf8").trim() : null) !== used) 
 }
 
 // 3. Gradle.
-console.log(`\nBuilding ${type} APK with API_BASE_URL=${env.API_BASE_URL}\n`);
-const task = debug ? "assembleDebug" : "assembleRelease";
+console.log(`\nBuilding ${aab ? "Play Store bundle" : `${type} APK`} with API_BASE_URL=${env.API_BASE_URL}\n`);
+const task = aab ? "bundleRelease" : debug ? "assembleDebug" : "assembleRelease";
 const gradlew = join(androidDir, isWin ? "gradlew.bat" : "gradlew");
-const gradle = (args) => run(gradlew, args, { cwd: androidDir });
+const gradle = (args) => run(gradlew, aab ? [...args, "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a"] : args, { cwd: androidDir });
 
 // One build at a time: two Gradle runs on the same android/ folder overwrite
 // each other's intermediate files ("Supplied proguard configuration does not
@@ -156,15 +190,21 @@ if (status !== 0) {
   process.exit(status);
 }
 
-const apk = join(androidDir, "app", "build", "outputs", "apk", type, `app-${type}.apk`);
+const apk = aab
+  ? join(androidDir, "app", "build", "outputs", "bundle", "release", "app-release.aab")
+  : join(androidDir, "app", "build", "outputs", "apk", type, `app-${type}.apk`);
 if (!existsSync(apk)) {
   console.error(`Build finished but ${apk} was not found.`);
   process.exit(1);
 }
 const outDir = join(root, "dist-apk");
 mkdirSync(outDir, { recursive: true });
-const named = join(outDir, `hosur-basket-${type}.apk`);
+const named = join(outDir, aab ? "hosur-basket-playstore.aab" : `hosur-basket-${type}.apk`);
 copyFileSync(apk, named);
+if (aab) {
+  console.log(`\nPlay Store file ready:\n  ${named}`);
+  process.exit(0);
+}
 console.log(`\nAPK ready:\n  ${named}\nInstall on a connected phone/emulator:\n  adb install -r "${named}"`);
 
 // Newest installed CMake 3.31+ (3.x: 4.x drops support some native libraries

@@ -3051,6 +3051,22 @@ input.switch:checked::after { transform: translateX(18px); }
 .select-menu-add-btn { border: none; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
 .select-menu-add-btn:disabled { opacity: .45; cursor: default; }
 .select-menu-remove { margin-left: auto; border: none; background: none; color: var(--text-muted, #888); width: 20px; height: 20px; border-radius: 50%; line-height: 1; font-size: 15px; cursor: pointer; }
+.select-menu-button.editing { cursor: text; }
+.select-menu-button.editing input { flex: 1; min-width: 0; width: 100%; border: none !important; box-shadow: none !important; outline: none; padding: 0 !important; min-height: 0 !important; background: transparent; font: inherit; color: inherit; }
+.select-menu-button.editing .select-menu-chevron { cursor: pointer; }
+.select-menu-option.create { margin-top: 4px; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.select-menu-create-hint { padding: 8px 12px 6px; font-size: 12px; color: var(--text-faint); }
+.select-menu-edit { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+.select-menu-edit input { flex: 1; min-width: 0; min-height: 32px; padding: 5px 9px; font-size: 13px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: inherit; }
+.select-menu-rename { flex: 0 0 auto; display: inline-flex; padding: 4px; border: none; border-radius: 6px; background: none; color: var(--text-muted); cursor: pointer; opacity: .55; }
+.select-menu-rename svg { color: inherit; }
+.select-menu-rename:hover, .select-menu-rename:focus-visible { opacity: 1; color: var(--accent); background: var(--accent-soft); }
+.select-menu-rename.delete:hover, .select-menu-rename.delete:focus-visible { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.select-menu-add-btn.danger { background: var(--danger); }
+.select-menu-add-btn.cancel { background: var(--surface-2); color: var(--text); }
+.select-menu-edit .select-menu-label { padding-left: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.select-menu-edit .select-menu-add-btn { flex: 0 0 auto; white-space: nowrap; }
+li.select-menu-option.empty { padding: 8px 12px; text-align: left; }
 .select-menu-remove:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
 
 /* ---------- Store pincode dropdown ---------- */
@@ -3576,6 +3592,8 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
   margin-left: auto; border: 0; background: none; padding: 0; cursor: pointer;
   color: var(--accent); font-size: 12px; font-weight: 600;
 }
+.field label.name-active { margin-top: 8px; font-size: 12.5px; font-weight: 500; width: fit-content; }
+.name-active-off { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--danger); }
 .ta-name-again:disabled { color: var(--text-faint); cursor: default; }
 
 /* Tamil name: Tamil spellings of what was typed in English letters. */

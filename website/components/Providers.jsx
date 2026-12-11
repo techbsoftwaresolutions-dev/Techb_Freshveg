@@ -84,7 +84,10 @@ export function Providers({ children }) {
     api
       .get("/auth/me")
       .then(({ user: fresh }) => setUser(fresh))
-      .catch(() => saveSession(null))
+      // Only a refused session signs the shopper out, not a lost connection.
+      .catch((err) => {
+        if (err?.status === 401 || err?.status === 403) saveSession(null);
+      })
       .finally(() => setAuthReady(true));
   }, []);
 

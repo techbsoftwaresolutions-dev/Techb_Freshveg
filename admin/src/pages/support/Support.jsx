@@ -278,6 +278,7 @@ function TicketDrawer({ id, canManage, me, onClose, onChanged }) {
     setError("");
     try {
       await api.post(`/support/${id}/resolve`, payload);
+      toast.success(`Ticket ${ticket.code} resolved`);
       setResolving(false);
       load();
       onChanged();
@@ -351,14 +352,6 @@ function TicketDrawer({ id, canManage, me, onClose, onChanged }) {
           <Pill tone={PRIORITY_TONE[ticket.priority]}>{ticket.priority}</Pill>
         </div>
       </div>
-
-      {ticket.resolution?.type && ticket.resolution.type !== "none" ? (
-        <Banner tone="ok">
-          Resolved as <strong>{ticket.resolution.type}</strong>
-          {ticket.resolution.amount ? ` — ${rupees(ticket.resolution.amount)} refunded` : ""}
-          {ticket.resolution.note ? `. ${ticket.resolution.note}` : ""}
-        </Banner>
-      ) : null}
 
       <div className="section-label">Conversation</div>
       <div style={{ display: "grid", gap: 10, maxHeight: 320, overflowY: "auto" }}>

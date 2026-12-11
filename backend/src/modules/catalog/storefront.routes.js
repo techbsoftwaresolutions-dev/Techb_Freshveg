@@ -64,18 +64,21 @@ const nameStyle = () =>
     };
   });
 // Every product in the answer carries only the names the setting asks for:
-// `nameTa` (Tamil script) and/or `nameTanglish` (Tamil in English letters).
+// `nameTa` (Tamil script) and/or `nameTanglish` (Tamil in English letters),
+// and of those only the ones ticked Active on the product itself. Products
+// saved before that tick existed have no value for it, which counts as active.
+const NAME_FIELDS = ["nameTa", "nameTanglish", "showNameTa", "showNameTanglish"];
 function styleNames(value, style) {
   if (Array.isArray(value)) return value.map((v) => styleNames(v, style));
   if (value && typeof value === "object" && !(value instanceof Date) && !value._bsontype) {
     const src = value.toJSON ? value.toJSON() : value;
     const out = {};
     for (const [k, v] of Object.entries(src)) {
-      if (k === "nameTa" || k === "nameTanglish") continue;
+      if (NAME_FIELDS.includes(k)) continue;
       out[k] = styleNames(v, style);
     }
-    if (style.tamil && src.nameTa) out.nameTa = src.nameTa;
-    if (style.tanglish && (src.nameTanglish || src.nameTa)) {
+    if (style.tamil && src.showNameTa !== false && src.nameTa) out.nameTa = src.nameTa;
+    if (style.tanglish && src.showNameTanglish !== false && (src.nameTanglish || src.nameTa)) {
       const { toTanglish } = require("../../core/tanglish");
       out.nameTanglish = src.nameTanglish || toTanglish(src.nameTa);
     }
@@ -95,7 +98,7 @@ router.use(async (_req, res, next) => {
 // What a customer app or the website reads. Draft products, cost prices and
 // internal notes never leave through here.
 const PRODUCT_CARD_FIELDS =
-  "name nameTa nameTanglish slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock soldOut variantCount defaultVariant tags isFeatured offer";
+  "name nameTa nameTanglish showNameTa showNameTanglish slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock soldOut variantCount defaultVariant tags isFeatured offer";
 
 /** 1 -> "1", 1.5 -> "1.5". Trailing zeroes on a shelf label read as noise. */
 function trimNumber(value) {

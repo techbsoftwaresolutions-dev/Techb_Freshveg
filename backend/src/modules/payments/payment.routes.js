@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("crypto");
 const { dateBounds } = require("../../core/dateRange");
 const QRCode = require("qrcode");
 const asyncHandler = require("../../core/asyncHandler");
@@ -117,6 +118,56 @@ router.get(
     res.set("Content-Type", "image/png");
     res.set("Cache-Control", "no-store");
     res.send(png);
+  })
+);
+
+// Where Razorpay sends the customer's screen back to after paying inside the
+// phone app (it posts a form; there is no login on that request). Nothing is
+// believed without Razorpay's signature; then the usual checks run.
+router.post(
+  "/razorpay/return",
+  asyncHandler(async (req, res) => {
+    const str = (v) => (typeof v === "string" ? v : "");
+    const orderId = str(req.body?.razorpay_order_id) || str(req.query.order);
+    const paymentId = str(req.body?.razorpay_payment_id);
+    const signature = str(req.body?.razorpay_signature);
+    const secret = gateways.razorpay.keySecret;
+
+    let signed = false;
+    if (orderId && paymentId && signature && secret) {
+      const a = Buffer.from(crypto.createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex"));
+      const b = Buffer.from(signature);
+      signed = a.length === b.length && crypto.timingSafeEqual(a, b);
+    }
+
+    const payment = orderId ? await Payment.findOne({ providerOrderId: orderId }) : null;
+    if (payment) {
+      let paid = payment.status === "captured";
+      if (signed) {
+        try {
+          const confirmed = await paymentService.confirm(payment._id, { providerPaymentId: paymentId, signature });
+          paid = confirmed.status === "captured";
+          const order = await Order.findById(confirmed.order);
+          if (order && order.status === "PAYMENT_PENDING") {
+            await orderService.transition(order, "PAYMENT_CONFIRMED", { role: "system" }, "Paid online");
+            await orderService.transition(order, "ORDER_CONFIRMED", { role: "system" });
+          }
+        } catch (err) {
+          console.error("[razorpay] return failed:", err.message);
+        }
+      }
+      return res.redirect(303, `/orders/${payment.order}${paid ? "?placed=1&paid=1" : ""}`);
+    }
+
+    // Not an order: adding money to the wallet.
+    const WalletTopup = require("../wallet/walletTopup.model");
+    const topup = orderId ? await WalletTopup.findOne({ providerOrderId: orderId }) : null;
+    if (topup && signed) {
+      await require("../wallet/topup.service")
+        .confirm(topup.user, topup._id, { providerPaymentId: paymentId, signature })
+        .catch((err) => console.error("[razorpay] top-up return failed:", err.message));
+    }
+    res.redirect(303, topup ? "/account/wallet" : "/orders");
   })
 );
 
