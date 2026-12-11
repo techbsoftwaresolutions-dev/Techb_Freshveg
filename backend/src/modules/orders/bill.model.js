@@ -12,4 +12,4 @@ const schema = new mongoose.Schema({
   sentAt: { type: Date, default: Date.now, expires: 90 * 24 * 60 * 60 },
 });
 
-module.exports = mongoose.model("OrderBill", schema);
+module.exports = mongoose.models.OrderBill || mongoose.model("OrderBill", schema);
