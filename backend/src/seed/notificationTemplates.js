@@ -228,6 +228,13 @@ module.exports = [
     channels: ["inapp"],
     default: t("{{count}} items running low", "Starting with {{first}}. Check the inventory screen.", "inventory"),
   },
+  {
+    event: "AUDIT_LOG_DELETE_SOON",
+    name: "Audit log deletes soon (staff)",
+    audience: "admin",
+    channels: ["push", "inapp"],
+    default: t("Audit log will be deleted on {{date}}", "Everything from {{from}} to {{date}} will be removed. Download it before then if you need it.", "settings/audit"),
+  },
 
   // ---------------------------------------------------------- marketing
   {

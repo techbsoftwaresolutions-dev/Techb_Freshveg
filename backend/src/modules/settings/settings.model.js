@@ -167,6 +167,19 @@ const settingsSchema = new mongoose.Schema(
       showTanglish: { type: Boolean },
     },
 
+    // Audit log clean-up (modules/audit/audit.retention.js). Off until an
+    // admin turns it on; then the whole log is deleted once a month, on
+    // `nextDeleteAt`, with the admins told a few days before.
+    auditLog: {
+      autoDelete: { type: Boolean, default: false },
+      periodStart: Date, // start of the month the next deletion clears
+      nextDeleteAt: Date,
+      noticeSentFor: Date, // the nextDeleteAt the admins were already told about
+      lastNoticeDay: String, // IST day of the last reminder: one a day
+      lastDeletedAt: Date,
+      lastDeletedCount: { type: Number, default: 0 },
+    },
+
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   baseOptions

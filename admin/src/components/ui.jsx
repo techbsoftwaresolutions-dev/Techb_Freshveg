@@ -365,7 +365,7 @@ const toneOf = (header, value) =>
 const isPlainNumber = (v) =>
   typeof v === "number" || (typeof v === "string" && /^-?(0|[1-9]\d{0,8})(\.\d+)?$/.test(v.trim()));
 
-function exportRows(columns, rows, format, title) {
+export function exportRows(columns, rows, format, title) {
   const cols = columns.filter((c) => c.exportable !== false);
   // Every download starts with a serial number column (1, 2, 3…).
   const headers = ["S.No", ...cols.map((c) => c.label)];
