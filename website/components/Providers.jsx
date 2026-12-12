@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { api, loadSession, saveSession } from "@/lib/client-api";
+import { api, loadSession, refreshSession, saveSession } from "@/lib/client-api";
 import { makeQueryClient } from "@/lib/query-client";
 import DeliveredToast from "./DeliveredToast";
 import OrderNoticeToast from "./OrderNoticeToast";
@@ -81,9 +81,15 @@ export function Providers({ children }) {
       setAuthReady(true);
       return;
     }
-    api
-      .get("/auth/me")
-      .then(({ user: fresh }) => setUser(fresh))
+    // Every open renews the session (and picks up a blocked account). Sessions
+    // don't expire (JWT_REFRESH_EXPIRES_IN=never): only "Sign out" ends one.
+    refreshSession()
+      .then((renewed) => {
+        if (renewed?.user) return setUser(renewed.user);
+        if (!loadSession()) return undefined; // refused: signed out
+        // No answer (offline, server busy): carry on with the saved session.
+        return api.get("/auth/me").then(({ user: fresh }) => setUser(fresh));
+      })
       // Only a refused session signs the shopper out, not a lost connection.
       .catch((err) => {
         if (err?.status === 401 || err?.status === 403) saveSession(null);
