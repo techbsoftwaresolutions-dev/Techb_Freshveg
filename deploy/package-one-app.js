@@ -88,6 +88,15 @@ fs.writeFileSync(
 // Next.js preset may not carry the uploaded .env through to the running app,
 // but its own Environment Variables always reach it. Holds secrets — never share.
 fs.copyFileSync(path.join(app, ".env"), path.join(__dirname, "hosurbasket-app.env"));
+// Live-only keys (deploy/live-secrets.env, not in git) go into the zip's .env only: not
+// into the tracked file above, and not into local development, which would then send real SMS.
+const secretsFile = path.join(__dirname, "live-secrets.env");
+const envWithoutSecrets = fs.readFileSync(path.join(app, ".env"), "utf8");
+if (fs.existsSync(secretsFile)) {
+  const pairs = fs.readFileSync(secretsFile, "utf8").split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l));
+  const values = Object.fromEntries(pairs.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  fs.writeFileSync(path.join(app, ".env"), setEnv(fs.readFileSync(path.join(app, ".env"), "utf8"), values));
+}
 
 // A lockfile matching the merged dependencies, so `npm ci` works too.
 execSync("npm install --package-lock-only --no-audit --no-fund", { cwd: app, stdio: "inherit" });
@@ -112,3 +121,6 @@ for (const [dir, zip] of [["app", "hosurbasket-app.zip"], ["admin", "hosurbasket
   execSync(`"${tar}" -a -cf "${out}" ${entries}`, { cwd: path.join(stage, dir), stdio: "inherit" });
   console.log(`${zip}: ${(fs.statSync(out).size / 1024).toFixed(0)} KB`);
 }
+
+// Take the live-only keys back out of the staging folder once they are zipped.
+fs.writeFileSync(path.join(app, ".env"), envWithoutSecrets);

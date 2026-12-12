@@ -85,3 +85,6 @@ node .\deploy\package-one-app.js
 
 # Local screenshots, recordings and helper tools (not part of the app)
 screenshots/
+
+# Live-only keys merged into the deploy zip
+deploy/live-secrets.env
