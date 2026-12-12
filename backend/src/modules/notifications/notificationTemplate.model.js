@@ -44,6 +44,7 @@ const EVENTS = [
   "BACK_IN_STOCK",
   "PRICE_DROP",
   "LOW_STOCK_ADMIN",
+  "AUDIT_LOG_DELETE_SOON",
 
   // Marketing broadcasts.
   "NEW_OFFER",

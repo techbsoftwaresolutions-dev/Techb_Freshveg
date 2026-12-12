@@ -501,6 +501,16 @@ export default function NotificationBell() {
     };
   }, [open]);
 
+  // Monthly audit log deletion due within its notice days.
+  const [auditDue, setAuditDue] = useState(null);
+  useEffect(() => {
+    if (!open || !can("reports.view")) return;
+    api
+      .get("/audit/retention")
+      .then((data) => setAuditDue(data?.retention?.dueSoon ? data.retention.nextDeleteAt : null))
+      .catch(() => {});
+  }, [open, can]);
+
   // Low-stock count is only fetched when the list is opened.
   useEffect(() => {
     if (!open || !can("reports.view")) return;
@@ -641,6 +651,16 @@ export default function NotificationBell() {
           ) : null}
 
           <div className="notif-section">Needs attention</div>
+          {auditDue ? (
+            <button type="button" className="notif-item" onClick={() => go("/settings/audit")}>
+              <span className="notif-dot warn" />
+              <span className="notif-text">
+                Audit log will be deleted on{" "}
+                {new Date(auditDue).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}: download it first
+              </span>
+              <span className="faint">›</span>
+            </button>
+          ) : null}
           {can("customers.view") ? (
             <button type="button" className="notif-item" onClick={() => go("/support")}>
               <span className={`notif-dot${tickets ? "" : " off"}`} />
