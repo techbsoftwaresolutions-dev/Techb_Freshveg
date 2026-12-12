@@ -96,6 +96,9 @@ if (fs.existsSync(secretsFile)) {
   const pairs = fs.readFileSync(secretsFile, "utf8").split(/\r?\n/).filter((l) => /^[A-Z0-9_]+=/.test(l));
   const values = Object.fromEntries(pairs.map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
   fs.writeFileSync(path.join(app, ".env"), setEnv(fs.readFileSync(path.join(app, ".env"), "utf8"), values));
+  // The hPanel "Import .env" copy needs them too (keep it out of git: skip-worktree).
+  const hpanelEnv = path.join(__dirname, "hosurbasket-app.env");
+  fs.writeFileSync(hpanelEnv, setEnv(fs.readFileSync(hpanelEnv, "utf8"), values));
 }
 
 // A lockfile matching the merged dependencies, so `npm ci` works too.
