@@ -9872,3 +9872,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
   width: 100%; margin: 12px 0 16px; padding: 10px 12px; resize: vertical;
   border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface, #fff); color: var(--text); font: inherit; font-size: 16px;
 }
+
+/* Amazon Associates card on the product page */
+.amz-card { display: block; margin-top: 20px; }
+.amz-card img { display: block; width: 100%; height: auto; }

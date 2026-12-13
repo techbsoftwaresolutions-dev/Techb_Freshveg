@@ -38,6 +38,7 @@ export default function Footer({ categories = [] }) {
               <li><Link href="/help">Help Center</Link></li>
               <li><Link href="/delivery-areas">Delivery Areas</Link></li>
               <li><Link href="/blog">Blog</Link></li>
+              <li><Link href="/picks">Picks on Amazon</Link></li>
               <li><Link href="/track-order">Track Order</Link></li>
               <li><Link href="/returns">Returns &amp; Refunds</Link></li>
               <li><ContactUs /></li>
