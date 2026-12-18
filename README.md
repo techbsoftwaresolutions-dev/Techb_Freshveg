@@ -109,3 +109,6 @@ state. To make this production-ready:
 
 
 node .\deploy\package-one-app.js  
+
+SMS_PROVIDER=connectotp
+CONNECTOTP_SECRET_KEY=sk_live_Aoz7Lv-KpExrJgXN5vRsBhlafgTpzGr6XIkoYn7c0rs

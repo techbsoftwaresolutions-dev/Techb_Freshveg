@@ -1,6 +1,6 @@
 // Sends the one-time login code by SMS.
 //
-// Which provider is chosen with SMS_PROVIDER (msg91 | fast2sms | twilio) and
+// Which provider is chosen with SMS_PROVIDER (connectotp | msg91 | fast2sms | twilio) and
 // each reads its own keys from the environment — see .env.example. With no
 // provider set, sending throws SmsNotConfiguredError and the OTP endpoint
 // answers with a clear 503, rather than claiming a message went out that
@@ -37,6 +37,20 @@ async function post(url, { headers = {}, body, form } = {}) {
 }
 
 const providers = {
+  // ConnectOTP. It only delivers the code we generate (checking it stays with us),
+  // from its own DLT sender and template, so there is nothing else to configure.
+  async connectotp(phone, code) {
+    const key = process.env.CONNECTOTP_SECRET_KEY;
+    if (!key) throw new SmsNotConfiguredError("CONNECTOTP_SECRET_KEY must be set");
+    const res = await post("https://api.connectotp.com/v1/otp", {
+      headers: { authorization: `Bearer ${key}` },
+      body: { phone: `+91${phone}`, code, valid_minutes: 5 },
+    });
+    if (!res.ok) {
+      throw new SmsSendError(`ConnectOTP refused the message (${res.status}): ${res.json?.error?.code || ""} ${res.json?.error?.message || res.text}`);
+    }
+  },
+
   // MSG91 "Send OTP". Needs an OTP template approved under DLT, containing
   // the ##OTP## variable.
   async msg91(phone, code) {
@@ -102,7 +116,7 @@ async function sendOtp(phone, code) {
   const send = providers[name];
   if (!send) {
     throw new SmsNotConfiguredError(
-      name ? `Unknown SMS_PROVIDER "${name}" (use msg91, fast2sms or twilio)` : "SMS_PROVIDER is not set"
+      name ? `Unknown SMS_PROVIDER "${name}" (use connectotp, msg91, fast2sms or twilio)` : "SMS_PROVIDER is not set"
     );
   }
   await send(phone, code);
