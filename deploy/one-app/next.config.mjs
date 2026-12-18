@@ -6,6 +6,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // One address for search engines: www.hosurbasket.com permanently goes to hosurbasket.com.
+  async redirects() {
+    return [{ source: "/:path*", has: [{ type: "host", value: "www.hosurbasket.com" }], destination: "https://hosurbasket.com/:path*", permanent: true }];
+  },
   // The backend's code is compiled into the build, but its npm packages load
   // from node_modules at runtime as usual.
   serverExternalPackages: [

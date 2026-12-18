@@ -81,14 +81,17 @@ export function productShare(product, variants = [], categoryName = "") {
     `Buy ${name}${brand ? ` by ${brand}` : ""} online in Hosur.` +
     (packs.length ? ` Available in ${packs.join(", ")}.` : "") +
     (lowest ? ` From ${rupees(lowest)}.` : "") +
-    " Fresh, same-day delivery from Hosur Basket.";
+    " Order near you: same-day delivery across Hosur from Hosur Basket.";
 
-  const title = product.seo?.title || `Buy ${name} online in Hosur`;
+  // People search "<item> <pack> price": put the cheapest pack and its price in the headline.
+  const cheapest = variants.find((v) => v.sellingPrice === lowest);
+  const pack = cheapest?.name && !name.toLowerCase().includes(cheapest.name.toLowerCase()) ? ` ${cheapest.name}` : "";
+  const title = product.seo?.title || (lowest ? `${name}${pack} Price in Hosur ${rupees(lowest)}` : `Buy ${name} online in Hosur`);
   return {
     // The browser tab / Google headline; the layout appends " | Hosur Basket".
     title,
     // The link-preview headline: longer, with the category, because there is room for it.
-    shareTitle: `${product.seo?.title || `Buy ${name} Online in Hosur`}${categoryName ? ` - ${categoryName}` : ""} | Hosur Basket`,
+    shareTitle: `${title}${categoryName ? ` - ${categoryName}` : ""} | Hosur Basket`,
     description: (product.seo?.description || (own.length >= MIN_OWN ? `${own} ${lowest ? `From ${rupees(lowest)}. ` : ""}Same-day delivery in Hosur.` : built)).slice(0, 200),
   };
 }

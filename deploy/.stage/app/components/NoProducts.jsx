@@ -14,6 +14,7 @@ export default function NoProducts({
   compact = false,
   art = null, // another picture in place of the basket (the 404 page's)
   secondary = null, // { href, label }: a second, quieter link under the button
+  amazon = "", // Amazon Associates link, opened only on the visitor's own click
   heading = "h2",
 }) {
   const Title = heading;
@@ -39,6 +40,13 @@ export default function NoProducts({
         <Link href={secondary.href} className="empty-hero-link">
           {secondary.label}
         </Link>
+      ) : null}
+      {amazon ? (
+        <>
+          <a href={amazon} className="empty-hero-link" target="_blank" rel="sponsored nofollow noopener">
+            Shop on Amazon.in
+          </a>
+        </>
       ) : null}
     </div>
   );

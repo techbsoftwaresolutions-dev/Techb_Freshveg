@@ -201,7 +201,7 @@ export default async function CategoryPage({ params, searchParams }) {
               ) : null}
             </>
           ) : (meta?.total ?? 0) === 0 && !hasFilters(query) ? (
-            <NoProducts compact after="here yet" text={`New stock for ${category.name} is on its way.`} />
+            <NoProducts compact after="here yet" text={`New stock for ${category.name} is on its way.`} amazon="https://link.amazon/B08wqJBeM" />
           ) : (
             <NoProducts compact text="Try removing a filter." cta="Clear filters" href={`/c/${slug}`} />
           )}

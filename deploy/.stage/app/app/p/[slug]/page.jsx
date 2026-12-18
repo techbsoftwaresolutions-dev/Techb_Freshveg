@@ -207,6 +207,11 @@ export default async function ProductPage({ params }) {
 
           <PdpPromises />
 
+          {/* Amazon Associates: opens only on the visitor's own click; no prices or discounts, which Amazon changes. */}
+          <a className="amz-card" href="https://link.amazon/B08wqJBeM" target="_blank" rel="sponsored nofollow noopener">
+            <img src="/amazon-card.webp" alt="Also available on Amazon.in. Shop on Amazon.in" width="706" height="214" loading="lazy" />
+          </a>
+
         </div>
       </div>
 
