@@ -131,7 +131,9 @@ export function CartProvider({ children }) {
       summary: cart?.summary || null,
       items: cart?.items || [],
       unavailable: cart?.unavailable || [],
-      offers: cart?.offers || { applied: [], rejected: [] },
+      // Gifts from "free item" offers (₹0 lines, no quantity control).
+      freeItems: cart?.freeItems || [],
+      offers: cart?.offers || { applied: [], rejected: [], nudges: [] },
       count: cart?.summary?.unitCount || 0,
       lineCount: cart?.items?.length || 0,
       loading,

@@ -468,6 +468,12 @@ function CheckoutInner() {
                   <span>− {rupees(otherOfferSaving)}</span>
                 </div>
               ) : null}
+              {(cart.freeItems || []).map((gift) => (
+                <div key={gift.key} className="bill-row save-row">
+                  <span className="label">🎁 Free {gift.quantity > 1 ? `${gift.quantity} × ` : ""}{gift.name}</span>
+                  <span>FREE</span>
+                </div>
+              ))}
               <div className={`bill-row${summary.deliveryFree ? " save-row" : ""}`}>
                 <span className="label">Delivery</span>
                 <span>{summary.deliveryFree ? "FREE" : rupees(summary.deliveryCharge)}</span>

@@ -59,6 +59,13 @@ export default function CartScreen({ navigation }) {
 <Notice tone="save">Free delivery unlocked</Notice>
         ) : null}
 
+        {/* "Add ₹50 more to get a free cauliflower" */}
+        {(cart.offers.nudges || []).map((n) => (
+          <Notice key={n.id} tone="info">
+            🎁 Add {rupees(n.shortfall)} more: {n.title}
+          </Notice>
+        ))}
+
         {cart.unavailable.length ? (
           <Notice tone="error">
             {cart.unavailable.length} item{cart.unavailable.length === 1 ? "" : "s"} went out of
@@ -91,6 +98,9 @@ export default function CartScreen({ navigation }) {
                     ) : null}
                   </View>
 
+                  {item.pricing?.freeUnits > 0 ? (
+                    <Pill tone="save">🎁 {item.pricing.freeUnits} free</Pill>
+                  ) : null}
                   {!item.inStock ? <Pill tone="danger">Only {item.available} left</Pill> : null}
                 </View>
 
@@ -105,6 +115,33 @@ export default function CartScreen({ navigation }) {
                   onChange={(q) => cart.setQuantity(item.variant, q).catch(() => {})}
                   onRemove={() => cart.remove(item.variant).catch(() => {})}
                 />
+              </View>
+            </View>
+          ))}
+          {/* Free gifts: no stepper, charged ₹0. */}
+          {cart.freeItems.map((gift) => (
+            <View key={gift.key}>
+              <Divider />
+              <View style={styles.line}>
+                <View style={styles.thumb}>
+                  {gift.image ? (
+                    <Image source={{ uri: gift.image }} style={styles.thumbImage} resizeMode="contain" />
+                  ) : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lineName} numberOfLines={2}>
+                    {gift.name}
+                  </Text>
+                  <Text style={type.tiny}>
+                    {gift.quantity > 1 ? `${gift.quantity} × ` : ""}
+                    {gift.variantName || gift.unit} · {gift.offerTitle}
+                  </Text>
+                  <View style={styles.linePriceRow}>
+                    <Text style={[styles.linePrice, { color: colors.save }]}>FREE</Text>
+                    {gift.value > 0 ? <Text style={styles.lineStrike}>{rupees(gift.value)}</Text> : null}
+                  </View>
+                </View>
+                <Pill tone="save">🎁 Gift</Pill>
               </View>
             </View>
           ))}

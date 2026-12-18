@@ -214,8 +214,10 @@ export function Providers({ children }) {
       cart,
       items: cart?.items || [],
       summary: cart?.summary || null,
-      offers: cart?.offers || { applied: [], rejected: [] },
+      offers: cart?.offers || { applied: [], rejected: [], nudges: [] },
       unavailable: cart?.unavailable || [],
+      // Gifts from "free item" offers (₹0 lines, no quantity control).
+      freeItems: cart?.freeItems || [],
       count: cart?.summary?.unitCount || 0,
       lineCount: cart?.items?.length || 0,
       error: cartError,
