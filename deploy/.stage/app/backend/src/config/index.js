@@ -54,7 +54,10 @@ const config = {
     secret: required("JWT_SECRET", "dev-only-insecure-secret"),
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
     refreshSecret: required("JWT_REFRESH_SECRET", "dev-only-insecure-refresh"),
-    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "30d",
+    // "never" (the default): a customer stays signed in until they sign out
+    // themselves. Blocking an account still ends its sessions on the next
+    // refresh. A length such as "30d" brings back an expiry if ever wanted.
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || "never",
   },
 
   otp: { fixedCode: fixedOtp },

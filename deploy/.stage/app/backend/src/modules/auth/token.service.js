@@ -18,11 +18,14 @@ function signAccessToken(user) {
   );
 }
 
+// No expiry when JWT_REFRESH_EXPIRES_IN is "never" (or empty / 0).
+const refreshNeverExpires = () => /^(never|0|)$/i.test(String(config.jwt.refreshExpiresIn || "").trim());
+
 function signRefreshToken(user) {
   return jwt.sign(
     { sub: user.id || user._id.toString(), typ: "refresh" },
     config.jwt.refreshSecret,
-    { expiresIn: config.jwt.refreshExpiresIn }
+    refreshNeverExpires() ? {} : { expiresIn: config.jwt.refreshExpiresIn }
   );
 }
 
