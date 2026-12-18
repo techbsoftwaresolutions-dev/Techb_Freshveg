@@ -333,6 +333,11 @@ function describeReward(offer) {
       return `Buy ${r.buyQuantity} get ${r.getQuantity}`;
     case "cashback":
       return `${r.cashbackPct}% cashback`;
+    case "free_item": {
+      const gift = r.freeVariant && typeof r.freeVariant === "object" ? giftLabel(r.freeVariant) : "";
+      const qty = r.getQuantity > 1 ? `${r.getQuantity} × ` : "";
+      return gift ? `Free ${qty}${gift}` : "Free item";
+    }
     default:
       return offer.type;
   }
@@ -354,7 +359,71 @@ const OFFER_TYPES = [
   { value: "free_delivery", glyph: "→", label: "Free delivery" },
   { value: "bogo", glyph: "2+1", label: "Buy X get Y" },
   { value: "cashback", glyph: "↺", label: "Wallet cashback" },
+  { value: "free_item", glyph: "🎁", label: "Free item" },
 ];
+
+// "Cauliflower · 1 pc" — the gift as the admin sees it. Works on both the
+// populated variant from the list and an option from the gift search.
+function giftLabel(v) {
+  const name = v.product?.name || v.name || "";
+  const size = v.product ? v.name : v.variantName;
+  // A size named after the product ("Cauliflower · Cauliflower") says nothing.
+  const same = String(size || "").trim().toLowerCase() === String(name).trim().toLowerCase();
+  return [name, same ? "" : size].filter(Boolean).join(" · ");
+}
+
+// Search-and-pick for the item a "free item" offer gives away.
+function GiftPicker({ value, onChange }) {
+  const [search, setSearch] = useState("");
+  const [options, setOptions] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const timer = setTimeout(() => {
+      api
+        .get("/marketing/offers/gift-options", search.trim() ? { search: search.trim() } : {})
+        .then((data) => !cancelled && (setOptions(data.items), setError("")))
+        .catch((err) => !cancelled && setError(err.message))
+        .finally(() => !cancelled && setLoading(false));
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search]);
+
+  const selectedId = value ? value.id || value._id || value : "";
+  const selected = value && typeof value === "object" ? value : options.find((o) => o.id === selectedId);
+
+  return (
+    <Field label="Free item" help="The product size given free when the offer applies. It is added to the order at ₹0 and taken from stock.">
+      {selected ? (
+        <div className="inline" style={{ gap: 10, alignItems: "center", marginBottom: 8 }}>
+          <span className="tag">🎁 {giftLabel(selected)}</span>
+          {selected.sellingPrice ? <span className="faint">worth {rupees(selected.sellingPrice)}</span> : null}
+          <button type="button" className="btn sm" onClick={() => onChange(null)}>Change</button>
+        </div>
+      ) : (
+        <>
+          <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a product, e.g. Cauliflower" />
+          {error ? <span className="field-error" style={{ color: "var(--danger)", fontSize: 12 }}>{error}</span> : null}
+          <div className="pick-list" style={{ marginTop: 8, maxHeight: 220, overflowY: "auto" }}>
+            {loading && !options.length ? <span className="faint">Searching…</span> : null}
+            {!loading && !options.length ? <span className="faint">No products match.</span> : null}
+            {options.map((o) => (
+              <button key={o.id} type="button" className="pick-chip" onClick={() => onChange(o)}>
+                {giftLabel(o)} <span className="faint">· {rupees(o.sellingPrice)}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </Field>
+  );
+}
 
 function OfferModal({ value, categories, saving, onClose, onSave }) {
   const [form, setForm] = useState(value);
@@ -381,6 +450,15 @@ function OfferModal({ value, categories, saving, onClose, onSave }) {
     },
   });
 
+  // Why "Save offer" is greyed out, said next to it.
+  const missing = !form.title.trim()
+    ? "Enter a title to save"
+    : form.requiresCode && !form.code.trim()
+      ? "Enter a coupon code to save"
+      : form.type === "free_item" && !form.reward.freeVariant
+        ? "Pick the free item (Reward section) to save"
+        : "";
+
   return (
     <Modal
       title={form.id ? form.title : "New offer"}
@@ -388,17 +466,24 @@ function OfferModal({ value, categories, saving, onClose, onSave }) {
       wide
       footer={
         <>
+          {missing ? <span className="faint" style={{ marginRight: "auto" }}>{missing}</span> : null}
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
           <button
             className="btn primary"
-            disabled={saving || !form.title.trim() || (form.requiresCode && !form.code.trim())}
+            title={missing || undefined}
+            disabled={saving || Boolean(missing)}
             onClick={() =>
               onSave({
                 ...(({ isLive, id: _id, createdAt, updatedAt, ...rest }) => rest)(form),
                 ...(form.id ? { id: form.id } : {}),
                 conditions: { ...form.conditions, categories: selectedCategories },
+                reward: {
+                  ...form.reward,
+                  // Only the gift's id is stored.
+                  freeVariant: form.type === "free_item" ? form.reward.freeVariant?.id || form.reward.freeVariant?._id || form.reward.freeVariant || null : null,
+                },
                 schedule: { ...form.schedule, endsAt: fromLocalInputValue(form.schedule?.endsAt) },
               })
             }
@@ -496,6 +581,15 @@ function OfferModal({ value, categories, saving, onClose, onSave }) {
                   <input type="number" min="1" value={form.reward.getQuantity || 1} onChange={(e) => setReward("getQuantity", Number(e.target.value))} />
                 </Field>
               </div>
+            )}
+
+            {form.type === "free_item" && (
+              <>
+                <GiftPicker value={form.reward.freeVariant || null} onChange={(v) => setReward("freeVariant", v)} />
+                <Field label="Quantity given free">
+                  <input type="number" min="1" value={form.reward.getQuantity || 1} onChange={(e) => setReward("getQuantity", Math.max(1, Number(e.target.value) || 1))} />
+                </Field>
+              </>
             )}
 
             {form.type === "cashback" && (

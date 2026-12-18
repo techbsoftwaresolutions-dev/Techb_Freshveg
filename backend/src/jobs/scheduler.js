@@ -25,6 +25,9 @@ const JOBS = [
   { name: "expireCarts", everyMinutes: 24 * 60, run: rules.expireCarts },
   { name: "expireLoyalty", everyMinutes: 24 * 60, run: rules.expireLoyalty },
   { name: "purgeNotifications", everyMinutes: 60, run: rules.purgeNotifications },
+  // Monthly audit log deletion, when an admin has turned it on: notice 3 days
+  // before, then the deletion (modules/audit/audit.retention.js).
+  { name: "auditLogRetention", everyMinutes: 60, run: () => require("../modules/audit/audit.retention").sweep() },
 ];
 
 const STAGGER_MS = 47 * 1000;

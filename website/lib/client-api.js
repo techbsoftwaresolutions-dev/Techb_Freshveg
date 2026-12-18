@@ -64,7 +64,7 @@ export function guestId() {
 
 let refreshing = null;
 
-async function refreshSession() {
+export async function refreshSession() {
   const session = loadSession();
   if (!session?.refreshToken) return null;
 
@@ -74,7 +74,13 @@ async function refreshSession() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken: session.refreshToken }),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      // Only a refused session (expired, blocked) signs out; a server hiccup
+      // keeps it for next time.
+      .then((r) => {
+        if (r.ok) return r.json();
+        if (r.status === 401 || r.status === 403) return null;
+        throw new Error(`refresh failed (${r.status})`);
+      })
       .then((data) => {
         if (!data?.accessToken) {
           saveSession(null);

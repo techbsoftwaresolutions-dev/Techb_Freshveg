@@ -6,6 +6,7 @@ import { Avatar } from "../orders/Orders";
 import {
   Banner, Card, Empty, Loading, Modal, Pagination, Pill, Table, when, ChipDropdown, chipPairs } from "../../components/ui";
 import DateFilter, { defaultRange } from "../../components/DateFilter";
+import AuditRetention from "./AuditRetention";
 
 const ACTION_TONE = {
   create: "ok",
@@ -87,6 +88,7 @@ export default function AuditLog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [detail, setDetail] = useState(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -100,7 +102,7 @@ export default function AuditLog() {
       filters.search ? 250 : 0
     );
     return () => clearTimeout(timer);
-  }, [filters, range]);
+  }, [filters, range, reload]);
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: key === "page" ? value : 1 }));
 
@@ -130,6 +132,8 @@ export default function AuditLog() {
 
       <div className="toolbar products-filters audit-chips">
         <ChipDropdown small ariaLabel="Record type" options={chipPairs(ENTITIES)} value={filters.entity} onChange={(v) => set("entity", v)} />
+        <span className="spacer" />
+        <AuditRetention onChanged={() => setReload((n) => n + 1)} />
       </div>
       <div className="toolbar products-filters audit-chips">
         <ChipDropdown small ariaLabel="Action" options={chipPairs(ACTIONS)} value={filters.action} onChange={(v) => set("action", v)} />

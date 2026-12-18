@@ -40,8 +40,24 @@ function pickCopy(template, channel) {
   };
 }
 
+// System messages created on first use when the database has never been
+// seeded with them (a live server only gets new templates this way).
+const CREATE_ON_FIRST_USE = { "AUDIT_LOG_DELETE_SOON|admin": true };
+
 async function findTemplate(event, audience) {
   const existing = await NotificationTemplate.findOne({ event, audience });
+  if (!existing && CREATE_ON_FIRST_USE[`${event}|${audience}`]) {
+    const seed = require("../../seed/notificationTemplates").find(
+      (t) => t.event === event && (t.audience || "customer") === audience
+    );
+    if (seed) {
+      return NotificationTemplate.findOneAndUpdate(
+        { event, audience },
+        { $setOnInsert: { category: "transactional", ...seed, audience, enabled: true, isSystem: true } },
+        { upsert: true, new: true, setDefaultsOnInsert: true }
+      );
+    }
+  }
   if (existing || event !== "ASSIGNED_TO_DELIVERY" || audience !== "delivery_partner") {
     return existing?.enabled ? existing : null;
   }

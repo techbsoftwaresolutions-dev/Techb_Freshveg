@@ -2919,6 +2919,18 @@ input.switch:checked::after { transform: translateX(18px); }
 
 /* ---------- Audit log v2 ---------- */
 .audit-page .audit-chips { margin-top: -4px; }
+.audit-retention { display: inline-flex; align-items: center; gap: 10px; padding: 4px 6px 4px 10px; border: 1px solid var(--border, #e3e8e5); border-radius: 999px; background: var(--surface, #fff); font-size: 12px; }
+.audit-retention .switch-label { font-size: 12px; }
+.audit-retention.due { border-color: #f59e0b; background: #fff8eb; }
+.audit-retention-text { color: var(--text-muted); white-space: nowrap; }
+.audit-retention.due .audit-retention-text strong { color: #b45309; }
+.audit-retention-dl { border: 0; border-radius: 999px; padding: 4px 10px; background: var(--surface-2, #f1f4f2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.audit-retention-dl:hover:not(:disabled) { background: var(--border, #e3e8e5); }
+.audit-retention-dl:disabled { opacity: .6; cursor: default; }
+.audit-retention-menu { position: relative; display: inline-flex; }
+.audit-retention-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; min-width: 150px; padding: 6px; border: 1px solid var(--border, #e3e8e5); border-radius: 12px; background: var(--surface, #fff); box-shadow: 0 10px 28px rgba(0,0,0,.12); }
+.audit-retention-list button { border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: var(--text); cursor: pointer; }
+.audit-retention-list button:hover { background: var(--surface-2, #f1f4f2); }
 .audit-page .audit-when { white-space: nowrap; }
 .audit-record { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .audit-icon { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--surface-2, rgba(120,120,120,.12)); color: var(--muted, #667); }
