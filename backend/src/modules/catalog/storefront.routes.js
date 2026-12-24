@@ -158,7 +158,7 @@ async function buyableAt(store) {
 function cardData(store) {
   return memo(`cards:${store ? store._id : "none"}`, 15000, async () => {
     const variants = await Variant.find({ status: "active" })
-      .select("product packSize sellingPrice")
+      .select("product packSize sellingPrice mrp")
       .sort({ sellingPrice: 1 })
       .lean();
     const stock = store ? await inventoryService.availabilityMap(store._id, variants.map((v) => v._id)) : null;
@@ -192,6 +192,13 @@ async function withCardDetails(cards, store) {
       inStock: card.soldOut ? false : stock ? buyable.length > 0 : card.inStock,
       defaultVariant: pick ? String(pick._id) : card.defaultVariant,
       packLabel: packLabel(pick?.packSize, card.unit),
+      // The price, MRP and pack shown together must all be the same pack's.
+      // The product roll-ups are the lowest of each across every pack, so a
+      // sold-out 500 g price ended up beside a "1 kg" label, and one pack's
+      // MRP beside another's price (an MRP below the price).
+      ...(pick
+        ? { priceFrom: pick.sellingPrice, mrpFrom: Math.max(pick.mrp || 0, pick.sellingPrice) }
+        : {}),
     };
   });
 }

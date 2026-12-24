@@ -4,10 +4,10 @@
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
-    "prestart": "node scripts/ensure-deps.mjs",
+    "prestart": "node scripts/ensure-deps.mjs && node scripts/ensure-servers.mjs",
     "start": "expo start",
     "emulator": "node ../scripts/start-emulator.cjs",
-    "prestart:android": "node scripts/ensure-deps.mjs",
+    "prestart:android": "node scripts/ensure-deps.mjs && node scripts/ensure-servers.mjs",
     "start:android": "node ../scripts/start-emulator.cjs && expo start --android",
     "android": "expo run:android",
     "ios": "expo run:ios",
@@ -15,7 +15,8 @@
     "preandroid": "node scripts/ensure-deps.mjs",
     "build:apk": "node scripts/build-apk.cjs",
     "build:playstore": "node scripts/build-apk.cjs --aab",
-    "build:apk:debug": "node scripts/build-apk.cjs --debug"
+    "build:apk:debug": "node scripts/build-apk.cjs --debug",
+    "servers": "node scripts/ensure-servers.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",

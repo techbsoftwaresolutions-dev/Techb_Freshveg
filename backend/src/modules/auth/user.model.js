@@ -58,11 +58,13 @@ const userSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["active", "blocked", "pending"],
+      // "deleted": the customer deleted their account (accountDeletion.service).
+      enum: ["active", "blocked", "pending", "deleted"],
       default: "active",
       index: true,
     },
     phoneVerifiedAt: Date,
+    deletedAt: Date,
     lastLoginAt: Date,
     // Last signed-in request (written at most every 5 minutes) — the admin's "Active now".
     lastActiveAt: { type: Date, index: true },

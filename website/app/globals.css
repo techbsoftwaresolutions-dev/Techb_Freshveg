@@ -9876,3 +9876,147 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 /* Amazon Associates card on the product page */
 .amz-card { display: block; margin-top: 20px; }
 .amz-card img { display: block; width: 100%; height: auto; }
+
+/* ------------------------------------------------ legal pages: lists, delete account */
+.legal-page ul { margin: 0 0 6px; padding-left: 20px; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+.legal-page li { margin: 0 0 6px; }
+.legal-page p + p { margin-top: 10px; }
+.legal-page a { color: var(--brand); text-decoration: underline; }
+.legal-page a.btn { text-decoration: none; color: var(--on-brand); }
+@media (min-width: 721px) { .legal-page ul { font-size: 15px; line-height: 1.7; } }
+
+.delete-account-page .legal-page { margin-bottom: 16px; }
+.delete-account-action { padding: 22px 24px 24px; }
+.delete-account-action h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; color: var(--text); }
+.delete-account-action .notice { margin-bottom: 12px; }
+.delete-account-action .muted-line { margin: 12px 0 0; }
+.delete-account-action .field select,
+.delete-account-action .field input { width: 100%; }
+.delete-account-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.btn.delete-account-btn { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.delete-account-btn:hover:not(:disabled) { background: #991b1b; border-color: #991b1b; color: #fff; }
+@media (max-width: 720px) { .delete-account-action { padding: 18px 16px 20px; } }
+
+/* =====================================================================
+   Customer app only (the Android/iOS app sets html.hb-app, see layout.jsx):
+   green hero card, 4 x 2 category tiles, bolder section titles, small "+"
+   add button on homepage cards, and the Categories list page.
+   The website itself (phone and desktop) is not affected.
+   ===================================================================== */
+.top-cat-all { display: none !important; }
+
+@media (max-width: 720px) {
+  /* ---------- bottom bar ---------- */
+  .hb-app .mobile-nav { box-shadow: 0 -6px 20px rgba(10, 30, 20, 0.07) !important; }
+  .hb-app .mobile-nav-item { font-size: 11px !important; }
+  .hb-app .mobile-nav-item.current { color: var(--brand) !important; font-weight: 700 !important; }
+
+  /* ---------- hero: deep green card, white words, photo on the right ---------- */
+  .hb-app .home-main .market-carousel { margin: 14px 0 8px !important; border: 0 !important; border-radius: 18px !important; background: #1b6d34 !important; box-shadow: 0 12px 24px -16px rgba(15, 74, 35, 0.7); }
+  .hb-app .home-main .market-slide {
+    display: block !important; position: relative; height: 172px !important; min-height: 0 !important;
+    background: linear-gradient(110deg, #0f5a27 0%, #1b7a3a 48%, #2a8f45 100%) !important; color: #fff !important;
+  }
+  .hb-app .home-main .market-slide[hidden] { display: none !important; }
+  .hb-app .home-main .market-copy { position: relative; z-index: 2; width: 58%; padding: 18px 0 16px 18px !important; animation: none; }
+  .hb-app .home-main .market-title { font-size: 21px !important; line-height: 1.15 !important; font-weight: 800 !important; letter-spacing: -0.4px !important; color: #fff !important; }
+  .hb-app .home-main .market-title > span { color: #ffd54a !important; font-size: 15px !important; font-weight: 800; margin-top: 6px !important; }
+  .hb-app .home-main .market-copy p,
+  .hb-app .home-main .market-signoff { display: none !important; }
+  .hb-app .home-main .market-actions { margin-top: 14px; }
+  .hb-app .home-main .market-shop {
+    padding: 7px 14px !important; gap: 6px !important; border-radius: 999px !important;
+    background: #fff !important; color: #0f4a23 !important; font-size: 12.5px !important; font-weight: 700 !important;
+  }
+  .hb-app .home-main .market-shop > span { font-size: 14px !important; }
+  .hb-app .home-main .market-visual { position: absolute !important; inset: 0 0 0 38% !important; padding: 0 !important; display: block !important; }
+  .hb-app .home-main .market-photo { position: absolute !important; inset: 0 !important; min-height: 0 !important; border-radius: 0 !important; transform: none !important; background: transparent !important; }
+  .hb-app .home-main .market-photo > img {
+    object-fit: cover; animation: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.65) 25%, #000 50%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.65) 25%, #000 50%);
+  }
+  .hb-app .home-main .market-orbit,
+  .hb-app .home-main .market-seal,
+  .hb-app .home-main .market-caption,
+  .hb-app .home-main .market-edge-arrow { display: none !important; }
+
+  /* ---------- Shop by Category: 4 x 2 tinted tiles, "All Categories" last ---------- */
+  .hb-app .home-main .home-categories > .section-head { display: none !important; }
+  .hb-app .home-main .top-cats {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important; grid-auto-rows: 1fr !important; align-items: stretch !important;
+    gap: 10px !important; overflow: visible !important; margin: 0 !important; padding: 0 !important;
+    scroll-snap-type: none !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat {
+    width: auto !important; min-width: 0 !important; flex: none !important; height: 100%;
+    display: flex !important; flex-direction: column !important; align-items: center !important;
+    justify-content: flex-start !important; gap: 6px !important; padding: 8px 5px 10px !important;
+    border-radius: 16px !important; background: #eaf6ec; box-shadow: inset 0 0 0 1px rgba(27, 122, 58, 0.07);
+  }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 2) { background: #fff4df; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 3) { background: #f1ebfb; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 4) { background: #e6f1fb; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(n + 8):not(.top-cat-all) { display: none !important; }
+  .hb-app .home-main .top-cat-icon {
+    width: 100% !important; height: auto !important; aspect-ratio: 1.15 / 1 !important;
+    border: 0 !important; border-radius: 10px !important; background: transparent !important; box-shadow: none !important; margin: 0 !important;
+  }
+  .hb-app .home-main .top-cat-icon img,
+  .hb-app .home-main .top-cat-photo { padding: 0 !important; border-radius: 10px !important; object-fit: contain !important; mix-blend-mode: multiply; }
+  .hb-app .home-main .top-cat-name {
+    flex: 1; display: flex !important; align-items: center; justify-content: center;
+    width: 100% !important; margin: 0 !important; white-space: normal !important; text-align: center !important;
+    font-size: 11.5px !important; font-weight: 600 !important; line-height: 1.2 !important; color: #1d2a21;
+  }
+  .hb-app .home-main .top-cats > .top-cat-all { display: flex !important; background: #e3f3e7 !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon { display: grid !important; place-items: center; color: var(--brand); }
+  .hb-app .home-main .top-cat-all .top-cat-icon svg { width: 34px !important; height: 34px !important; }
+
+  /* ---------- section titles ---------- */
+  .hb-app .home-main .section-head h2 { font-size: 17px !important; font-weight: 800 !important; color: #13221a; letter-spacing: -0.3px; }
+  .hb-app .home-main .section-link { font-size: 12.5px !important; font-weight: 700 !important; color: var(--brand) !important; }
+
+  /* ---------- homepage cards: "Add to Cart" is a small "+" beside the price ---------- */
+  .hb-app .home-main .card .card-foot:has(> .add-btn:not(.add-oos)) {
+    flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important;
+  }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) {
+    flex: 0 0 26px !important; width: 26px !important; min-width: 0 !important; height: 26px !important;
+    padding: 0 !important; gap: 0 !important; border-radius: 8px !important; font-size: 0 !important;
+    display: grid !important; place-items: center !important;
+  }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) .add-full,
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) .add-short { display: none !important; }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos)::before {
+    content: "+" !important; width: auto !important; height: auto !important; background: none !important;
+    font-size: 18px !important; font-weight: 600; line-height: 1 !important; margin-top: -1px; color: #fff;
+  }
+
+  /* ---------- Categories tab ---------- */
+  .hb-app body:has(.cat-list-page) .header,
+  .hb-app body:has(.cat-list-page) .catbar { display: none !important; }
+  .hb-app .cat-list-page { padding: 8px 16px 24px !important; }
+}
+
+/* The Categories list page itself (reached from the app's Categories tab). */
+.cat-list-page { padding: 24px 0 48px; }
+.cat-list-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin: 4px 0 14px; }
+.cat-list-head h1 { margin: 0; text-align: center; font-size: 20px; font-weight: 800; color: #13221a; }
+.cat-list-icon-btn { display: grid; place-items: center; width: 40px; height: 40px; color: #13221a; border-radius: 50%; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cat-list-card {
+  display: flex; align-items: center; gap: 16px; height: 88px; padding: 8px 16px 8px 8px;
+  border-radius: 18px; overflow: hidden; color: #13221a;
+  background: linear-gradient(90deg, #eef4ef, #f4f7f4); box-shadow: inset 0 0 0 1px rgba(15, 74, 35, 0.05);
+}
+.cat-list li:nth-child(4n + 2) .cat-list-card { background: linear-gradient(90deg, #fbf3e3, #f8f6f0); }
+.cat-list li:nth-child(4n + 3) .cat-list-card { background: linear-gradient(90deg, #f2edf9, #f6f4f9); }
+.cat-list li:nth-child(4n + 4) .cat-list-card { background: linear-gradient(90deg, #e8f1f9, #f3f6f9); }
+.cat-list-card:active { transform: scale(0.99); }
+.cat-list-photo { flex: 0 0 96px; width: 96px; height: 72px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; color: var(--brand); }
+.cat-list-photo img { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: cover; border-radius: 14px; }
+.cat-list-photo svg { width: 40px; height: 40px; }
+.cat-list-name { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.25; }
+.cat-list-chevron { flex: 0 0 auto; color: #2b3a30; }

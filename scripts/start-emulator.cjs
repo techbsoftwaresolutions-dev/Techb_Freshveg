@@ -48,7 +48,20 @@ const emulatorSerials = () =>
     .filter(([s, state]) => s && s.startsWith('emulator-') && state === 'device')
     .map(([s]) => s);
 
-const isBooted = (serial) => run(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed']) === '1';
+const PREFERRED = ['Pixel_API_34'];
+
+// "Booted" is not enough: Expo's next steps (adb reverse, a package-manager
+// query) time out if the package manager isn't answering yet, so wait for it
+// to answer quickly too.
+const isBooted = (serial) =>
+  run(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed']) === '1' &&
+  run(adb, ['-s', serial, 'shell', 'pm', 'path', 'android'], 8000).startsWith('package:');
+
+// Expo can't reach Metro on the emulator without this; doing it here means
+// Expo's own (short-timeout) attempt is not the only one.
+const reversePorts = (serial) => {
+  for (const port of [8081, 5055, 3100]) run(adb, ['-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`]);
+};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -57,13 +70,32 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   let serials = emulatorSerials();
   if (serials.some(isBooted)) {
+    serials.forEach(reversePorts);
     console.log('✔ Android emulator already running and booted.');
     return;
   }
 
+  // An emulator listed as "offline" that never comes back is hung; Expo
+  // would keep failing on it. Close it so a working one can start.
+  const offline = run(adb, ['devices']).split(/\r?\n/).filter((l) => /^emulator-\d+\s+offline/.test(l)).map((l) => l.split(/\s+/)[0]);
+  if (offline.length && serials.length === 0) {
+    console.log(`… ${offline.join(', ')} is offline; checking it for 60s before restarting it.`);
+    const until = Date.now() + 60000;
+    while (Date.now() < until && emulatorSerials().length === 0) await sleep(5000);
+    if (emulatorSerials().length === 0) {
+      offline.forEach((s) => run(adb, ['-s', s, 'emu', 'kill'], 10000));
+      if (process.platform === 'win32') run('taskkill', ['/F', '/IM', 'qemu-system-x86_64.exe'], 15000);
+      await sleep(4000);
+      console.log('… Closed the hung emulator.');
+    }
+    serials = emulatorSerials();
+  }
+
   if (serials.length === 0) {
     const avds = run(emulator, ['-list-avds']).split(/\r?\n/).filter(Boolean);
-    const avd = avdArg || process.env.AVD_NAME || avds[0];
+    // Pixel_API_34 first: the Android 37 images (Medium_Phone) hang at boot
+    // on this PC, which shows in Expo as "device offline / not authorized".
+    const avd = avdArg || process.env.AVD_NAME || PREFERRED.find((n) => avds.includes(n)) || avds[0];
     if (!avd || !avds.includes(avd)) {
       console.error(`AVD "${avd}" not found. Available: ${avds.join(', ') || '(none)'}`);
       process.exit(1);
@@ -85,6 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (serials.some(isBooted)) {
       // Unlock the screen so the app is visible when it opens.
       serials.forEach((s) => run(adb, ['-s', s, 'shell', 'input', 'keyevent', '82']));
+      serials.forEach(reversePorts);
       console.log('\n✔ Emulator booted.');
       return;
     }
