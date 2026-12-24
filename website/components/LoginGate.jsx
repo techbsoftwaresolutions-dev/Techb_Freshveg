@@ -11,7 +11,7 @@ import { useAuth } from "./Providers";
 // store / payment provider review) must be able to read before signing up —
 // terms, privacy, returns, help, contact, about, delivery areas. Search-engine
 // crawlers are let through too, so the shop still shows up on Google.
-const OPEN = ["/login", "/terms", "/privacy", "/returns", "/help", "/support", "/contact", "/about", "/delivery-areas", "/offline"];
+const OPEN = ["/login", "/terms", "/privacy", "/refund-policy", "/delete-account", "/returns", "/help", "/support", "/contact", "/about", "/delivery-areas", "/offline"];
 const BOT = /bot|crawler|spider|crawling|slurp|bingpreview|facebookexternalhit|whatsapp|lighthouse/i;
 
 const isOpen = (path) => OPEN.some((p) => path === p || path.startsWith(`${p}/`));

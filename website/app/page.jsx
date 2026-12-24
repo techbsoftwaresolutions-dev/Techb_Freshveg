@@ -110,6 +110,12 @@ export default async function HomePage() {
                     <span className="top-cat-name">{department.name}</span>
                   </Link>
                 ))}
+                <Link href="/categories" className="top-cat top-cat-all">
+                  <span className="top-cat-icon">
+                    <IconGrid />
+                  </span>
+                  <span className="top-cat-name">All Categories</span>
+                </Link>
               </nav>
             </section>
           ) : null}

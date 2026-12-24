@@ -60,7 +60,7 @@ export default function ReturnsPage() {
           Fresh produce, dairy and bakery items can&apos;t be returned once delivered, unless the item arrived damaged, expired or
           different from what you ordered — tell us within 24 hours of delivery. To raise a return, open the delivered order from{" "}
           <Link href="/orders">My orders</Link>. Approved refunds go back to your original payment method or wallet. See the{" "}
-          <Link href="/terms">terms</Link> for details.
+          <Link href="/refund-policy">Cancellation &amp; Refund Policy</Link> for details.
         </p>
       </details>
 

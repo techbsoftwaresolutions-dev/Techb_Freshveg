@@ -159,6 +159,9 @@ router.patch(
       }
     }
 
+    // Deleted by the customer: the personal details are gone and stay gone.
+    if (customer.status === "deleted") throw ApiError.badRequest("This customer deleted their account; it can't be edited");
+
     if (body.status !== undefined) {
       if (!["active", "blocked"].includes(body.status)) throw ApiError.badRequest("Status must be active or blocked");
       customer.status = body.status;
