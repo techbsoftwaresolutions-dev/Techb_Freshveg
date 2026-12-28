@@ -10020,3 +10020,169 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 .cat-list-photo svg { width: 40px; height: 40px; }
 .cat-list-name { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.25; }
 .cat-list-chevron { flex: 0 0 auto; color: #2b3a30; }
+
+/* Customer app only: no free-delivery messages anywhere. The green strip at
+   the top ("Free delivery on orders above ₹49" + coupon) and the free
+   delivery progress cards in the cart and category pages are hidden. */
+.hb-app .utility,
+.hb-app .fd,
+.hb-app .fd-reopen,
+.hb-app .cat-delivery,
+.hb-app .co-delivery-rule { display: none !important; }
+
+/* Homepage offers slider: under the categories on the website; at the top
+   (in place of the hero banner) in the customer app. */
+.promo-app-top { display: none; }
+.hb-app .promo-app-top { display: block; }
+.hb-app .promo-app-top .promo-row { margin-top: 14px !important; }
+.hb-app .promo-site,
+.hb-app .home-main .market-carousel { display: none !important; }
+
+/* Customer app only: no "Fresh Produce / Fast Delivery / Secure Payments /
+   Easy Returns" strip (homepage and category pages). */
+.hb-app .section:has(> .assurance),
+.hb-app .assurance { display: none !important; }
+
+/* Customer app "Shop by Category" tiles, like the design: no border, the
+   photo fills the top of the tile, the name sits under it on the tile's
+   soft colour. 7 departments + "All Categories" (newer ones live there). */
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats { gap: 10px 9px !important; margin-top: 6px !important; }
+  .hb-app .home-main .top-cats > .top-cat {
+    padding: 0 0 8px !important; gap: 0 !important; overflow: hidden;
+    border: 0 !important; box-shadow: none !important; border-radius: 16px !important;
+  }
+  .hb-app .home-main .top-cat-icon {
+    aspect-ratio: 1 / 1 !important; width: 100% !important; border-radius: 0 !important; overflow: hidden;
+  }
+  .hb-app .home-main .top-cat-icon img,
+  .hb-app .home-main .top-cat-photo {
+    width: 100% !important; height: 100% !important; object-fit: cover !important;
+    border-radius: 0 !important; padding: 0 !important; mix-blend-mode: normal !important;
+  }
+  .hb-app .home-main .top-cat-name {
+    padding: 6px 3px 0 !important; font-size: 11.5px !important; font-weight: 700 !important;
+    line-height: 1.2 !important; color: #1b261f !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat-all { background: #e6f4ea !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon { color: #1f8a3b !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon svg { width: 38% !important; height: 38% !important; }
+}
+
+/* Customer app category tiles: the coloured rounded square is only behind
+   the picture; the name sits under it on the page, with no background. */
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats > .top-cat,
+  .hb-app .home-main .top-cats > .top-cat:nth-child(n),
+  .hb-app .home-main .top-cats > .top-cat-all {
+    background: transparent !important; padding: 0 !important; overflow: visible; gap: 0 !important;
+  }
+  .hb-app .home-main .top-cat-icon {
+    border-radius: 16px !important; overflow: hidden; background: #eaf6ec !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 2) .top-cat-icon { background: #fff4df !important; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 3) .top-cat-icon { background: #f1ebfb !important; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 4) .top-cat-icon { background: #e6f1fb !important; }
+  .hb-app .home-main .top-cats > .top-cat-all .top-cat-icon { background: #e6f4ea !important; }
+  .hb-app .home-main .top-cat-name { align-items: flex-start !important; padding: 6px 2px 0 !important; }
+}
+
+/* Customer app category tiles: the backdrop-free photo on each tile's own
+   soft colour (green, peach, lavender, blue), like the design. */
+.top-cat-photo-app { display: none; }
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cat-icon .top-cat-photo { display: none !important; }
+  .hb-app .home-main .top-cat-icon .top-cat-photo-app {
+    display: block !important; width: 100% !important; height: 100% !important;
+    object-fit: contain !important; padding: 3px !important; border-radius: 0 !important;
+  }
+}
+
+/* Customer app bottom bar, like the design animation: a floating rounded
+   bar. Tapping a tab sends a green ripple out from its icon, a soft green
+   highlight (with a green bar on the top edge) slides behind it, small spark
+   lines burst above, and the icon turns bold green and pops a little bigger.
+   The website keeps its plain bar. */
+.mobile-nav-glider { display: none; }
+@keyframes hb-nav-pop {
+  0% { transform: scale(0.85); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1.1); }
+}
+@keyframes hb-nav-ripple {
+  0% { transform: scale(0.4); opacity: 0.55; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+@keyframes hb-nav-spark {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.6); }
+  35% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(1.25); }
+}
+@keyframes hb-nav-badge { 0% { transform: scale(0.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (max-width: 720px) {
+  .hb-app body { padding-bottom: calc(92px + var(--safe-bottom, 0px)) !important; }
+  .hb-app .mobile-nav {
+    left: 12px !important; right: 12px !important; bottom: calc(10px + var(--safe-bottom, 0px)) !important;
+    padding-bottom: 0 !important; border: 0 !important; border-radius: 26px !important;
+    background: #fff !important; overflow: visible;
+    box-shadow: 0 10px 30px -8px rgba(15, 40, 25, 0.22), 0 2px 8px rgba(15, 40, 25, 0.06) !important;
+  }
+  .hb-app .whatsapp-chat { bottom: calc(96px + var(--safe-bottom, 0px)) !important; }
+  .hb-app .mobile-nav-item {
+    height: 64px !important; gap: 3px !important; font-size: 11px !important; font-weight: 500 !important;
+    color: #4a5550 !important; transition: color 0.25s ease; -webkit-tap-highlight-color: transparent; z-index: 1;
+  }
+  .hb-app .mobile-nav-item.current { color: #12873a !important; font-weight: 700 !important; }
+  .hb-app .mobile-nav-item::before,
+  .hb-app .mobile-nav-item.current::before { display: none !important; }
+  .hb-app .mobile-nav-item:active { transform: scale(0.92); transition: transform 0.12s ease; }
+
+  .hb-app .mobile-nav-icon { width: 30px; height: 28px; align-items: center; justify-content: center; }
+  .hb-app .mobile-nav-icon svg { width: 24px; height: 24px; transition: stroke-width 0.2s ease; }
+  .hb-app .mobile-nav-item.current .mobile-nav-icon svg {
+    stroke-width: 2.3; animation: hb-nav-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  /* ripple ring from the icon */
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%; border: 2px solid rgba(27, 154, 69, 0.45); background: rgba(27, 154, 69, 0.12);
+    pointer-events: none; animation: hb-nav-ripple 0.6s ease-out both;
+  }
+  /* spark lines above the icon */
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before {
+    content: ""; position: absolute; left: 50%; top: -15px; width: 46px; height: 12px; pointer-events: none;
+    background:
+      linear-gradient(55deg, transparent 42%, #1b9a45 42% 58%, transparent 58%) left bottom / 12px 10px no-repeat,
+      linear-gradient(90deg, transparent 38%, #1b9a45 38% 62%, transparent 62%) center top / 4px 9px no-repeat,
+      linear-gradient(-55deg, transparent 42%, #1b9a45 42% 58%, transparent 58%) right bottom / 12px 10px no-repeat;
+    animation: hb-nav-spark 0.7s ease-out 0.1s both;
+  }
+
+  /* the soft green highlight behind the open tab, sliding between tabs */
+  .hb-app .mobile-nav-glider {
+    display: block; position: absolute; z-index: 0; top: 5px; height: 54px;
+    width: calc(100% / 5 - 8px); border-radius: 20px;
+    background: radial-gradient(120% 100% at 50% 35%, #d9f3e1 0%, #e9f8ee 70%, rgba(233, 248, 238, 0.6) 100%);
+    left: calc((100% / 5) * var(--i, 0) + 4px);
+    transition: left 0.45s cubic-bezier(0.34, 1.35, 0.64, 1);
+  }
+  .hb-app .mobile-nav-glider::before {
+    content: ""; position: absolute; top: -5px; left: 50%; width: 30px; height: 4px; margin-left: -15px;
+    border-radius: 0 0 4px 4px; background: #12873a;
+  }
+  .hb-app .mobile-nav-glider[hidden] { display: none; }
+
+  .hb-app .mobile-nav-badge {
+    background: #e53935 !important; top: -6px !important; right: -9px !important; border: 2px solid #fff;
+    z-index: 2; animation: hb-nav-badge 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .hb-app .mobile-nav-item.current .mobile-nav-icon svg,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before,
+  .hb-app .mobile-nav-badge { animation: none; }
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before { display: none; }
+  .hb-app .mobile-nav-glider { transition: none; }
+}

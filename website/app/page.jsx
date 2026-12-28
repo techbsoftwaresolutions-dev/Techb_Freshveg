@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { categoryImage, img } from "@/lib/format";
+import { categoryImage, img, imgNoBackground } from "@/lib/format";
 import { getBanners, getHome, getPosts } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 import Carousel from "@/components/Carousel";
@@ -81,46 +81,7 @@ export default async function HomePage() {
   const bestSellers = featured.filter((product) => product.inStock !== false).slice(0, 10);
   const trending = inStockFirst(featured.slice(10));
 
-  return (
-    <div className="wrap">
-      <div className="home-layout">
-        {SHOW_HOME_SIDEBAR ? (
-          <HomeSidebar departments={departments} hasOffers={offers.length > 0} />
-        ) : null}
-
-        <div className="home-main">
-          <AfterHoursBanner />
-          <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
-
-          {/* Departments as tiles — the one grid a returning shopper scans
-              before typing a search. */}
-          {departments.length ? (
-            <section className="section home-categories">
-              <SectionHead title="Shop by Category" href="/c" linkLabel="View All" />
-              <nav className="top-cats" aria-label="Departments">
-                {departments.map((department) => (
-                  <Link key={department.id} href={`/c/${department.slug}`} className="top-cat">
-                    <span className="top-cat-icon">
-                      {categoryImage(department) ? (
-                        <img src={img(categoryImage(department), 160)} alt="" className="top-cat-photo" />
-                      ) : (
-                        <CategoryIcon name={department.name} />
-                      )}
-                    </span>
-                    <span className="top-cat-name">{department.name}</span>
-                  </Link>
-                ))}
-                <Link href="/categories" className="top-cat top-cat-all">
-                  <span className="top-cat-icon">
-                    <IconGrid />
-                  </span>
-                  <span className="top-cat-name">All Categories</span>
-                </Link>
-              </nav>
-            </section>
-          ) : null}
-
-          {offers.length ? (
+  const promoSlider = offers.length ? (
             <PromoRow count={Math.min(offers.length, 6)}>
               {offers.slice(0, 6).map((offer, index) => (
                 <article key={offer.id} className={`promo tone-${index % 3}`}>
@@ -154,7 +115,64 @@ export default async function HomePage() {
                 </article>
               ))}
             </PromoRow>
+          ) : null;
+
+  return (
+    <div className="wrap">
+      <div className="home-layout">
+        {SHOW_HOME_SIDEBAR ? (
+          <HomeSidebar departments={departments} hasOffers={offers.length > 0} />
+        ) : null}
+
+        <div className="home-main">
+          <AfterHoursBanner />
+          {/* Customer app only (html.hb-app): the offers slider replaces the
+              hero banner at the top. Hidden on the website. */}
+          <div className="promo-app-top">{promoSlider}</div>
+          <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
+
+          {/* Departments as tiles — the one grid a returning shopper scans
+              before typing a search. */}
+          {departments.length ? (
+            <section className="section home-categories">
+              <SectionHead title="Shop by Category" href="/c" linkLabel="View All" />
+              <nav className="top-cats" aria-label="Departments">
+                {departments.map((department) => (
+                  <Link key={department.id} href={`/c/${department.slug}`} className="top-cat">
+                    <span className="top-cat-icon">
+                      {categoryImage(department) ? (
+                        <>
+                          <img src={img(categoryImage(department), 160)} alt="" className="top-cat-photo" />
+                          {/* Customer app only: the photo without its backdrop, so the
+                              tile's own colour shows. Lazy, so the website (where it is
+                              hidden) never downloads it. */}
+                          <img src={imgNoBackground(categoryImage(department), 300)} alt="" className="top-cat-photo-app" loading="lazy" />
+                        </>
+                      ) : (
+                        <CategoryIcon name={department.name} />
+                      )}
+                    </span>
+                    <span className="top-cat-name">{department.name}</span>
+                  </Link>
+                ))}
+                <Link href="/categories" className="top-cat top-cat-all">
+                  <span className="top-cat-icon">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="7.5" cy="7.5" r="3.3" />
+                      <circle cx="16.5" cy="7.5" r="3.3" />
+                      <circle cx="7.5" cy="16.5" r="3.3" />
+                      <circle cx="16.5" cy="16.5" r="3.3" />
+                    </svg>
+                  </span>
+                  <span className="top-cat-name">All Categories</span>
+                </Link>
+              </nav>
+            </section>
           ) : null}
+
+          {/* Website: the offers slider sits here, under the categories.
+              The customer app shows it at the top instead (see above). */}
+          <div className="promo-site">{promoSlider}</div>
 
           <HomeWishlist />
 

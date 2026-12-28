@@ -34,9 +34,15 @@ export default function MobileNav() {
   const [inApp, setInApp] = useState(false);
   useEffect(() => setInApp(document.documentElement.classList.contains("hb-app")), []);
 
+  const items = inApp ? APP_ITEMS : ITEMS;
+  const active = items.findIndex((item) => item.match(pathname));
+
   return (
     <nav className="mobile-nav" aria-label="Main">
-      {(inApp ? APP_ITEMS : ITEMS).map(({ href, label, icon: Icon, match, badge }) => {
+      {/* Customer app only: the soft green highlight (with its bar on the top
+          edge) that slides to the open tab. */}
+      {inApp ? <span className="mobile-nav-glider" style={{ "--i": active }} hidden={active < 0} aria-hidden="true" /> : null}
+      {items.map(({ href, label, icon: Icon, match, badge }) => {
         const here = match(pathname);
         return (
           <Link
@@ -52,7 +58,7 @@ export default function MobileNav() {
               {/* The cart belongs to a device-scoped session the server
                   render cannot see, so the count legitimately differs. */}
               {badge && cart.lineCount > 0 ? (
-                <span className="mobile-nav-badge" suppressHydrationWarning>
+                <span key={cart.lineCount} className="mobile-nav-badge" suppressHydrationWarning>
                   {cart.lineCount}
                 </span>
               ) : null}
