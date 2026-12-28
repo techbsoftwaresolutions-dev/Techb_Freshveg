@@ -4,7 +4,26 @@ const { connectDb } = require("./config/db");
 const scheduler = require("./jobs/scheduler");
 const storage = require("./modules/storage/providers");
 
+// True when something (usually another copy of this API, e.g. the
+// "HB backend" window or a second terminal) already listens on the port.
+function portInUse(port) {
+  return new Promise((resolve) => {
+    const probe = require("net").createServer();
+    probe.once("error", (err) => resolve(err.code === "EADDRINUSE"));
+    probe.once("listening", () => probe.close(() => resolve(false)));
+    probe.listen(port);
+  });
+}
+
 async function start() {
+  // Checked first: a second copy must not start the scheduler (its jobs would
+  // run twice against the same database) before failing on the port.
+  if (await portInUse(config.port)) {
+    console.log(`\n[api] Port ${config.port} is already in use: the backend is already running (another terminal or the "HB backend" window).`);
+    console.log(`[api] Use that one, or close it and type "rs" here to start this one.\n`);
+    process.exit(0);
+  }
+
   try {
     await connectDb();
   } catch {
