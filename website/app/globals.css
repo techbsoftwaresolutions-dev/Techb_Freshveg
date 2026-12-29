@@ -9941,7 +9941,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
   .hb-app .home-main .market-caption,
   .hb-app .home-main .market-edge-arrow { display: none !important; }
 
-  /* ---------- Shop by Category: rows of 4 tinted tiles, every category, "All Categories" last ---------- */
+  /* ---------- Shop by Category: two rows of 4 tinted tiles, "All Categories" last ---------- */
   .hb-app .home-main .home-categories > .section-head { display: none !important; }
   .hb-app .home-main .top-cats {
     display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -10044,7 +10044,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 
 /* Customer app "Shop by Category" tiles, like the design: no border, the
    photo fills the top of the tile, the name sits under it on the tile's
-   soft colour. Every department, then "All Categories". */
+   soft colour. */
 @media (max-width: 720px) {
   .hb-app .home-main .top-cats { gap: 10px 9px !important; margin-top: 6px !important; }
   .hb-app .home-main .top-cats > .top-cat {
@@ -10095,6 +10095,14 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
     display: block !important; width: 100% !important; height: 100% !important;
     object-fit: contain !important; padding: 3px !important; border-radius: 0 !important;
   }
+}
+
+/* Customer app category tiles: two rows only. Combo Offers is always first;
+   departments past the eighth tile are reached through "All Categories". */
+.hb-app .home-main .top-cats > .top-cat.top-cat-combo { order: -1; }
+.hb-app .home-main .top-cats > .top-cat.top-cat-extra { display: none !important; }
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats > .top-cat.top-cat-combo .top-cat-icon { background: #fdeaea !important; }
 }
 
 /* Customer app bottom bar, like the design animation: a floating rounded
