@@ -61,7 +61,15 @@ export default async function ProductPage({ params }) {
     (low, v) => (!low || v.sellingPrice < low.sellingPrice ? v : low),
     null
   );
-  const off = discountPct(cheapest?.mrp, cheapest?.sellingPrice);
+  // The photo's "% OFF" is for the pack the page opens on (see VariantPicker):
+  // the default one when it can be bought, else the first that can.
+  const buyable = (v) => (v.availability?.available ?? 0) >= 1;
+  const shown =
+    variants.find((v) => v.id === product.defaultVariant && buyable(v)) ||
+    variants.find(buyable) ||
+    variants.find((v) => v.id === product.defaultVariant) ||
+    variants[0];
+  const off = discountPct(shown?.mrp, shown?.sellingPrice);
   const anyInStock = variants.some((v) => (v.availability?.available ?? 0) > 0);
 
   // Product structured data, so a search engine can show price and stock in
@@ -206,6 +214,11 @@ export default async function ProductPage({ params }) {
           </div>
 
           <PdpPromises />
+
+          {/* Amazon Associates: opens only on the visitor's own click; no prices or discounts, which Amazon changes. */}
+          <a className="amz-card" href="https://link.amazon/B08wqJBeM" target="_blank" rel="sponsored nofollow noopener">
+            <img src="/amazon-card.webp" alt="Also available on Amazon.in. Shop on Amazon.in" width="706" height="214" loading="lazy" />
+          </a>
 
         </div>
       </div>

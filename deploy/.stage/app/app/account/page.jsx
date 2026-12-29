@@ -176,9 +176,25 @@ export default function AccountPage() {
               <span>Order updates, offers, sound and your devices</span>
             </span>
           </Link>
+          <Link href="/privacy" className="list-row">
+            <span className="list-row-main">
+              <strong>Privacy Policy</strong>
+            </span>
+          </Link>
           <Link href="/terms" className="list-row">
             <span className="list-row-main">
               <strong>Terms &amp; Conditions</strong>
+            </span>
+          </Link>
+          <Link href="/refund-policy" className="list-row">
+            <span className="list-row-main">
+              <strong>Cancellation &amp; Refund Policy</strong>
+            </span>
+          </Link>
+          <Link href="/delete-account" className="list-row">
+            <span className="list-row-main">
+              <strong style={{ color: "var(--danger)" }}>Delete account</strong>
+              <span>Permanently delete your account and personal data</span>
             </span>
           </Link>
         </div>

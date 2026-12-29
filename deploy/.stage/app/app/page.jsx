@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { categoryImage, img } from "@/lib/format";
+import { categoryImage, img, imgNoBackground } from "@/lib/format";
 import { getBanners, getHome, getPosts } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 import Carousel from "@/components/Carousel";
@@ -74,6 +74,14 @@ export default async function HomePage() {
   // one rotates.
   const heroBanners = heroBannerData?.banners || [];
   const departments = categories;
+  // Customer app only (see globals.css): the grid is two rows of four — Combo
+  // Offers first, the next departments, then "All Categories", which holds the
+  // rest. The website still shows every department in the admin's order.
+  const APP_TILES = 7;
+  const comboTile = departments.find((department) => department.slug === "combo-offers");
+  const appTiles = departments.filter((department) => department !== comboTile).slice(0, comboTile ? APP_TILES - 1 : APP_TILES);
+  const appTileClass = (department) =>
+    department === comboTile ? " top-cat-combo" : appTiles.includes(department) ? "" : " top-cat-extra";
   // Below this many products, a row reads as empty rather than curated.
   const MIN_ROW_ITEMS = 4;
   // Best sellers are things you can buy right now — a sold-out item has no
@@ -81,40 +89,7 @@ export default async function HomePage() {
   const bestSellers = featured.filter((product) => product.inStock !== false).slice(0, 10);
   const trending = inStockFirst(featured.slice(10));
 
-  return (
-    <div className="wrap">
-      <div className="home-layout">
-        {SHOW_HOME_SIDEBAR ? (
-          <HomeSidebar departments={departments} hasOffers={offers.length > 0} />
-        ) : null}
-
-        <div className="home-main">
-          <AfterHoursBanner />
-          <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
-
-          {/* Departments as tiles — the one grid a returning shopper scans
-              before typing a search. */}
-          {departments.length ? (
-            <section className="section home-categories">
-              <SectionHead title="Shop by Category" href="/c" linkLabel="View All" />
-              <nav className="top-cats" aria-label="Departments">
-                {departments.map((department) => (
-                  <Link key={department.id} href={`/c/${department.slug}`} className="top-cat">
-                    <span className="top-cat-icon">
-                      {categoryImage(department) ? (
-                        <img src={img(categoryImage(department), 160)} alt="" className="top-cat-photo" />
-                      ) : (
-                        <CategoryIcon name={department.name} />
-                      )}
-                    </span>
-                    <span className="top-cat-name">{department.name}</span>
-                  </Link>
-                ))}
-              </nav>
-            </section>
-          ) : null}
-
-          {offers.length ? (
+  const promoSlider = offers.length ? (
             <PromoRow count={Math.min(offers.length, 6)}>
               {offers.slice(0, 6).map((offer, index) => (
                 <article key={offer.id} className={`promo tone-${index % 3}`}>
@@ -148,7 +123,79 @@ export default async function HomePage() {
                 </article>
               ))}
             </PromoRow>
+          ) : null;
+
+  // One row of products the admin tagged with an offer kind.
+  const offerRow = (rail) => (
+    <section key={rail.kind} className="section offer-section" id={`offers-${rail.kind}`}>
+      <SectionHead title={rail.title} href={rail.kind === "combo" && categories.some((c) => c.slug === "combo-offers") ? "/c/combo-offers" : `/c?offer=${rail.kind}`} linkLabel="View All" />
+      <Carousel label={rail.title}>
+        {inStockFirst(rail.products).map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </Carousel>
+    </section>
+  );
+
+  return (
+    <div className="wrap">
+      <div className="home-layout">
+        {SHOW_HOME_SIDEBAR ? (
+          <HomeSidebar departments={departments} hasOffers={offers.length > 0} />
+        ) : null}
+
+        <div className="home-main">
+          <AfterHoursBanner />
+          {/* Customer app only (html.hb-app): the offers slider replaces the
+              hero banner at the top. Hidden on the website. */}
+          <div className="promo-app-top">{promoSlider}</div>
+          <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
+
+          {/* Departments as tiles — the one grid a returning shopper scans
+              before typing a search. */}
+          {departments.length ? (
+            <section className="section home-categories">
+              <SectionHead title="Shop by Category" href="/c" linkLabel="View All" />
+              <nav className="top-cats" aria-label="Departments">
+                {departments.map((department) => (
+                  <Link key={department.id} href={`/c/${department.slug}`} className={`top-cat${appTileClass(department)}`}>
+                    <span className="top-cat-icon">
+                      {categoryImage(department) ? (
+                        <>
+                          <img src={img(categoryImage(department), 160)} alt="" className="top-cat-photo" />
+                          {/* Customer app only: the photo without its backdrop, so the
+                              tile's own colour shows. Lazy, so the website (where it is
+                              hidden) never downloads it. */}
+                          <img src={imgNoBackground(categoryImage(department), 300)} alt="" className="top-cat-photo-app" loading="lazy" />
+                        </>
+                      ) : (
+                        <CategoryIcon name={department.name} />
+                      )}
+                    </span>
+                    <span className="top-cat-name">{department.name}</span>
+                  </Link>
+                ))}
+                <Link href="/categories" className="top-cat top-cat-all">
+                  <span className="top-cat-icon">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="7.5" cy="7.5" r="3.3" />
+                      <circle cx="16.5" cy="7.5" r="3.3" />
+                      <circle cx="7.5" cy="16.5" r="3.3" />
+                      <circle cx="16.5" cy="16.5" r="3.3" />
+                    </svg>
+                  </span>
+                  <span className="top-cat-name">All Categories</span>
+                </Link>
+              </nav>
+            </section>
           ) : null}
+
+          {/* Combo Offers come first, straight under the categories. */}
+          {offerRails.filter((rail) => rail.kind === "combo").map(offerRow)}
+
+          {/* Website: the offers slider sits here, under the categories.
+              The customer app shows it at the top instead (see above). */}
+          <div className="promo-site">{promoSlider}</div>
 
           <HomeWishlist />
 
@@ -163,18 +210,9 @@ export default async function HomePage() {
             </section>
           ) : null}
 
-          {/* Products the admin tagged Discount / Special offer / Combo offer,
+          {/* Products the admin tagged Discount / Special offer (combos are above),
               each kind in its own row. A kind with no products has no row. */}
-          {offerRails.map((rail) => (
-            <section key={rail.kind} className="section offer-section" id={`offers-${rail.kind}`}>
-              <SectionHead title={rail.title} href={`/c?offer=${rail.kind}`} linkLabel="View All" />
-              <Carousel label={rail.title}>
-                {inStockFirst(rail.products).map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </Carousel>
-            </section>
-          ))}
+          {offerRails.filter((rail) => rail.kind !== "combo").map(offerRow)}
 
           {/* Merchandising strip. Its contents are banners created in the
               admin, so the shop changes what is promoted here without a

@@ -69,7 +69,7 @@ app.get("/api/health", (_req, res) => {
     // host passed the SMS settings to the running app.
     login: {
       smsProviderSet: require("./modules/auth/sms.service").isConfigured(),
-      testNumbers: String(process.env.OTP_TEST_NUMBERS || "").split(",").filter((x) => x.includes(":")).length,
+      testNumbers: require("./modules/auth/sms.service").testNumberCount(),
     },
     time: new Date().toISOString(),
   });

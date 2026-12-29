@@ -137,6 +137,18 @@ function computeReward(offer, match) {
         cashback: 0,
       };
     }
+    case "free_item": {
+      // A gift ("spend ₹299, get a cauliflower free"). It costs the customer
+      // nothing and does not change the bill, so it is reported as an item to
+      // add rather than as a discount; the cart service turns it into a ₹0 line.
+      if (!r.freeVariant) return { discount: 0, freeDelivery: false, cashback: 0 };
+      return {
+        discount: 0,
+        freeDelivery: false,
+        cashback: 0,
+        freeItem: { variant: String(r.freeVariant), quantity: Math.max(1, Math.round(r.getQuantity || 1)) },
+      };
+    }
     default:
       return { discount: 0, freeDelivery: false, cashback: 0 };
   }
@@ -197,7 +209,7 @@ function emptyCart(settings = {}) {
       meetsMinimum: false,
       shortfallToMinimum: settings.minOrderValue || 0,
     },
-    offers: { applied: [], rejected: [] },
+    offers: { applied: [], rejected: [], nudges: [] },
   };
 }
 
@@ -266,12 +278,18 @@ async function priceCart(context) {
 
   const applied = [];
   const rejected = [];
+  // Automatic gift offers the cart is close to: "Add ₹50 more to get a free
+  // cauliflower". Shown on the cart so the offer actually drives the spend.
+  const nudges = [];
   let freeDelivery = false;
   let cashback = 0;
 
   for (const offer of candidates) {
     const match = offerApplies(offer, evalContext);
     if (!match.ok) {
+      if (offer.type === "free_item" && !offer.requiresCode && match.shortfall > 0) {
+        nudges.push({ id: offer.id, title: offer.title, badge: offer.badge, type: offer.type, shortfall: match.shortfall });
+      }
       // Only explain the coupon they actually typed; auto-offers that did not
       // apply are noise in the response.
       if (offer.requiresCode) {
@@ -291,10 +309,29 @@ async function priceCart(context) {
     }
 
     const reward = computeReward(offer, match);
-    if (!reward.discount && !reward.freeDelivery && !reward.cashback) continue;
+    if (!reward.discount && !reward.freeDelivery && !reward.cashback && !reward.freeItem) continue;
 
     const matchingIds = new Set(match.matching.map((l) => l.key));
     allocateDiscount(lines, matchingIds, reward.discount);
+
+    // A gift the customer is already buying ("3 cauliflowers, one free") is
+    // taken from those units: one is made ₹0 and the rest are paid as usual.
+    // Only what the cart does not already hold is added as a separate gift.
+    if (reward.freeItem) {
+      let toGive = reward.freeItem.quantity;
+      for (const line of lines) {
+        if (toGive <= 0) break;
+        if (String(line.variant) !== reward.freeItem.variant) continue;
+        const units = Math.min(toGive, Math.floor(line.quantity));
+        const amount = Math.min(units * line.unitPrice, line.lineTotal - line.discount);
+        if (units <= 0 || amount <= 0) continue;
+        line.discount += amount;
+        line.freeUnits = (line.freeUnits || 0) + units;
+        reward.discount += amount;
+        toGive -= units;
+      }
+      reward.freeItem = { ...reward.freeItem, quantity: toGive };
+    }
 
     if (reward.freeDelivery) freeDelivery = true;
     cashback += reward.cashback;
@@ -309,6 +346,7 @@ async function priceCart(context) {
       discount: reward.discount,
       cashback: reward.cashback,
       freeDelivery: reward.freeDelivery,
+      freeItem: reward.freeItem || null,
       requiresCode: offer.requiresCode,
     });
   }
@@ -435,6 +473,8 @@ async function priceCart(context) {
       payable: l.lineTotal - l.discount,
       taxRatePct: l.taxRatePct || 0,
       tax: l.tax || 0,
+      // Units of this line given free by a "free item" offer.
+      freeUnits: l.freeUnits || 0,
     })),
     summary: {
       itemCount: lines.length,
@@ -469,7 +509,7 @@ async function priceCart(context) {
       meetsMinimum,
       shortfallToMinimum: meetsMinimum ? 0 : minOrderValue - afterDiscount,
     },
-    offers: { applied, rejected },
+    offers: { applied, rejected, nudges },
   };
 }
 

@@ -14,6 +14,7 @@ export default function NoProducts({
   compact = false,
   art = null, // another picture in place of the basket (the 404 page's)
   secondary = null, // { href, label }: a second, quieter link under the button
+  amazon = "", // Amazon Associates link, opened only on the visitor's own click
   heading = "h2",
 }) {
   const Title = heading;
@@ -40,6 +41,13 @@ export default function NoProducts({
           {secondary.label}
         </Link>
       ) : null}
+      {amazon ? (
+        <>
+          <a href={amazon} className="empty-hero-link" target="_blank" rel="sponsored nofollow noopener">
+            Shop on Amazon.in
+          </a>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -62,9 +70,6 @@ function SearchArt() {
       <ellipse cx="160" cy="196" rx="118" ry="12" fill="#dcefd6" />
       <path className="np-blob" d="M58 120c0-52 44-92 102-92s108 32 108 86-44 78-104 78S58 172 58 120Z" fill="#eef8ea" />
 
-      {/* leaves */}
-      <g className="np-leaf l1"><path d="M70 150c-22-6-34-26-30-46 20 2 36 18 38 40z" fill="#5cbf4d" /><path d="M72 146 46 110" stroke="#3a9a35" strokeWidth="2" fill="none" /></g>
-      <g className="np-leaf l2"><path d="M252 156c20-8 30-30 24-48-18 4-32 22-32 44z" fill="#7fd06a" /><path d="M250 152 272 114" stroke="#4aa83f" strokeWidth="2" fill="none" /></g>
 
       {/* basket with vegetables */}
       <g className="np-basket">

@@ -36,6 +36,10 @@ const orderItemSchema = new mongoose.Schema(
     payable: money(0),
     taxRatePct: percent(0),
     tax: money(0),
+    // A gift from a "free item" offer: packed and delivered like any line,
+    // but charged ₹0 (mrp keeps what it is worth).
+    isFree: { type: Boolean, default: false },
+    freeOfferTitle: { type: String, default: "" },
 
     // Filled during picking — what was actually put in the bag. For loose
     // produce the picked weight rarely matches the ordered weight exactly, and
@@ -124,6 +128,7 @@ const orderSchema = new mongoose.Schema(
       roundOff: { type: Number, default: 0 },
       total: money(0),
       totalSavings: money(0),
+      freeItemValue: money(0), // what the free gifts on this order are worth
       cashbackEarned: money(0),
     },
 

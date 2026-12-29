@@ -141,8 +141,9 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
   // Reserve everything before writing the order; if any line fails, release
   // what was already taken so a failed checkout leaves no stock locked up.
   const reserved = [];
+  const gifts = summary.freeItems || [];
   try {
-    for (const line of summary.items) {
+    for (const line of [...summary.items, ...gifts]) {
       await inventoryService.reserve(store._id, line.variant, line.quantity, {
         refType: "checkout",
         reason: "Order placement",
@@ -198,7 +199,32 @@ async function placeOrder({ cartId, userId, addressId, paymentMethod = "cod", sl
       payable: line.pricing.payable,
       taxRatePct: line.pricing.taxRatePct,
       tax: line.pricing.tax,
-    })),
+    })).concat(
+      // Free gifts ride along as ₹0 lines, so they are picked, packed and
+      // shown on the invoice with everything else.
+      gifts.map((gift) => ({
+        variant: gift.variant,
+        product: gift.product,
+        category: gift.category,
+        name: gift.name,
+        variantName: gift.variantName,
+        sku: gift.sku,
+        image: gift.image,
+        unit: gift.unit,
+        packSize: gift.packSize,
+        weightGrams: gift.weightGrams || 0,
+        quantity: gift.quantity,
+        unitPrice: 0,
+        mrp: gift.mrp,
+        lineTotal: 0,
+        discount: 0,
+        payable: 0,
+        taxRatePct: 0,
+        tax: 0,
+        isFree: true,
+        freeOfferTitle: gift.offerTitle,
+      }))
+    ),
     pricing: summary.summary,
     appliedOffers: summary.offers.applied.map((o) => ({
       offer: o.id, code: o.code, title: o.title, type: o.type, discount: o.discount,

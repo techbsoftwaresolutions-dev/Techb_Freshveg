@@ -31,6 +31,16 @@ export function inPhoneApp() {
   return typeof navigator !== "undefined" && /HosurBasketApp\//.test(navigator.userAgent || "");
 }
 
+// The phone app's version, e.g. "1.0.0"; "" on the website. The first builds
+// report just "1.0", so missing parts are filled in with zeros.
+export function phoneAppVersion() {
+  const found = typeof navigator !== "undefined" && /HosurBasketApp\/(\d+(?:\.\d+)*)/.exec(navigator.userAgent || "");
+  if (!found) return "";
+  const parts = found[1].split(".");
+  while (parts.length < 3) parts.push("0");
+  return parts.join(".");
+}
+
 // Already running as the installed app (home-screen icon, or the phone app).
 export function isStandalone() {
   if (typeof window === "undefined") return false;

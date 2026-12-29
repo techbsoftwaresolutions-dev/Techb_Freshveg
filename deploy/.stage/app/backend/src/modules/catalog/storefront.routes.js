@@ -1,7 +1,7 @@
 const express = require("express");
 const asyncHandler = require("../../core/asyncHandler");
 const ApiError = require("../../core/ApiError");
-const { paginate, leanToApi, escapeRegex } = require("../../core/query");
+const { paginate, paging, leanToApi, escapeRegex } = require("../../core/query");
 const { optionalAuth } = require("../../middleware/auth");
 
 const Category = require("./category.model");
@@ -15,6 +15,8 @@ const inventoryService = require("../inventory/inventory.service");
 const categoryService = require("./category.service");
 const schemaService = require("./schema.service");
 const { memo, cacheResponse, onClear } = require("../../core/storefrontCache");
+const { cardData, withCardDetails, resolveStore } = require("./cardDetails.service");
+const { COMBO_SLUG } = require("./comboCategory");
 
 // A category's schema is admin configuration (three queries to resolve), so it
 // is reused for a minute; any admin save clears it at once.
@@ -100,33 +102,6 @@ router.use(async (_req, res, next) => {
 const PRODUCT_CARD_FIELDS =
   "name nameTa nameTanglish showNameTa showNameTanglish slug shortDescription media category categoryPath brand unit priceFrom priceTo mrpFrom maxDiscountPct rating inStock soldOut variantCount defaultVariant tags isFeatured offer";
 
-/** 1 -> "1", 1.5 -> "1.5". Trailing zeroes on a shelf label read as noise. */
-function trimNumber(value) {
-  return Number(value.toFixed(2)).toString();
-}
-
-/**
- * "1 kg", "500 ml", "Pack of 6" — what one unit of this variant physically is.
- *
- * Fractions step down to the smaller unit, because a shop writes "500 ml" on a
- * shelf label and never "0.5 l".
- */
-function packLabel(packSize, fallbackUnit) {
-  if (!packSize || !packSize.value) return fallbackUnit || "";
-
-  let { value, unit } = packSize;
-
-  if (value < 1 && (unit === "kg" || unit === "l" || unit === "ltr")) {
-    value = Math.round(value * 1000);
-    unit = unit === "kg" ? "g" : "ml";
-  }
-
-  if (unit === "pcs") return value === 1 ? "1 pack" : `Pack of ${value}`;
-  if (unit === "l" || unit === "ltr") return `${trimNumber(value)} ltr`;
-
-  return `${trimNumber(value)} ${unit}`;
-}
-
 // A product filter for "can be bought at this store" — the same rule the
 // cards and the Add button use, rather than the product's cross-store roll-up.
 async function buyableAt(store) {
@@ -135,87 +110,6 @@ async function buyableAt(store) {
   // cleared by any order, POS bill or stock change.
   const ids = await memo(`buyable:${store._id}`, 15000, () => inventoryService.buyableProductIds(store._id));
   return { _id: { $in: ids }, soldOut: { $ne: true } };
-}
-
-/**
- * Finishes each card for the store being shopped: whether it can be bought
- * there, which pack its Add button adds, and that pack's size.
- *
- * A product's own `inStock` is a roll-up across every store and can lag, so a
- * card built from it can offer an Add the store then refuses as out of stock.
- * Here stock is read for this store: a card is in stock when at least one
- * pack can be bought, and its Add button gets a pack that can be — the
- * default one when it is available, else the first that is.
- *
- * A price with no size beside it cannot be compared — ₹155 means nothing until
- * you know it buys 5 kg. Done in one pass for the whole page rather than a
- * lookup per card.
- */
-// Every active pack and its stock at this store, read once and shared by every
-// card on every page for a few seconds (cleared at once by any order, POS
-// bill or stock/catalogue change). The catalogue is small, so this replaces
-// two round trips per page with none.
-function cardData(store) {
-  return memo(`cards:${store ? store._id : "none"}`, 15000, async () => {
-    const variants = await Variant.find({ status: "active" })
-      .select("product packSize sellingPrice")
-      .sort({ sellingPrice: 1 })
-      .lean();
-    const stock = store ? await inventoryService.availabilityMap(store._id, variants.map((v) => v._id)) : null;
-    const byProduct = new Map();
-    for (const v of variants) {
-      const key = String(v.product);
-      if (!byProduct.has(key)) byProduct.set(key, []);
-      byProduct.get(key).push(v);
-    }
-    return { byProduct, stock };
-  });
-}
-
-async function withCardDetails(cards, store) {
-  if (!cards.length) return cards;
-
-  const { byProduct, stock } = await cardData(store);
-  const canBuy = (v) => !stock || (stock.get(String(v._id))?.available ?? 0) >= 1;
-
-  return cards.map((card) => {
-    const own = byProduct.get(String(card.id)) || [];
-    const buyable = own.filter(canBuy);
-    const pick =
-      buyable.find((v) => String(v._id) === String(card.defaultVariant)) ||
-      buyable[0] ||
-      own.find((v) => String(v._id) === String(card.defaultVariant)) ||
-      own[0];
-    return {
-      ...card,
-      // Marked sold out by the store: shown, but as out of stock.
-      inStock: card.soldOut ? false : stock ? buyable.length > 0 : card.inStock,
-      defaultVariant: pick ? String(pick._id) : card.defaultVariant,
-      packLabel: packLabel(pick?.packSize, card.unit),
-    };
-  });
-}
-
-// Resolves which store is serving this request: an explicit ?store=, the one
-// covering the given pincode, or the default. Everything price- and
-// stock-related hangs off this.
-// Memoised: the serving store is read by every storefront request.
-function resolveStore(req) {
-  const pincode = req.query.pincode || req.headers["x-delivery-pincode"] || "";
-  return memo(`store:${req.query.store || ""}:${pincode}`, 30000, () => findStore(req));
-}
-
-async function findStore(req) {
-  if (req.query.store) {
-    const store = await Store.findById(req.query.store);
-    if (store) return store;
-  }
-  const pincode = req.query.pincode || req.headers["x-delivery-pincode"];
-  if (pincode) {
-    const store = await Store.findOne({ status: "active", servicePincodes: String(pincode) });
-    if (store) return store;
-  }
-  return Store.findOne({ status: "active" }).sort({ isDefault: -1 });
 }
 
 // ?attr.color=red,pink&attr.organic=true -> mongo conditions on the loose
@@ -394,36 +288,71 @@ function priceBandsFrom(rows, max, total) {
 }
 
 // ?price=0-5000,10000-20000 (paise; an empty top means "and above") -> a match
-// on the product's lowest price that keeps any of the ticked ranges.
-function priceRangeFilter(param) {
+// on the price shown on the card that keeps any of the ticked ranges.
+function priceRangeTest(param) {
   const ranges = String(param || "")
     .split(",")
     .map((part) => /^(\d{0,9})-(\d{0,9})$/.exec(part.trim()))
     .filter(Boolean)
     .map(([, lo, hi]) => {
-      const cond = {};
-      if (lo !== "") cond.$gte = Number(lo);
-      if (hi !== "") cond.$lt = Number(hi);
-      return Object.keys(cond).length ? { priceFrom: cond } : null;
+      if (lo === "" && hi === "") return null;
+      return (price) => (lo === "" || price >= Number(lo)) && (hi === "" || price < Number(hi));
     })
     .filter(Boolean);
-  if (!ranges.length) return null;
-  return ranges.length === 1 ? ranges[0] : { $or: ranges };
+  return ranges.length ? (price) => ranges.some((inRange) => inRange(price)) : null;
+}
+
+// One page of products ordered by a figure on their card (price, discount),
+// which depends on the store's stock and so is not a field Mongo can sort by.
+// What can be bought comes first, as in every listing; ties go by id.
+async function pageByShown(filter, reqQuery, { first, shown, by, dir }) {
+  const { page, limit, skip } = paging(reqQuery);
+  const [all, head] = await Promise.all([
+    Product.find(filter).distinct("_id"),
+    Product.find({ $and: [filter, first] }).distinct("_id"),
+  ]);
+  const leads = new Set(head.map(String));
+  const figure = (id) => shown.get(id)?.[by] ?? 0;
+  const ids = all
+    .map(String)
+    .sort(
+      (a, b) =>
+        Number(leads.has(b)) - Number(leads.has(a)) || dir * (figure(a) - figure(b)) || (a < b ? -1 : 1)
+    );
+  const wanted = ids.slice(skip, skip + limit);
+  const rows = await Product.find({ _id: { $in: wanted } })
+    .select(PRODUCT_CARD_FIELDS)
+    .populate({ path: "brand", select: "name slug" })
+    .lean();
+  const byId = new Map(rows.map((r) => [String(r._id), leanToApi(r)]));
+  const items = wanted.map((id) => byId.get(id)).filter(Boolean);
+  return {
+    items,
+    meta: {
+      page, limit, total: ids.length,
+      pages: Math.max(1, Math.ceil(ids.length / limit)),
+      hasNext: skip + wanted.length < ids.length,
+    },
+  };
 }
 
 // Brands, price ranges and stock counts for a set of products (the "shelf"),
 // worked out from one read of it. Shared by a category landing and the
 // all-products listing.
-async function shelfFacets(shelf, buyable) {
-  const rows = await Product.find(shelf).select("_id priceFrom priceTo brand soldOut inStock").lean();
+async function shelfFacets(shelf, buyable, store) {
+  const [found, { shown }] = await Promise.all([
+    Product.find(shelf).select("_id priceFrom brand soldOut inStock").lean(),
+    cardData(store),
+  ]);
+  // Priced as on the card, so a range holds exactly the products showing it.
+  const rows = found.map((r) => ({ ...r, priceFrom: shown.get(String(r._id))?.price ?? r.priceFrom }));
   const total = rows.length;
   const buyableIds = buyable?._id ? new Set(buyable._id.$in.map(String)) : null;
   const inStockCount = rows.filter((r) =>
     buyableIds ? buyableIds.has(String(r._id)) && r.soldOut !== true : r.inStock === true
   ).length;
   const prices = rows.map((r) => r.priceFrom).filter((v) => typeof v === "number");
-  const tops = rows.map((r) => r.priceTo).filter((v) => typeof v === "number");
-  const band = total ? { min: prices.length ? Math.min(...prices) : 0, max: tops.length ? Math.max(...tops) : 0 } : null;
+  const band = total ? { min: prices.length ? Math.min(...prices) : 0, max: prices.length ? Math.max(...prices) : 0 } : null;
   const brandRows = [...rows.reduce((map, r) => (r.brand ? map.set(String(r.brand), (map.get(String(r.brand)) || 0) + 1) : map), new Map())];
   // A single brand that makes up the whole shelf is not a choice.
   const brandCount = new Map(brandRows.every(([, count]) => count === total) ? [] : brandRows);
@@ -578,7 +507,8 @@ router.get(
       cards(Product.find({ status: "active", isFeatured: true, ...live }).limit(12)),
       // One rail per top-level department, so the home screen grows by itself
       // when a new department is added.
-      Category.find({ status: "active", level: 0, showInNav: true })
+      // Combo Offers is left out: it has its own row among the offer rails.
+      Category.find({ status: "active", level: 0, showInNav: true, slug: { $ne: COMBO_SLUG } })
         .sort({ seq: 1 })
         .limit(6)
         .then((departments) =>
@@ -626,9 +556,13 @@ router.get(
           // No specific scope on the offer (a cart-wide "20% off" style
           // deal) — the best stand-in for "what's on sale" is simply
           // whatever is discounted the most right now.
-          const products = await cards(
-            Product.find(scopedFilter).sort(hasScope ? { isFeatured: -1 } : { maxDiscountPct: -1 }).limit(6)
-          );
+          if (!hasScope) {
+            const { shown } = await cardData(await storeFor);
+            const top = [...shown].sort((a, b) => b[1].discountPct - a[1].discountPct).slice(0, 6).map(([id]) => id);
+            const found = await cards(Product.find({ ...scopedFilter, _id: { $in: top } }));
+            return { doc, products: found.sort((a, b) => top.indexOf(a.id) - top.indexOf(b.id)) };
+          }
+          const products = await cards(Product.find(scopedFilter).sort({ isFeatured: -1 }).limit(6));
           return { doc, products };
         }),
     ]);
@@ -758,11 +692,12 @@ router.get(
     const category = await categoryBySlug(req.params.slug);
     if (!category) throw ApiError.notFound("Category not found");
 
+    const storeFor = resolveStore(req);
     const [schema, children, ids, buyable] = await Promise.all([
       resolveCategorySchema(category._id),
       Category.find({ parent: category._id, status: "active" }).sort({ seq: 1 }),
       descendantIds(category._id),
-      resolveStore(req).then(buyableAt),
+      storeFor.then(buyableAt),
     ]);
 
     // Everything in the filter sidebar is computed over the subtree actually
@@ -771,7 +706,7 @@ router.get(
 
     // One read of the shelf's products; price ranges, brand counts and
     // totals come from it (shelfFacets), the attribute facets alongside.
-    const { rows, brands, priceRange, priceBands, availability } = await shelfFacets(shelf, buyable);
+    const { rows, brands, priceRange, priceBands, availability } = await shelfFacets(shelf, buyable, await storeFor);
     const facets = await buildFacets(schema.filters, shelf, rows.map((r) => r._id));
 
     res.json({
@@ -813,8 +748,8 @@ router.get(
       if (!category) throw ApiError.notFound("Category not found");
       shelf = { categoryPath: { $in: await descendantIds(category._id) }, status: "active" };
     }
-    const buyable = await resolveStore(req).then(buyableAt);
-    const { brands, priceRange, priceBands, availability } = await shelfFacets(shelf, buyable);
+    const store = await resolveStore(req);
+    const { brands, priceRange, priceBands, availability } = await shelfFacets(shelf, await buyableAt(store), store);
     res.json({ success: true, brands, priceRange, priceBands, availability });
   })
 );
@@ -861,7 +796,10 @@ router.get(
     if (OFFER_KINDS.includes(req.query.offer)) filter["offer.kind"] = req.query.offer;
     if (req.query.inStock === "true") filter.$and = [...(filter.$and || []), buyable];
     // The phone's "Offers" chip: only products with a discount on them.
-    if (req.query.offers === "true") filter.maxDiscountPct = { $gt: 0 };
+    // Discount and price both mean the ones on the card (see cardDetails).
+    const { shown } = await cardData(await storeFor);
+    const shownTests = [];
+    if (req.query.offers === "true") shownTests.push((s) => s.discountPct > 0);
 
     // In-page search on a listing: matches name, tags, keywords and
     // descriptions, plus anything filed under a matching brand or category —
@@ -886,24 +824,29 @@ router.get(
       ];
     }
 
-    const priceMatch = priceRangeFilter(req.query.price);
-    if (priceMatch) filter.$and = [...(filter.$and || []), priceMatch];
-    if (req.query.minPrice || req.query.maxPrice) {
-      filter.priceFrom = {};
-      if (req.query.minPrice) filter.priceFrom.$gte = Number(req.query.minPrice);
-      if (req.query.maxPrice) filter.priceFrom.$lte = Number(req.query.maxPrice);
+    const inPriceRange = priceRangeTest(req.query.price);
+    if (inPriceRange) shownTests.push((s) => inPriceRange(s.price));
+    if (req.query.minPrice) shownTests.push((s) => s.price >= Number(req.query.minPrice));
+    if (req.query.maxPrice) shownTests.push((s) => s.price <= Number(req.query.maxPrice));
+    if (shownTests.length) {
+      const ids = [...shown].filter(([, s]) => shownTests.every((test) => test(s))).map(([id]) => id);
+      filter.$and = [...(filter.$and || []), { _id: { $in: ids } }];
     }
 
     const sortMap = {
       popular: { "rating.count": -1, "rating.average": -1 },
       rating: { "rating.average": -1 },
-      price_asc: { priceFrom: 1 },
-      price_desc: { priceFrom: -1 },
-      discount: { maxDiscountPct: -1 },
       newest: { createdAt: -1 },
     };
+    const shownSort = {
+      price_asc: { by: "price", dir: 1 },
+      price_desc: { by: "price", dir: -1 },
+      discount: { by: "discountPct", dir: -1 },
+    }[req.query.sort];
 
-    const result = await paginate(Product, filter, req.query, {
+    const result = shownSort
+      ? await pageByShown(filter, req.query, { first: buyable, shown, ...shownSort })
+      : await paginate(Product, filter, req.query, {
       // Named sorts only. The storefront offers a fixed set, so an unknown
       // name falls back instead of reaching the database as a field name.
       // Whatever the order, what can be bought at this store comes first — a

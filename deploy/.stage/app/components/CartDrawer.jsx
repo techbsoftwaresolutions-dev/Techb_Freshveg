@@ -66,6 +66,9 @@ export default function CartDrawer() {
           </div>
         ) : <>
           <FreeDeliveryProgress variant="compact" />
+          {(cart.offers.nudges || []).map((n) => (
+            <p key={n.id} className="notice info">🎁 Add {rupees(n.shortfall)} more: {n.title}</p>
+          ))}
           {cart.unavailable.length ? <p className="notice warn">Some items are out of stock and won&apos;t be ordered.</p> : null}
           <div className="cart-drawer-items">
             {cart.items.map((item) => (
@@ -80,10 +83,27 @@ export default function CartDrawer() {
                       </svg>
                     </button>
                   </div>
-                  <span className="cdi-unit">{item.variantName || item.unit}</span>
+                  <span className="cdi-unit">
+                    {item.variantName || item.unit}
+                    {item.pricing?.freeUnits > 0 ? <b style={{ color: "var(--save)" }}> · 🎁 {item.pricing.freeUnits} free</b> : null}
+                  </span>
                   <div className="cdi-bottom">
                     <strong className="cdi-price">{rupees(item.pricing?.payable ?? item.sellingPrice)}</strong>
                     <div className="cart-drawer-controls"><AddToCart variantId={item.variant} /></div>
+                  </div>
+                </div>
+              </div>
+            ))}
+            {/* Free gifts from "free item" offers: ₹0, no quantity control. */}
+            {cart.freeItems.map((gift) => (
+              <div key={gift.key} className="cart-drawer-item">
+                <div className="cdi-img">{gift.image ? <img src={gift.image} alt="" /> : null}</div>
+                <div className="cdi-main">
+                  <div className="cdi-top"><strong className="cdi-name">{gift.name}</strong></div>
+                  <span className="cdi-unit">{gift.quantity > 1 ? `${gift.quantity} × ` : ""}{gift.variantName || gift.unit} · 🎁 {gift.offerTitle}</span>
+                  <div className="cdi-bottom">
+                    <strong className="cdi-price" style={{ color: "var(--save)" }}>FREE</strong>
+                    {gift.value > 0 ? <s className="cdi-unit">{rupees(gift.value)}</s> : null}
                   </div>
                 </div>
               </div>

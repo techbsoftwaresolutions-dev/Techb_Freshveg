@@ -269,7 +269,35 @@ router.get(
   asyncHandler(async (req, res) => {
     const user = await User.findById(req.user.id);
     if (!user) throw ApiError.notFound("Account not found");
+    // A deleted account's last access token is still signed: end that session.
+    if (user.status === "deleted") throw ApiError.unauthorized("This account has been deleted");
     res.json({ success: true, user: publicUser(user) });
+  })
+);
+
+// ---------------------------------------------------------------- delete account
+// Google Play requires customers to be able to delete their account from the
+// app and from the web (website /delete-account). See accountDeletion.service.
+
+router.get(
+  "/me/delete-check",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const result = await require("./accountDeletion.service").check(req.user.id);
+    res.json({ success: true, ...result });
+  })
+);
+
+router.delete(
+  "/me",
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    // Typed by the customer, so a stray request can't delete an account.
+    if (String(req.body?.confirm || "").trim().toUpperCase() !== "DELETE") {
+      throw ApiError.badRequest('Type DELETE to confirm');
+    }
+    const result = await require("./accountDeletion.service").deleteAccount(req.user.id, { reason: req.body?.reason });
+    res.json({ success: true, message: "Your account has been deleted.", ...result });
   })
 );
 

@@ -4,6 +4,9 @@
 //   npm run build:apk            -> release APK pointed at production
 //   npm run build:apk -- --debug -> debug APK
 //   npm run build:playstore      -> .aab for the Play Store, signed with the upload key
+//   npm run build:test           -> "HB Test" APK: a separate app that shows the
+//                                   website running on this computer (port 3100)
+//                                   over Wi-Fi, to try changes before publishing
 //   npm run build:apk -- --clean -> regenerate android/ from app.config.js first
 //   API_BASE_URL=http://... npm run build:apk   -> point at another server
 //
@@ -19,6 +22,7 @@ const PRODUCTION_URL = "https://hosurbasket.com"; // same as eas.json "preview"
 const debug = process.argv.includes("--debug");
 const clean = process.argv.includes("--clean");
 const aab = process.argv.includes("--aab");
+const test = process.argv.includes("--test");
 const type = debug ? "debug" : "release";
 const isWin = process.platform === "win32";
 
@@ -30,6 +34,20 @@ const androidDir = join(root, "android");
 const env = { ...process.env };
 if (!env.API_BASE_URL) env.API_BASE_URL = PRODUCTION_URL;
 if (!env.WEB_BASE_URL) env.WEB_BASE_URL = PRODUCTION_URL;
+delete env.TEST_SITE; // never in a real build
+if (test) {
+  // This computer's Wi-Fi / LAN address; TEST_HOST=1.2.3.4 overrides it.
+  const nets = Object.entries(require("node:os").networkInterfaces())
+    .filter(([name]) => !/vEthernet|VirtualBox|VMware|WSL|Loopback/i.test(name))
+    .flatMap(([, list]) => list)
+    .filter((n) => n.family === "IPv4" && !n.internal && !n.address.startsWith("169.254."));
+  const host = process.env.TEST_HOST || nets[0]?.address;
+  if (!host) {
+    console.error("This computer has no network address. Connect it to the same Wi-Fi as the phone.");
+    process.exit(1);
+  }
+  env.TEST_SITE = `http://${host}:3100`;
+}
 env.NODE_ENV = debug ? "development" : "production";
 // Some Windows terminals start without these; Gradle and Node child processes need them.
 env.SystemRoot = env.SystemRoot || env.SYSTEMROOT || "C:\\Windows";
@@ -138,11 +156,31 @@ if ((existsSync(marker) ? readFileSync(marker, "utf8").trim() : null) !== used) 
   writeFileSync(marker, `${used}\n`);
 }
 
+// The test app has its own name and id, so it sits beside the real app, and may
+// open plain http. These edits to android/ are undone when the build ends.
+const undo = [];
+process.on("exit", () => undo.forEach(([file, text]) => writeFileSync(file, text)));
+if (test) {
+  const patch = (file, from, to) => {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes(from)) {
+      console.error(`Could not prepare the test app: "${from}" is not in ${file}`);
+      process.exit(1);
+    }
+    undo.push([file, text]);
+    writeFileSync(file, text.replace(from, to));
+  };
+  const main = join(androidDir, "app", "src", "main");
+  patch(join(androidDir, "app", "build.gradle"), "applicationId 'com.hosurbasket.customer'", "applicationId 'com.hosurbasket.customer.test'");
+  patch(join(main, "res", "values", "strings.xml"), ">Hosur Basket</string>", ">HB Test</string>");
+  patch(join(main, "AndroidManifest.xml"), "<application ", '<application android:usesCleartextTraffic="true" ');
+}
+
 // 3. Gradle.
-console.log(`\nBuilding ${aab ? "Play Store bundle" : `${type} APK`} with API_BASE_URL=${env.API_BASE_URL}\n`);
+console.log(`\nBuilding ${aab ? "Play Store bundle" : test ? "HB Test APK" : `${type} APK`} with ${test ? env.TEST_SITE : `API_BASE_URL=${env.API_BASE_URL}`}\n`);
 const task = aab ? "bundleRelease" : debug ? "assembleDebug" : "assembleRelease";
 const gradlew = join(androidDir, isWin ? "gradlew.bat" : "gradlew");
-const gradle = (args) => run(gradlew, aab ? [...args, "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a"] : args, { cwd: androidDir });
+const gradle = (args) => run(gradlew, aab ? [...args, "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a"] : test ? [...args, "-PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64"] : args, { cwd: androidDir });
 
 // One build at a time: two Gradle runs on the same android/ folder overwrite
 // each other's intermediate files ("Supplied proguard configuration does not
@@ -199,7 +237,7 @@ if (!existsSync(apk)) {
 }
 const outDir = join(root, "dist-apk");
 mkdirSync(outDir, { recursive: true });
-const named = join(outDir, aab ? "hosur-basket-playstore.aab" : `hosur-basket-${type}.apk`);
+const named = join(outDir, aab ? "hosur-basket-playstore.aab" : `hosur-basket-${test ? "TEST" : type}.apk`);
 copyFileSync(apk, named);
 if (aab) {
   console.log(`\nPlay Store file ready:\n  ${named}`);

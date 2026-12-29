@@ -40,8 +40,9 @@ const providers = {
   // ConnectOTP. It only delivers the code we generate (checking it stays with us),
   // from its own DLT sender and template, so there is nothing else to configure.
   async connectotp(phone, code) {
-    const key = process.env.CONNECTOTP_SECRET_KEY;
-    if (!key) throw new SmsNotConfiguredError("CONNECTOTP_SECRET_KEY must be set");
+    // CONNECTOTP_SECRET_KEY is the older name for the same setting.
+    const key = (process.env.CONNECTOTP_API_KEY || process.env.CONNECTOTP_SECRET_KEY || "").trim();
+    if (!key) throw new SmsNotConfiguredError("CONNECTOTP_API_KEY must be set");
     const res = await post("https://api.connectotp.com/v1/otp", {
       headers: { authorization: `Bearer ${key}` },
       body: { phone: `+91${phone}`, code, valid_minutes: 5 },
@@ -122,17 +123,25 @@ async function sendOtp(phone, code) {
   await send(phone, code);
 }
 
-// OTP_TEST_NUMBERS="7894561230:482915,9876543210:123456" — specific numbers
-// that always accept a fixed code and are never texted. For the store owner's
-// own phones, app-store reviewers and QA on the live site; every other number
-// gets a random code by SMS.
-function testCodeFor(phone) {
-  const raw = process.env.OTP_TEST_NUMBERS || "";
-  for (const entry of raw.split(",")) {
-    const [number, code] = entry.split(":").map((part) => (part || "").trim());
-    if (number === phone && /^\d{6}$/.test(code)) return code;
+// Specific numbers that always accept a fixed code and are never texted. For
+// the store owner's own phones, app-store reviewers and QA on the live site;
+// every other number gets a random code by SMS. Two ways to list them:
+//   REVIEW_OTP_NUMBERS="9876543210,7894561230" with one shared REVIEW_OTP_CODE
+//   OTP_TEST_NUMBERS="7894561230:482915,9876543210:123456", a code per number
+function testCodes() {
+  const shared = (process.env.REVIEW_OTP_CODE || "").trim();
+  const entries = [
+    ...(process.env.OTP_TEST_NUMBERS || "").split(",").map((entry) => entry.split(":")),
+    ...(process.env.REVIEW_OTP_NUMBERS || "").split(",").map((number) => [number, shared]),
+  ];
+  const codes = new Map();
+  for (const [number, code] of entries.map((pair) => pair.map((part) => part.trim()))) {
+    if (/^\d{10}$/.test(number) && /^\d{6}$/.test(code || "") && !codes.has(number)) codes.set(number, code);
   }
-  return "";
+  return codes;
 }
 
-module.exports = { sendOtp, isConfigured, testCodeFor, SmsNotConfiguredError, SmsSendError };
+const testCodeFor = (phone) => testCodes().get(phone) || "";
+const testNumberCount = () => testCodes().size;
+
+module.exports = { sendOtp, isConfigured, testCodeFor, testNumberCount, SmsNotConfiguredError, SmsSendError };

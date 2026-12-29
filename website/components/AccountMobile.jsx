@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import { rupees, when } from "@/lib/format";
+import { phoneAppVersion } from "@/lib/install-prompt";
 import {
   IconBack,
   IconChevron,
@@ -124,6 +126,10 @@ function Row({ href, icon: Icon, title, note, value, onClick, tone }) {
 }
 
 export default function AccountMobile({ user, initials, store, pincode, recentOrders, shared, onShare, onSignOut }) {
+  // Customer app only. Read after the first paint, so it matches the server's HTML.
+  const [appVersion, setAppVersion] = useState("");
+  useEffect(() => setAppVersion(phoneAppVersion()), []);
+
   return (
     <div className="acct-m">
       <div className="ah-hero">
@@ -243,6 +249,8 @@ export default function AccountMobile({ user, initials, store, pincode, recentOr
         <Row icon={IconLogout} title="Log out" onClick={onSignOut} tone="danger" />
         <Row href="/delete-account" icon={IconTrash} title="Delete account" note="Permanently delete your account and data" tone="danger" />
       </section>
+
+      {appVersion ? <p className="ah-version">Version {appVersion}</p> : null}
     </div>
   );
 }

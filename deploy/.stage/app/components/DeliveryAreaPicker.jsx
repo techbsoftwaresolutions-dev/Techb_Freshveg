@@ -137,10 +137,22 @@ export default function DeliveryAreaPicker({ address, onStatus, onSaved }) {
     statusRef.current?.(status);
   }, [status]);
 
-  // A different address starts with every area alike (none highlighted).
+  // An address whose area is already known is not asked again: the area
+  // confirmed before (saved on it below), else the area its saved pin sits in.
+  // Any other address starts with no area picked. The customer can still tap
+  // another area to change it.
+  const savedArea = areas.includes(address?.area) ? address.area : "";
+  const savedPinArea = livePin === undefined && savedPin ? byPin : "";
   useEffect(() => {
-    setFocus("");
+    setFocus(savedArea || (allLooked ? savedPinArea : "") || "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address?.id]);
+  useEffect(() => {
+    if (focus) return;
+    if (savedArea) setFocus(savedArea);
+    else if (allLooked && savedPinArea) setFocus(savedPinArea);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedArea, savedPinArea, allLooked, address?.id]);
 
   // "Use my location": the area whose radius (set in admin) holds the spot is
   // selected for the customer; outside them all, they are told at once.

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, BackHandler, Image, Keyboard, Linking, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
+import Constants from "expo-constants";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
@@ -7,7 +8,10 @@ import { WebView } from "react-native-webview";
 import { SITE, isElsewhere, isOurs } from "./config";
 import { BACK, START, checkKeyboard, openPath, pushToken } from "./bridge";
 import { getPushToken, onNotificationTap } from "./push";
+import { siteFixes } from "./siteFixes";
+import Intro, { useIntro } from "../intro/Intro";
 
+const VERSION = Constants.expoConfig?.version || "1.0.0";
 const GREEN = "#0f4a23"; // the website's own top-bar colour
 
 // Opens a phone number, UPI app, WhatsApp, map… outside the app.
@@ -30,6 +34,7 @@ function openOutside(url) {
 
 export default function WebShell() {
   const insets = useSafeAreaInsets();
+  const [intro, introDone] = useIntro(); // three pages, first open only
   const web = useRef(null);
   const [loaded, setLoaded] = useState(false); // first page is on screen
   const [failed, setFailed] = useState(false); // no internet / site down
@@ -149,18 +154,19 @@ export default function WebShell() {
 
   return (
     <View style={styles.fill}>
-      <StatusBar style="light" />
-      <View style={[styles.fill, { paddingTop: insets.top }]}>
+      <StatusBar style={intro ? "dark" : "light"} />
+      <View style={[styles.fill, { paddingTop: insets.top }]} importantForAccessibility={intro ? "no-hide-descendants" : "auto"}>
         <View style={[styles.page, { paddingBottom: insets.bottom + space }]}>
           <WebView
             key={key}
             ref={web}
             source={{ uri: start }}
             style={styles.page}
-            // The website reads this to hide "Install the app" and similar.
-            applicationNameForUserAgent="HosurBasketApp/1.0"
+            // The website reads this to hide "Install the app" and similar, and
+            // shows the version (app.config.js) under Profile → Delete account.
+            applicationNameForUserAgent={`HosurBasketApp/${VERSION}`}
             originWhitelist={["*"]}
-            injectedJavaScriptBeforeContentLoaded={START}
+            injectedJavaScriptBeforeContentLoaded={START + siteFixes(VERSION)}
             onMessage={onMessage}
             onLayout={({ nativeEvent }) => {
               if (!keyboard.current) fullHeight.current = nativeEvent.layout.height;
@@ -205,6 +211,9 @@ export default function WebShell() {
           ) : null}
         </View>
       </View>
+
+      {/* Over the shop, which loads behind it meanwhile. */}
+      {intro ? <Intro onDone={introDone} /> : null}
     </View>
   );
 }

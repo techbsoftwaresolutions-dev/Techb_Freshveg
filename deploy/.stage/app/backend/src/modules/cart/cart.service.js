@@ -209,16 +209,86 @@ async function summarise(cart, { couponCode, paymentMethod } = {}) {
   const byKey = new Map(priced.lines.map((l) => [l.key, l]));
   const decorated = lines.map((line) => ({ ...line, pricing: byKey.get(line.key) || null }));
 
+  const freeItems = await resolveFreeItems(cart.store, priced, sellable);
+
   return {
     id: cart.id,
     store: store ? { id: store.id, name: store.name, isOpen: store.isOpenNow() } : null,
     items: decorated.filter((l) => !l.savedForLater),
+    // Gifts from "free item" offers: ₹0 lines that go into the bag with the
+    // order. Kept apart from `items` so quantity controls never act on them.
+    freeItems,
     savedForLater: saved,
     unavailable: decorated.filter((l) => !l.savedForLater && !l.inStock),
     ...priced,
     couponCode: cart.couponCode || null,
     deliverySlot: cart.deliverySlot,
   };
+}
+
+// Turns each applied "free item" offer into a ₹0 line the order can carry.
+// A gift that is switched off or out of stock is dropped, and its offer is
+// taken off the applied list so it is not counted as used.
+async function resolveFreeItems(storeId, priced, lines = []) {
+  // Quantity 0: the gift was taken from units already in the cart.
+  const wanted = priced.offers.applied.filter((o) => o.freeItem?.variant && o.freeItem.quantity > 0);
+  priced.summary.freeItemValue = 0;
+  if (!wanted.length) return [];
+
+  const variantIds = wanted.map((o) => o.freeItem.variant);
+  const [variants, stock] = await Promise.all([
+    Variant.find({ _id: { $in: variantIds } }),
+    inventoryService.availabilityMap(storeId, variantIds),
+  ]);
+  const products = await Product.find({ _id: { $in: variants.map((v) => v.product) } }).select(
+    "name media category unit status"
+  );
+  const variantById = new Map(variants.map((v) => [String(v._id), v]));
+  const productById = new Map(products.map((p) => [String(p._id), p]));
+
+  const gifts = [];
+  const dropped = new Set();
+  for (const offer of wanted) {
+    const variant = variantById.get(String(offer.freeItem.variant));
+    const product = variant && productById.get(String(variant.product));
+    const quantity = offer.freeItem.quantity || 1;
+    // The same item may also be in the cart as a paid line; the gift needs
+    // stock on top of that.
+    const inCart = lines
+      .filter((l) => String(l.variant) === String(offer.freeItem.variant))
+      .reduce((sum, l) => sum + l.quantity, 0);
+    const available = (stock.get(String(offer.freeItem.variant))?.available || 0) - inCart;
+    if (!variant || variant.status !== "active" || !product || !["active", "hidden"].includes(product.status) || available < quantity) {
+      dropped.add(offer.id);
+      continue;
+    }
+    const value = (variant.sellingPrice || 0) * quantity;
+    gifts.push({
+      key: `gift:${offer.id}`,
+      isFree: true,
+      offerId: offer.id,
+      offerTitle: offer.title,
+      variant: variant._id,
+      product: variant.product,
+      category: product.category,
+      name: product.name,
+      variantName: variant.name,
+      sku: variant.sku,
+      image: variant.media?.[0]?.url || product.media?.[0]?.url || "",
+      unit: product.unit || variant.packSize?.unit || "pcs",
+      packSize: variant.packSize,
+      weightGrams: variant.weightGrams || 0,
+      quantity,
+      // What it would have cost — shown struck through next to "FREE".
+      mrp: variant.mrp || variant.sellingPrice || 0,
+      value,
+    });
+    priced.summary.freeItemValue += value;
+  }
+
+  if (dropped.size) priced.offers.applied = priced.offers.applied.filter((o) => !dropped.has(o.id));
+  priced.summary.totalSavings += priced.summary.freeItemValue;
+  return gifts;
 }
 
 // Signing in merges whatever the guest had in their cart into the account's.

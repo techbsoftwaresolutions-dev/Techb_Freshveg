@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "./Providers";
 
@@ -11,7 +11,7 @@ import { useAuth } from "./Providers";
 // store / payment provider review) must be able to read before signing up —
 // terms, privacy, returns, help, contact, about, delivery areas. Search-engine
 // crawlers are let through too, so the shop still shows up on Google.
-const OPEN = ["/login", "/terms", "/privacy", "/returns", "/help", "/support", "/contact", "/about", "/delivery-areas", "/offline"];
+const OPEN = ["/login", "/terms", "/privacy", "/refund-policy", "/delete-account", "/returns", "/help", "/support", "/contact", "/about", "/delivery-areas", "/offline"];
 const BOT = /bot|crawler|spider|crawling|slurp|bingpreview|facebookexternalhit|whatsapp|lighthouse/i;
 
 const isOpen = (path) => OPEN.some((p) => path === p || path.startsWith(`${p}/`));
@@ -23,7 +23,13 @@ export default function LoginGate() {
   const router = useRouter();
 
   const bot = typeof navigator !== "undefined" && BOT.test(navigator.userAgent || "");
-  const blocked = !bot && !isOpen(pathname) && !(ready && signedIn);
+  // The server can't know who is signed in or which browser this is, so it always
+  // sends the cover. The first browser render must match that, even when the
+  // sign-in check finished before this part of the page loaded; only then lift it.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const letIn = hydrated && (bot || (ready && signedIn));
+  const blocked = !isOpen(pathname) && !letIn;
 
   useEffect(() => {
     if (!ready || signedIn || bot || isOpen(pathname)) return;

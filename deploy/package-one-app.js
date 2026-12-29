@@ -60,6 +60,13 @@ fs.writeFileSync(
       private: true,
       scripts: { build: "next build", start: "next start" },
       dependencies: { ...api.dependencies, ...site.dependencies },
+      // Keep get-intrinsic (used by Express) at 1.3.0. From 1.3.1 it needs the
+      // "async-function" package, and on 2026-12-29 the live API failed to start
+      // with "Cannot find module .../async-function/require.mjs": the file was
+      // missing from Hostinger's build. 1.3.0 does the same job without it.
+      // To go back to the newest version, delete this "overrides" line, then
+      // rebuild and check https://hosurbasket.com/api/health after uploading.
+      overrides: { "get-intrinsic": "1.3.0" },
       engines: { node: ">=20" },
     },
     null,
