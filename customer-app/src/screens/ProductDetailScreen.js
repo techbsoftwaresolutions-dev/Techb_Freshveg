@@ -32,9 +32,13 @@ export default function ProductDetailScreen({ route, navigation }) {
       .get(`/storefront/products/${slug}`, { store: storeId || undefined })
       .then((detail) => {
         setData(detail);
+        // The default pack when it can be bought, else the first that can —
+        // the same pack the product cards and the website show.
+        const buyable = (v) => (v.availability?.available ?? 0) >= 1;
         const preferred =
+          detail.variants.find((v) => v.id === detail.product.defaultVariant && buyable(v)) ||
+          detail.variants.find(buyable) ||
           detail.variants.find((v) => v.id === detail.product.defaultVariant) ||
-          detail.variants.find((v) => v.availability?.available > 0) ||
           detail.variants[0];
         setSelectedIds(preferred?.id ? [preferred.id] : []);
         navigation.setOptions({ title: detail.product.name });

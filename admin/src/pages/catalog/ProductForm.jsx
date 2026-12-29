@@ -210,7 +210,13 @@ export default function ProductForm() {
   // longer exists are dropped rather than sent to a schema that would reject
   // them.
   async function pickCategory(categoryId) {
-    setProduct((p) => ({ ...p, category: categoryId }));
+    // A product filed under Combo Offers is a combo: open its combo fields.
+    const isCombo = categories.find((c) => c.id === categoryId)?.slug === "combo-offers";
+    setProduct((p) => ({
+      ...p,
+      category: categoryId,
+      ...(isCombo && !p.offer?.kind ? { offer: { ...p.offer, kind: "combo" } } : {}),
+    }));
     if (!categoryId) {
       setSchema(null);
       return;
@@ -478,7 +484,7 @@ export default function ProductForm() {
   async function saveDefaultPack(variant) {
     if (isNew || !variant?.id) return;
     try {
-      await api.patch(`/catalog/products/${id}/default-variant`, { variant: variant.id });
+      const result = await api.patch(`/catalog/products/${id}/default-variant`, { variant: variant.id });
       // The saved state now has this default; other unsaved edits still count.
       if (lastSavedRef.current) {
         const base = JSON.parse(lastSavedRef.current);
@@ -486,7 +492,11 @@ export default function ProductForm() {
         lastSavedRef.current = JSON.stringify(base);
       }
       const label = [variant.packSize?.value, variant.packSize?.unit].filter(Boolean).join(" ") || variant.name || "This pack";
-      toast.success(`${label} is now the default — shown first on the website`);
+      if (result?.inStock === false) {
+        toast.error(`${label} is saved as the default, but it has no stock. The website shows another pack until you add stock.`);
+      } else {
+        toast.success(`${label} is now the default — shown first on the website`);
+      }
     } catch (err) {
       toast.error(err.message);
     }
@@ -1842,7 +1852,7 @@ function VariantEditor({ axes, variants, schema, editable, onChange, onAddOption
 
 function flatten(nodes, depth = 0, out = []) {
   for (const node of nodes) {
-    out.push({ id: node.id, name: `${"— ".repeat(depth)}${node.name}`, rawName: node.name, depth });
+    out.push({ id: node.id, name: `${"— ".repeat(depth)}${node.name}`, rawName: node.name, slug: node.slug, depth });
     if (node.children?.length) flatten(node.children, depth + 1, out);
   }
   return out;

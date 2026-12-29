@@ -9941,7 +9941,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
   .hb-app .home-main .market-caption,
   .hb-app .home-main .market-edge-arrow { display: none !important; }
 
-  /* ---------- Shop by Category: 4 x 2 tinted tiles, "All Categories" last ---------- */
+  /* ---------- Shop by Category: rows of 4 tinted tiles, every category, "All Categories" last ---------- */
   .hb-app .home-main .home-categories > .section-head { display: none !important; }
   .hb-app .home-main .top-cats {
     display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
@@ -9958,7 +9958,6 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
   .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 2) { background: #fff4df; }
   .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 3) { background: #f1ebfb; }
   .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 4) { background: #e6f1fb; }
-  .hb-app .home-main .top-cats > .top-cat:nth-child(n + 8):not(.top-cat-all) { display: none !important; }
   .hb-app .home-main .top-cat-icon {
     width: 100% !important; height: auto !important; aspect-ratio: 1.15 / 1 !important;
     border: 0 !important; border-radius: 10px !important; background: transparent !important; box-shadow: none !important; margin: 0 !important;
@@ -10045,7 +10044,7 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 
 /* Customer app "Shop by Category" tiles, like the design: no border, the
    photo fills the top of the tile, the name sits under it on the tile's
-   soft colour. 7 departments + "All Categories" (newer ones live there). */
+   soft colour. Every department, then "All Categories". */
 @media (max-width: 720px) {
   .hb-app .home-main .top-cats { gap: 10px 9px !important; margin-top: 6px !important; }
   .hb-app .home-main .top-cats > .top-cat {
