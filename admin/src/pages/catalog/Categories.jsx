@@ -20,12 +20,21 @@ function filterTree(nodes, query) {
   const out = [];
   for (const node of nodes) {
     const kids = filterTree(node.children || [], q);
-    if (node.name.toLowerCase().includes(q) || kids.length) {
-      out.push({ ...node, children: node.name.toLowerCase().includes(q) && !kids.length ? node.children : kids });
+    const named = node.name.toLowerCase().includes(q);
+    const products = (node.products || []).filter((p) => named || p.name.toLowerCase().includes(q));
+    if (named || kids.length || products.length) {
+      out.push({ ...node, products, children: named && !kids.length ? node.children : kids });
     }
   }
   return out;
 }
+
+// Combo Offers has no subcategories: what sits under it in the tree is the
+// combos themselves, each opening its product page.
+const COMBO_SLUG = "combo-offers";
+
+const withCombos = (nodes, combos) =>
+  nodes.map((node) => (node.slug === COMBO_SLUG ? { ...node, products: combos } : node));
 
 const AVATAR_TONES = ["green", "blue", "amber", "violet", "pink", "indigo"];
 const toneFor = (name = "") => AVATAR_TONES[[...name].reduce((n, ch) => n + ch.charCodeAt(0), 0) % AVATAR_TONES.length];
@@ -42,7 +51,8 @@ function CatAvatar({ name, image, size = 30 }) {
 
 function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false, onAddChild = null }) {
   const [open, setOpen] = useState(depth < 1);
-  const hasChildren = node.children?.length > 0;
+  const products = node.products || [];
+  const hasChildren = node.children?.length > 0 || products.length > 0;
   const expanded = forceOpen || open;
 
   return (
@@ -100,6 +110,14 @@ function TreeNode({ node, selectedId, onSelect, depth = 0, forceOpen = false, on
               onAddChild={onAddChild}
             />
           ))}
+          {products.map((product) => (
+            <Link key={product.id} className="tree-row tree-product" to={`/catalog/products/${product.id}`} title={`Open ${product.name}`}>
+              <span className="twisty" aria-hidden="true" />
+              <CatAvatar name={product.name} image={product.media?.[0]?.url} size={24} />
+              <span className="tree-name">{product.name}</span>
+              {product.status !== "active" && <Pill tone="warn">{product.status}</Pill>}
+            </Link>
+          ))}
         </div>
       )}
     </div>
@@ -121,7 +139,9 @@ function MobileCategoryList({ tree, editable, saving, onOpen, onAddChild, onDele
     const prune = (nodes) =>
       nodes.flatMap((n) => {
         const kids = prune(n.children || []);
-        return n.name.toLowerCase().includes(term) || kids.length ? [{ ...n, children: kids }] : [];
+        const named = n.name.toLowerCase().includes(term);
+        const products = (n.products || []).filter((p) => named || p.name.toLowerCase().includes(term));
+        return named || kids.length || products.length ? [{ ...n, children: kids, products }] : [];
       });
     return prune(tree);
   }, [tree, term]);
@@ -137,11 +157,12 @@ function MobileCategoryList({ tree, editable, saving, onOpen, onAddChild, onDele
   const rows = (nodes, depth = 0) =>
     nodes.map((node) => {
       const kids = node.children || [];
+      const products = node.products || [];
       const expanded = term ? true : open.has(node.id);
       return (
         <div key={node.id}>
           <div className={`cat-m-row${depth ? " child" : ""}`} style={{ paddingLeft: 6 + depth * 18 }}>
-            {kids.length ? (
+            {kids.length || products.length ? (
               <button
                 type="button"
                 className="cat-m-twisty"
@@ -167,6 +188,21 @@ function MobileCategoryList({ tree, editable, saving, onOpen, onAddChild, onDele
             </button>
           </div>
           {expanded && kids.length ? rows(kids, depth + 1) : null}
+          {expanded
+            ? products.map((product) => (
+                <div key={product.id} className="cat-m-row child" style={{ paddingLeft: 6 + (depth + 1) * 18 }}>
+                  <span className="cat-m-twisty" aria-hidden="true" />
+                  <Link className="cat-m-main" to={`/catalog/products/${product.id}`}>
+                    <span className="cat-m-name">{product.name}</span>
+                    {product.status !== "active" ? (
+                      <span className="cat-m-meta">
+                        <Pill tone="warn">{product.status}</Pill>
+                      </span>
+                    ) : null}
+                  </Link>
+                </div>
+              ))
+            : null}
         </div>
       );
     });
@@ -253,7 +289,12 @@ export default function Categories() {
 
   const loadTree = useCallback(async () => {
     const { tree: data } = await api.get("/catalog/categories/tree", { status: "all" });
-    setTree(data);
+    const combo = data.find((node) => node.slug === COMBO_SLUG);
+    // The tree still works if the combos cannot be read.
+    const combos = combo
+      ? await api.get("/catalog/products", { category: combo.id, limit: 100 }).then((r) => r.items || []).catch(() => [])
+      : [];
+    setTree(withCombos(data, combos));
     return data;
   }, []);
 

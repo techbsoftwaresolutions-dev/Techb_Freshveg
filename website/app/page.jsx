@@ -74,6 +74,14 @@ export default async function HomePage() {
   // one rotates.
   const heroBanners = heroBannerData?.banners || [];
   const departments = categories;
+  // Customer app only (see globals.css): the grid is two rows of four — Combo
+  // Offers first, the next departments, then "All Categories", which holds the
+  // rest. The website still shows every department in the admin's order.
+  const APP_TILES = 7;
+  const comboTile = departments.find((department) => department.slug === "combo-offers");
+  const appTiles = departments.filter((department) => department !== comboTile).slice(0, comboTile ? APP_TILES - 1 : APP_TILES);
+  const appTileClass = (department) =>
+    department === comboTile ? " top-cat-combo" : appTiles.includes(department) ? "" : " top-cat-extra";
   // Below this many products, a row reads as empty rather than curated.
   const MIN_ROW_ITEMS = 4;
   // Best sellers are things you can buy right now — a sold-out item has no
@@ -150,7 +158,7 @@ export default async function HomePage() {
               <SectionHead title="Shop by Category" href="/c" linkLabel="View All" />
               <nav className="top-cats" aria-label="Departments">
                 {departments.map((department) => (
-                  <Link key={department.id} href={`/c/${department.slug}`} className="top-cat">
+                  <Link key={department.id} href={`/c/${department.slug}`} className={`top-cat${appTileClass(department)}`}>
                     <span className="top-cat-icon">
                       {categoryImage(department) ? (
                         <>
