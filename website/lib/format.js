@@ -118,10 +118,10 @@ export function productMedia(product) {
 
 // The text for a product's merchandising tag, or "" when it has none.
 export function offerLabel(offer) {
-  if (!offer?.kind) return "";
+  // Combos carry no tag: it only repeated the product's name ("Combo 1").
+  if (!offer?.kind || offer.kind === "combo") return "";
   if (offer.title) return offer.title;
   if (offer.kind === "discount") return offer.discountPct ? `${offer.discountPct}% discount` : "Discount";
-  if (offer.kind === "combo") return "Combo offer";
   return "Special offer";
 }
 

@@ -17,6 +17,9 @@ export const metadata = {
   alternates: { canonical: "/c" },
 };
 
+// ?offer=<kind> opens the page as that offer's own listing.
+const OFFER_TITLES = { discount: "Discounts", special: "Special Offers", combo: "Combo Offers" };
+
 // Twelve fills the four-column grid exactly three times, so the last row of
 // a full page is never a ragged one or two cards.
 const PER_PAGE = 12;
@@ -24,6 +27,7 @@ const PER_PAGE = 12;
 export default async function CategoriesPage({ searchParams }) {
   const query = (await searchParams) || {};
   const page = Number(query.page) || 1;
+  const offerTitle = Object.hasOwn(OFFER_TITLES, query.offer) ? OFFER_TITLES[query.offer] : "";
 
   // Everything but the page number: the phone's infinite scroll reuses it to
   // fetch the pages after this one.
@@ -32,7 +36,7 @@ export default async function CategoriesPage({ searchParams }) {
     ...(query.category ? { category: query.category } : {}),
     ...(query.sort ? { sort: query.sort } : {}),
     ...(query.offers === "true" ? { offers: "true" } : {}),
-    ...(["discount", "special", "combo"].includes(query.offer) ? { offer: query.offer } : {}),
+    ...(offerTitle ? { offer: query.offer } : {}),
     // The filter panel's choices: brands and price ranges (any number ticked),
     // in stock only.
     ...(query.brand ? { brand: query.brand } : {}),
@@ -61,20 +65,20 @@ export default async function CategoriesPage({ searchParams }) {
   const activeDepartment = query.category
     ? departments.find((d) => d.slug === query.category) || null
     : null;
-  const heading = activeDepartment ? activeDepartment.name : "All products";
+  const heading = offerTitle || (activeDepartment ? activeDepartment.name : "All products");
 
   return (
     <SearchProvider className="wrap">
-      <SearchHead title={heading} searchName={activeDepartment ? heading : ""} backHref={activeDepartment ? "/c" : "/"} />
+      <SearchHead title={heading} searchName={activeDepartment || offerTitle ? heading : ""} backHref={activeDepartment ? "/c" : "/"} />
 
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link href="/">Home</Link>
         {" › "}
-        {activeDepartment ? (
+        {activeDepartment || offerTitle ? (
           <>
             <Link href="/c">All categories</Link>
             {" › "}
-            <span>{activeDepartment.name}</span>
+            <span>{heading}</span>
           </>
         ) : (
           <span>All categories</span>

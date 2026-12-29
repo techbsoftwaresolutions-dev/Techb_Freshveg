@@ -53,7 +53,7 @@ export default function WishlistScreen({ navigation }) {
   }
 
   async function addToCart(item) {
-    const variantId = item.variant?.id || (item.product.variantCount > 1 ? null : item.product.defaultVariant);
+    const variantId = item.variant?.id || item.product.defaultVariant;
     if (!variantId) return navigation.navigate("ProductDetail", { slug: item.product.slug });
     await cart.add(variantId, 1).catch(() => {});
   }
@@ -97,7 +97,7 @@ export default function WishlistScreen({ navigation }) {
             </Pressable>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.name} numberOfLines={2}>{item.product.name}</Text>
-              <Text style={type.small} numberOfLines={1}>{item.variant?.name || item.product.unit || ""}</Text>
+              <Text style={type.small} numberOfLines={1}>{item.variant?.name || item.product.packLabel || item.product.unit || ""}</Text>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
                 <Text style={styles.price}>{rupees(price)}</Text>
                 {mrp > price ? <Text style={styles.mrp}>{rupees(mrp)}</Text> : null}

@@ -12,6 +12,9 @@ const Variant = require("./variant.model");
 
 const categoryService = require("./category.service");
 const productService = require("./product.service");
+const { resolveStore } = require("./cardDetails.service");
+const { applyComboRule } = require("./comboCategory");
+const inventoryService = require("../inventory/inventory.service");
 const { placeNewProduct } = require("./productOrder");
 const audit = require("../audit/audit.service");
 const { resolveCategorySchema } = require("./schema.service");
@@ -611,6 +614,7 @@ router.post(
     const product = await productService.createProduct(req.body, req.user);
     // New products go to the end of their section (vegetable / fruit / category), not position 1.
     await placeNewProduct(product._id).catch(() => {});
+    await categoryService.refreshProductCounts();
     const variants = await Variant.find({ product: product._id });
     res.status(201).json({ success: true, product, variants });
   })
@@ -621,6 +625,7 @@ router.patch(
   canManage,
   asyncHandler(async (req, res) => {
     const product = await productService.updateProduct(req.params.id, req.body, req.user);
+    await categoryService.refreshProductCounts();
     const variants = await Variant.find({ product: product._id, status: { $ne: "archived" } });
     res.json({ success: true, product, variants });
   })
@@ -657,12 +662,15 @@ router.patch(
         product.offer = kind ? { kind, title: "", details: "" } : { kind: "", title: "", details: "" };
       }
     }
+    // Marking it a combo here also lists it under Combo Offers, and back.
+    const pathChanged = await applyComboRule(product);
     await product.save();
+    if (pathChanged) await Variant.updateMany({ product: product._id }, { categoryPath: product.categoryPath });
 
     // inStock follows the switch (and the counts underneath it), and the
     // category counts follow the status.
     await productService.refreshRollup(product._id);
-    if (before.status !== product.status) await categoryService.refreshProductCounts();
+    if (pathChanged || before.status !== product.status) await categoryService.refreshProductCounts();
 
     await audit.record({
       req, action: "update", entity: "Product", entityId: product._id, label: product.name,
@@ -692,7 +700,12 @@ router.patch(
       req, action: "update", entity: "Product", entityId: product._id, label: product.name,
       after: { defaultVariant: String(variant._id) },
     });
-    res.json({ success: true, defaultVariant: String(variant._id) });
+    // With no stock the website shows the next pack that can be bought, so the
+    // admin is told rather than left wondering why the default isn't showing.
+    const store = await resolveStore({ query: {}, headers: {} });
+    const stock = store ? await inventoryService.availabilityMap(store._id, [variant._id]) : null;
+    const inStock = !stock || (stock.get(String(variant._id))?.available ?? 0) >= 1;
+    res.json({ success: true, defaultVariant: String(variant._id), inStock });
   })
 );
 

@@ -117,6 +117,18 @@ export default async function HomePage() {
             </PromoRow>
           ) : null;
 
+  // One row of products the admin tagged with an offer kind.
+  const offerRow = (rail) => (
+    <section key={rail.kind} className="section offer-section" id={`offers-${rail.kind}`}>
+      <SectionHead title={rail.title} href={rail.kind === "combo" && categories.some((c) => c.slug === "combo-offers") ? "/c/combo-offers" : `/c?offer=${rail.kind}`} linkLabel="View All" />
+      <Carousel label={rail.title}>
+        {inStockFirst(rail.products).map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </Carousel>
+    </section>
+  );
+
   return (
     <div className="wrap">
       <div className="home-layout">
@@ -170,6 +182,9 @@ export default async function HomePage() {
             </section>
           ) : null}
 
+          {/* Combo Offers come first, straight under the categories. */}
+          {offerRails.filter((rail) => rail.kind === "combo").map(offerRow)}
+
           {/* Website: the offers slider sits here, under the categories.
               The customer app shows it at the top instead (see above). */}
           <div className="promo-site">{promoSlider}</div>
@@ -187,18 +202,9 @@ export default async function HomePage() {
             </section>
           ) : null}
 
-          {/* Products the admin tagged Discount / Special offer / Combo offer,
+          {/* Products the admin tagged Discount / Special offer (combos are above),
               each kind in its own row. A kind with no products has no row. */}
-          {offerRails.map((rail) => (
-            <section key={rail.kind} className="section offer-section" id={`offers-${rail.kind}`}>
-              <SectionHead title={rail.title} href={`/c?offer=${rail.kind}`} linkLabel="View All" />
-              <Carousel label={rail.title}>
-                {inStockFirst(rail.products).map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </Carousel>
-            </section>
-          ))}
+          {offerRails.filter((rail) => rail.kind !== "combo").map(offerRow)}
 
           {/* Merchandising strip. Its contents are banners created in the
               admin, so the shop changes what is promoted here without a

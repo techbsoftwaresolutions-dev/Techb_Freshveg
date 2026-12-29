@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "./Providers";
 
@@ -23,7 +23,13 @@ export default function LoginGate() {
   const router = useRouter();
 
   const bot = typeof navigator !== "undefined" && BOT.test(navigator.userAgent || "");
-  const blocked = !bot && !isOpen(pathname) && !(ready && signedIn);
+  // The server can't know who is signed in or which browser this is, so it always
+  // sends the cover. The first browser render must match that, even when the
+  // sign-in check finished before this part of the page loaded; only then lift it.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const letIn = hydrated && (bot || (ready && signedIn));
+  const blocked = !isOpen(pathname) && !letIn;
 
   useEffect(() => {
     if (!ready || signedIn || bot || isOpen(pathname)) return;
