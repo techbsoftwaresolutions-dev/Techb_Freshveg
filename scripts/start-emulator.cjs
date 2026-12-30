@@ -57,6 +57,18 @@ const isBooted = (serial) =>
   run(adb, ['-s', serial, 'shell', 'getprop', 'sys.boot_completed']) === '1' &&
   run(adb, ['-s', serial, 'shell', 'pm', 'path', 'android'], 8000).startsWith('package:');
 
+// A frozen emulator (common after the PC sleeps) can still be listed as
+// "device" while no command ever returns. One that is only booting answers this.
+const answers = (serial) => run(adb, ['-s', serial, 'shell', 'echo', 'ok'], 8000) === 'ok';
+
+// Minutes since the emulator was opened (0 if unknown).
+const emulatorAgeMin = () => {
+  if (process.platform !== 'win32') return 0;
+  const cmd =
+    "$p = Get-Process qemu-system-x86_64 -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -Last 1; if ($p) { [int]((Get-Date) - $p.StartTime).TotalMinutes }";
+  return Number(run('powershell', ['-NoProfile', '-Command', cmd])) || 0;
+};
+
 // Expo can't reach Metro on the emulator without this; doing it here means
 // Expo's own (short-timeout) attempt is not the only one.
 const reversePorts = (serial) => {
@@ -75,15 +87,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return;
   }
 
-  // An emulator listed as "offline" that never comes back is hung; Expo
-  // would keep failing on it. Close it so a working one can start.
-  const offline = run(adb, ['devices']).split(/\r?\n/).filter((l) => /^emulator-\d+\s+offline/.test(l)).map((l) => l.split(/\s+/)[0]);
-  if (offline.length && serials.length === 0) {
-    console.log(`… ${offline.join(', ')} is offline; checking it for 60s before restarting it.`);
-    const until = Date.now() + 60000;
-    while (Date.now() < until && emulatorSerials().length === 0) await sleep(5000);
-    if (emulatorSerials().length === 0) {
-      offline.forEach((s) => run(adb, ['-s', s, 'emu', 'kill'], 10000));
+  // An emulator that is "offline", or listed as "device" but never answers, is
+  // hung; Expo would keep failing on it. Close it so a working one can start.
+  const listed = run(adb, ['devices'])
+    .split(/\r?\n/)
+    .filter((l) => /^emulator-\d+\s+(offline|device)/.test(l))
+    .map((l) => l.split(/\s+/)[0]);
+  if (listed.length && !listed.some(answers)) {
+    // One started minutes ago should be up by now, so it is frozen; a new one
+    // may just be booting and gets longer.
+    const wait = emulatorAgeMin() > 5 ? 30 : 240;
+    console.log(`… ${listed.join(', ')} is not answering; checking it for up to ${wait}s before restarting it.`);
+    const until = Date.now() + wait * 1000;
+    let alive = false;
+    while (Date.now() < until && !(alive = listed.some(answers))) await sleep(5000);
+    if (!alive) {
+      listed.forEach((s) => run(adb, ['-s', s, 'emu', 'kill'], 10000));
       if (process.platform === 'win32') run('taskkill', ['/F', '/IM', 'qemu-system-x86_64.exe'], 15000);
       await sleep(4000);
       console.log('… Closed the hung emulator.');

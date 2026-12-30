@@ -65,7 +65,10 @@ export default {
         "android.permission.WRITE_EXTERNAL_STORAGE",
       ],
       // Play Store: add 1 for every new upload (Google refuses a repeat).
-      versionCode: 4,
+      versionCode: 7,
+      // Otherwise Google's backup brings "welcome pages seen" back after a
+      // reinstall, and the customer never gets them.
+      allowBackup: false,
       adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FFFDF6" },
       ...(hasFirebase ? { googleServicesFile: "./google-services.json" } : {}),
     },

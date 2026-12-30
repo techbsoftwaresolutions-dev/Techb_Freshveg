@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
 
 import { SITE, isElsewhere, isOurs } from "./config";
-import { BACK, START, checkKeyboard, openPath, pushToken } from "./bridge";
+import { BACK, START, WATCH, checkKeyboard, openPath, pushToken } from "./bridge";
 import { getPushToken, onNotificationTap } from "./push";
 import { siteFixes } from "./siteFixes";
 import Intro, { useIntro } from "../intro/Intro";
@@ -120,6 +120,8 @@ export default function WebShell() {
     // Only our own pages may do the rest, not a bank's payment page.
     if (!isOurs(nativeEvent.url)) return;
     if (msg.type === "exit") BackHandler.exitApp();
+    if (msg.type === "broken") setError(true); // see WATCH in bridge.js
+    if (msg.type === "online" && failedRef.current) restart();
     if (msg.type === "share") {
       const message = [msg.text, msg.url && !String(msg.text).includes(msg.url) ? msg.url : ""].filter(Boolean).join("\n");
       Share.share({ title: msg.title, message: message || msg.title }).catch(() => {});
@@ -166,7 +168,7 @@ export default function WebShell() {
             // shows the version (app.config.js) under Profile → Delete account.
             applicationNameForUserAgent={`HosurBasketApp/${VERSION}`}
             originWhitelist={["*"]}
-            injectedJavaScriptBeforeContentLoaded={START + siteFixes(VERSION)}
+            injectedJavaScriptBeforeContentLoaded={START + WATCH + siteFixes(VERSION)}
             onMessage={onMessage}
             onLayout={({ nativeEvent }) => {
               if (!keyboard.current) fullHeight.current = nativeEvent.layout.height;

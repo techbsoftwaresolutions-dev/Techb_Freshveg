@@ -100,7 +100,8 @@ if (clean || !existsSync(androidDir)) {
   }
 }
 
-// The version numbers always come from app.config.js.
+// The version numbers and the backup setting always come from app.config.js,
+// also when android/ was generated before they were changed.
 {
   const config = readFileSync(join(root, "app.config.js"), "utf8");
   const code = config.match(/versionCode:\s*(\d+)/)?.[1];
@@ -110,7 +111,12 @@ if (clean || !existsSync(androidDir)) {
   if (code) text = text.replace(/versionCode \d+/, `versionCode ${code}`);
   if (name) text = text.replace(/versionName "[^"]*"/, `versionName "${name}"`);
   writeFileSync(gradleFile, text);
-  console.log(`Version ${name} (${code})`);
+  const backup = config.match(/allowBackup:\s*(true|false)/)?.[1];
+  if (backup) {
+    const manifest = join(androidDir, "app", "src", "main", "AndroidManifest.xml");
+    writeFileSync(manifest, readFileSync(manifest, "utf8").replace(/android:allowBackup="[^"]*"/, `android:allowBackup="${backup}"`));
+  }
+  console.log(`Version ${name} (${code}), backup ${backup ?? "unchanged"}`);
 }
 
 // 2. Windows path fixes (see the delivery app's build script for the story).

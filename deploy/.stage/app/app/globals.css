@@ -10237,3 +10237,13 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 
 /* Customer app: the app version, under Delete account. */
 .ah-version { margin: 16px 0 8px; text-align: center; font-size: 13px; color: var(--text-muted); }
+
+/* Privacy, terms and the other policy pages are for reading (the login page
+   links to them), so phones and the app leave out the row of categories, the bottom
+   bar, the location picker and the WhatsApp button. The phone's Back returns to the page before. */
+@media (max-width: 900px) {
+  body:has(.legal-page) .catbar, body:has(.legal-page) .mobile-nav,
+  body:has(.legal-page) .whatsapp-chat { display: none !important; }
+  body:has(.legal-page) .location-btn { visibility: hidden !important; }
+  html body:has(.legal-page) { padding-bottom: var(--safe-bottom, 0px) !important; }
+}

@@ -1,7 +1,8 @@
 // Design fixes that travel with the app, so they show even while the live
 // website is an older version: no second blank strip above the header, bigger
 // combo pictures, no gap under one-line names, the offer banner like the
-// website's, and the app version under Delete account.
+// website's, only the logo and the text on the policy pages, and the app
+// version under Delete account.
 //
 // They are copies of the "Customer app" rules in website/app/globals.css. A
 // website that has them defines --safe-top, and then these switch themselves
@@ -46,6 +47,12 @@ html.hb-app .placed-toast.order-notice-toast { top: 92px !important; }
   }
 }
 @media (max-width: 345px) { html.hb-app .op-code-hint { display: none; } }
+@media (max-width: 900px) {
+  body:has(.legal-page) .catbar, body:has(.legal-page) .mobile-nav,
+  body:has(.legal-page) .whatsapp-chat { display: none !important; }
+  body:has(.legal-page) .location-btn { visibility: hidden !important; }
+  html body:has(.legal-page) { padding-bottom: var(--safe-bottom, 0px) !important; }
+}
 .acct-m::after { content: "Version __VERSION__"; display: block; margin: 16px 0 8px; text-align: center; font-size: 13px; color: var(--text-muted); }
 `;
 
