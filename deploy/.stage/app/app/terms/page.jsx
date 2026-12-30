@@ -125,7 +125,7 @@ export default function TermsPage() {
         </p>
 
         <h2>14. Contact us and Grievance Officer</h2>
-        <LegalContact />
+        <LegalContact email={BUSINESS.legalEmail} />
       </section>
     </div>
   );

@@ -3984,6 +3984,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
 .help-card .btn { margin-top: auto; }
 .help-call .btn { margin-top: 6px; }
 .help-terms { margin-top: 6px !important; font-size: 13px !important; }
+.help-email a { color: var(--green, #1b7a3a); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }
 
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CallButton from "@/components/CallButton";
+import { BUSINESS } from "@/lib/business";
 
 export const metadata = {
   title: "Help Center",
@@ -49,7 +50,7 @@ export default async function HelpPage({ searchParams }) {
     <div className="wrap help-page">
       <header className="page-title">
         <h1>{talkOnly ? "Need help?" : "Help Center"}</h1>
-        <p>{talkOnly ? "Call us and we will sort it out." : "Pick what you need, or call us."}</p>
+        <p>{talkOnly ? "Call or email us and we will sort it out." : "Pick what you need, or call or email us."}</p>
       </header>
 
       {talkOnly ? null : (
@@ -68,10 +69,13 @@ export default async function HelpPage({ searchParams }) {
 
       <section className="panel help-card help-call">
         <h2>Talk to us</h2>
-        <p>Call and we will help with an order, a payment or anything else.</p>
+        <p>Call or email us and we will help with an order, a payment or anything else.</p>
         <CallButton phone="+919003597158" label="+91 90035 97158" title="Call Hosur Basket" className="btn primary">
           Call +91 90035 97158
         </CallButton>
+        <p className="help-email">
+          Email: <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+        </p>
         <p className="help-terms">
           <Link href="/terms">Terms &amp; Conditions</Link>
         </p>
