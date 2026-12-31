@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { categoryImage, img, imgNoBackground } from "@/lib/format";
-import { getBanners, getHome, getPosts } from "@/lib/api";
+import { getBanners, getHome, getPosts, getProducts } from "@/lib/api";
 import ProductCard from "@/components/ProductCard";
 import Carousel from "@/components/Carousel";
 import LazySection from "@/components/LazySection";
 import BlogCard from "@/components/BlogCard";
 import BlogCarousel from "@/components/BlogCarousel";
-import BannerCarousel from "@/components/BannerCarousel";
 import CategoryIcon from "@/components/CategoryIcon";
 import HomeSidebar from "@/components/HomeSidebar";
 import HeroCarousel from "@/components/HeroCarousel";
@@ -46,11 +45,11 @@ const inStockFirst = (products) =>
 // Server-rendered, so the whole shelf is in the HTML a crawler receives — no
 // spinner, no client fetch waterfall.
 export default async function HomePage() {
-  const [home, bannerData, heroBannerData, postData] = await Promise.all([
+  const [home, heroBannerData, postData, dealData] = await Promise.all([
     getHome(),
-    getBanners("home_strip"),
     getBanners("home_hero"),
     getPosts({ limit: 3 }),
+    getProducts({ sort: "discount", limit: 24 }),
   ]);
   const latestPosts = postData?.items || [];
 
@@ -66,7 +65,6 @@ export default async function HomePage() {
   }
 
   const { offers = [], featured = [], rails = [], offerRails = [], store, categories = [], flashDeal = null } = home;
-  const banners = bannerData?.banners || [];
   // The admin's own empty-state hint is the spec here: "falls back to its
   // built-in hero until you add one" — so a hero banner is optional, and
   // HeroArt below is that fallback, not a placeholder to delete. Every
@@ -88,6 +86,10 @@ export default async function HomePage() {
   // place in the row that sells hardest.
   const bestSellers = featured.filter((product) => product.inStock !== false).slice(0, 10);
   const trending = inStockFirst(featured.slice(10));
+  // The biggest discounts you can buy right now (same row as on product pages),
+  // without repeating the combos shown just above it.
+  const comboIds = new Set(offerRails.filter((rail) => rail.kind === "combo").flatMap((rail) => rail.products.map((product) => product.id)));
+  const bestDeals = (dealData?.items || []).filter((product) => product.inStock !== false && !comboIds.has(product.id)).slice(0, 12);
 
   const promoSlider = offers.length ? (
             <PromoRow count={Math.min(offers.length, 6)}>
@@ -137,6 +139,27 @@ export default async function HomePage() {
     </section>
   );
 
+  // Fancy and General Store sit straight under Discounts, in this order, whatever
+  // the admin names them. Other departments named "Top Pick ..." sit together
+  // under the deals; the rest keep their place further down.
+  const AFTER_DISCOUNTS = ["fancy-personal-care", "general-store"];
+  const shownRails = rails.filter((rail) => rail.products.length >= MIN_ROW_ITEMS);
+  const afterDiscountRails = AFTER_DISCOUNTS.map((slug) => shownRails.find((rail) => rail.category.slug === slug)).filter(Boolean);
+  const remainingRails = shownRails.filter((rail) => !afterDiscountRails.includes(rail));
+  const isTopPick = (rail) => /^top picks?\b/i.test(rail.category.name.trim());
+  const topPickRails = remainingRails.filter(isTopPick);
+  const otherRails = remainingRails.filter((rail) => !isTopPick(rail));
+  const departmentRow = (rail) => (
+    <section key={rail.category.id} className="section">
+      <SectionHead title={rail.category.name} href={`/c/${rail.category.slug}`} linkLabel="View All" />
+      <Carousel label={rail.category.name}>
+        {inStockFirst(rail.products).map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </Carousel>
+    </section>
+  );
+
   return (
     <div className="wrap">
       <div className="home-layout">
@@ -149,7 +172,9 @@ export default async function HomePage() {
           {/* Customer app only (html.hb-app): the offers slider replaces the
               hero banner at the top. Hidden on the website. */}
           <div className="promo-app-top">{promoSlider}</div>
-          <HeroCarousel banners={heroBanners} categories={categories} storeName={store?.name} fallbackArt={<HeroArt />} />
+          <HeroCarousel banners={heroBanners} categories={categories} fallbackArt={<HeroArt />} />
+
+          <TrustStrip prepTimeMinutes={store?.prepTimeMinutes} />
 
           {/* Departments as tiles — the one grid a returning shopper scans
               before typing a search. */}
@@ -193,7 +218,20 @@ export default async function HomePage() {
           {/* Combo Offers come first, straight under the categories. */}
           {offerRails.filter((rail) => rail.kind === "combo").map(offerRow)}
 
-          {/* Website: the offers slider sits here, under the categories.
+          {bestDeals.length ? (
+            <section className="section" id="best-deals">
+              <SectionHead title="Best deals today" href="/c?sort=discount" linkLabel="View All" />
+              <Carousel label="Best deals today">
+                {bestDeals.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </Carousel>
+            </section>
+          ) : null}
+
+          {topPickRails.map(departmentRow)}
+
+          {/* Website: the offers slider sits here, under the top picks.
               The customer app shows it at the top instead (see above). */}
           <div className="promo-site">{promoSlider}</div>
 
@@ -214,10 +252,7 @@ export default async function HomePage() {
               each kind in its own row. A kind with no products has no row. */}
           {offerRails.filter((rail) => rail.kind !== "combo").map(offerRow)}
 
-          {/* Merchandising strip. Its contents are banners created in the
-              admin, so the shop changes what is promoted here without a
-              deploy. */}
-          <BannerCarousel banners={banners} categories={categories} />
+          {afterDiscountRails.map(departmentRow)}
 
           {flashDeal ? <FlashDeal deal={flashDeal} /> : null}
 
@@ -232,26 +267,10 @@ export default async function HomePage() {
             </section>
           ) : null}
 
-          {rails
-            .filter((rail) => rail.products.length >= MIN_ROW_ITEMS)
-            .map((rail, railIndex) => {
-              const row = (
-              <section key={rail.category.id} className="section">
-                <SectionHead
-                  title={rail.category.name}
-                  href={`/c/${rail.category.slug}`}
-                  linkLabel="View All"
-                />
-                <Carousel label={rail.category.name}>
-                  {inStockFirst(rail.products).map((product) => (
-                    <ProductCard key={product.id} product={product} />
-                  ))}
-                </Carousel>
-              </section>
-              );
-              // The first two department rows are near the top; the rest build only as you scroll to them.
-              return railIndex < 2 ? row : <LazySection key={rail.category.id}>{row}</LazySection>;
-            })}
+          {/* The other departments build only as you scroll to them. */}
+          {otherRails.map((rail) => (
+            <LazySection key={rail.category.id}>{departmentRow(rail)}</LazySection>
+          ))}
 
           {latestPosts.length ? (
             <section className="section">
@@ -271,8 +290,6 @@ export default async function HomePage() {
               </BlogCarousel>
             </section>
           ) : null}
-
-          <TrustStrip prepTimeMinutes={store?.prepTimeMinutes} />
 
           <AppDownload />
         </div>
