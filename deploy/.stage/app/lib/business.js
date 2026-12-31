@@ -15,7 +15,7 @@ export const BUSINESS = {
   legalEmail: "legal@hosurbasket.com", // Terms & Conditions
   // Grievance Officer (IT Rules 2021, Consumer Protection (E-Commerce) Rules 2020).
   grievanceOfficer: process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || "",
-  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "grievance@hosurbasket.com",
+  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "info@hosurbasket.com",
   jurisdiction: "Hosur, Tamil Nadu",
 };
 
