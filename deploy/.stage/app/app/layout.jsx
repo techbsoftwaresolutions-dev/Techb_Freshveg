@@ -94,8 +94,12 @@ export default async function RootLayout({ children }) {
   const categories = data?.categories || [];
 
   return (
-    <html lang="en-IN" className={poppins.variable}>
+    <html lang="en-IN" className={poppins.variable} suppressHydrationWarning>
       <body>
+        {/* Inside the customer app (its web view adds "HosurBasketApp/" to the
+            user agent) the page gets html.hb-app before it paints, so the
+            app-only design in globals.css applies there and nowhere else. */}
+        <script dangerouslySetInnerHTML={{ __html: "if(/HosurBasketApp\\//.test(navigator.userAgent))document.documentElement.classList.add('hb-app')" }} />
         <Analytics />
         {[ORGANIZATION, WEBSITE, LOCAL_BUSINESS].map((data) => (
           <script key={data["@type"]} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />

@@ -62,6 +62,34 @@ const IconReturn = (props) => (
     <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
   </svg>
 );
+const lineIcon = (paths) =>
+  function Icon(props) {
+    return (
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+        {paths}
+      </svg>
+    );
+  };
+const IconShield = lineIcon(
+  <>
+    <path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6l-7-2.5Z" />
+    <path d="m9 12 2 2 4-4" />
+  </>
+);
+const IconRefund = lineIcon(
+  <>
+    <path d="M4 12a8 8 0 1 0 2.3-5.6" />
+    <path d="M4 4v4h4" />
+    <path d="M12 8v8M14.5 10h-3.3a1.6 1.6 0 0 0 0 3.2h1.6a1.6 1.6 0 0 1 0 3.2H9.5" />
+  </>
+);
+const IconTrash = lineIcon(
+  <>
+    <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5" />
+    <path d="M10 11v5M14 11v5" />
+  </>
+);
+
 const IconLogout = (props) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
     <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
@@ -209,8 +237,11 @@ export default function AccountMobile({ user, initials, store, pincode, recentOr
       <section className="ah-card">
         <h2 className="ah-card-title">Help and legal</h2>
         <Row href="/help" icon={IconHeadset} title="Help Center" />
+        <Row href="/privacy" icon={IconShield} title="Privacy Policy" />
         <Row href="/terms" icon={IconFile} title="Terms & Conditions" />
+        <Row href="/refund-policy" icon={IconRefund} title="Cancellation & Refund Policy" />
         <Row icon={IconLogout} title="Log out" onClick={onSignOut} tone="danger" />
+        <Row href="/delete-account" icon={IconTrash} title="Delete account" note="Permanently delete your account and data" tone="danger" />
       </section>
     </div>
   );

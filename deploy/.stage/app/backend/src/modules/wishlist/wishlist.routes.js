@@ -7,6 +7,7 @@ const Wishlist = require("./wishlist.model");
 const Product = require("../catalog/product.model");
 const Variant = require("../catalog/variant.model");
 const inventoryService = require("../inventory/inventory.service");
+const { cardData, withCardDetails, resolveStore } = require("../catalog/cardDetails.service");
 
 const router = express.Router();
 router.use(requireAuth);
@@ -23,11 +24,17 @@ router.get(
 
     const [products, variants] = await Promise.all([
       Product.find({ _id: { $in: wishlist.items.map((i) => i.product) } })
-        .select("name slug media priceFrom priceTo mrpFrom inStock unit defaultVariant variantCount status"),
+        .select("name slug media priceFrom priceTo mrpFrom inStock soldOut unit defaultVariant variantCount status"),
       Variant.find({ _id: { $in: wishlist.items.map((i) => i.variant).filter(Boolean) } }),
     ]);
 
     const productById = new Map(products.map((p) => [p.id, p]));
+    // The same pack, price and size every other product card shows.
+    const store = await resolveStore(req);
+    const cards = await withCardDetails(products.map((p) => p.toJSON()), store);
+    const { stock } = await cardData(store);
+    const canBuy = (v) => v.status === "active" && (!stock || (stock.get(v.id)?.available ?? 0) >= 1);
+    const cardById = new Map(cards.map((c) => [String(c.id), c]));
     const variantById = new Map(variants.map((v) => [v.id, v]));
 
     const items = wishlist.items
@@ -36,16 +43,19 @@ router.get(
         if (!product || product.status !== "active") return null;
         const variant = item.variant ? variantById.get(String(item.variant)) : null;
         const price = variant?.sellingPrice ?? product.priceFrom;
+        const card = cardById.get(product.id);
+        // The saved pack while it can be bought; otherwise the card's pack.
+        const showSaved = variant && (canBuy(variant) || !card.inStock);
 
         return {
           id: item.id,
           product: {
             id: product.id, name: product.name, slug: product.slug,
-            media: product.media, unit: product.unit, inStock: product.inStock,
-            defaultVariant: product.defaultVariant, variantCount: product.variantCount,
-            priceFrom: product.priceFrom, mrpFrom: product.mrpFrom,
+            media: product.media, unit: product.unit, inStock: card.inStock,
+            defaultVariant: card.defaultVariant, variantCount: product.variantCount,
+            priceFrom: card.priceFrom, mrpFrom: card.mrpFrom, packLabel: card.packLabel,
           },
-          variant: variant
+          variant: showSaved
             ? { id: variant.id, name: variant.name, sellingPrice: variant.sellingPrice, mrp: variant.mrp }
             : null,
           addedAt: item.addedAt,
@@ -53,7 +63,7 @@ router.get(
           // The two reasons to have saved it in the first place.
           priceDropped: item.priceWhenAdded > 0 && price < item.priceWhenAdded,
           priceDrop: Math.max(0, item.priceWhenAdded - price),
-          backInStock: product.inStock,
+          backInStock: card.inStock,
         };
       })
       .filter(Boolean);
@@ -119,7 +129,12 @@ router.post(
     const item = wishlist.items.find((i) => String(i.product) === String(req.params.productId));
     if (!item) throw ApiError.notFound("That item is not in your list");
 
-    const variantId = item.variant || (await Product.findById(item.product))?.defaultVariant;
+    let variantId = item.variant;
+    if (!variantId) {
+      const product = await Product.findById(item.product);
+      const [card] = product ? await withCardDetails([product.toJSON()], await resolveStore(req)) : [];
+      variantId = card?.defaultVariant;
+    }
     if (!variantId) throw ApiError.badRequest("This product has nothing to add");
 
     const cartService = require("../cart/cart.service");

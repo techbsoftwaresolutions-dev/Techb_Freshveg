@@ -5,6 +5,7 @@ const ApiError = require("../../core/ApiError");
 const { uniqueSlug, slugify } = require("../../core/slugify");
 const { nextSequence } = require("../../core/sequence");
 const { resolveCategorySchema, validateAgainstSchema } = require("./schema.service");
+const { applyComboRule } = require("./comboCategory");
 
 // Products are written *through* their category's resolved schema. Nothing here
 // knows what a vegetable or a hair clip is — it asks the category what fields
@@ -102,6 +103,7 @@ async function createProduct(payload, actor = null) {
   });
 
   applyCategoryDefaults(product, schema.defaults, payload);
+  await applyComboRule(product);
   await product.save();
 
   // A product with no variants cannot be sold, so one is always created —
@@ -144,14 +146,15 @@ async function updateProduct(id, payload, actor = null) {
   // Re-resolve inherited fields too: moving a product to another category has
   // to pick up that category's tax rate and unit unless the caller overrode them.
   applyCategoryDefaults(product, schema.defaults, payload);
+  const pathChanged = await applyComboRule(product);
   await product.save();
 
   if (payload.variants) {
     await replaceVariants(product, payload.variants, schema);
-  } else if (payload.categoryPath) {
+  } else if (payload.categoryPath || pathChanged) {
     await Variant.updateMany(
       { product: product._id },
-      { category: product.category, categoryPath: payload.categoryPath }
+      { category: product.category, categoryPath: product.categoryPath }
     );
   }
 

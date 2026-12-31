@@ -75,7 +75,10 @@ export function productShare(product, variants = [], categoryName = "") {
   const brand = product.brand?.name;
   const own = (product.shortDescription || "").trim();
   const packs = [...new Set(variants.map((v) => v.name).filter(Boolean))].slice(0, 4);
-  const lowest = variants.length ? Math.min(...variants.map((v) => v.sellingPrice)) : 0;
+  // "From ₹x" is the cheapest pack that can be bought now, not a sold-out one.
+  const buyable = variants.filter((v) => (v.availability?.available ?? 0) >= 1);
+  const priced = buyable.length ? buyable : variants;
+  const lowest = priced.length ? Math.min(...priced.map((v) => v.sellingPrice)) : 0;
 
   const built =
     `Buy ${name}${brand ? ` by ${brand}` : ""} online in Hosur.` +

@@ -3,6 +3,7 @@ const Product = require("./product.model");
 const Variant = require("./variant.model");
 const ApiError = require("../../core/ApiError");
 const { uniqueSlug } = require("../../core/slugify");
+const { comboCategory } = require("./comboCategory");
 
 // Moving a category has to drag its whole subtree with it: every descendant's
 // ancestors / path / level is derived from its parent's. This walks down from
@@ -41,6 +42,15 @@ async function syncProductPaths(categoryId) {
   const path = [...category.ancestors, category._id];
   const result = await Product.updateMany({ category: categoryId }, { categoryPath: path });
   await Variant.updateMany({ category: categoryId }, { categoryPath: path });
+  // Combo offers stay listed under Combo Offers as well (see comboCategory).
+  const combo = await comboCategory();
+  if (combo && !path.map(String).includes(String(combo._id))) {
+    const ids = await Product.find({ category: categoryId, "offer.kind": "combo" }).distinct("_id");
+    if (ids.length) {
+      await Product.updateMany({ _id: { $in: ids } }, { $addToSet: { categoryPath: combo._id } });
+      await Variant.updateMany({ product: { $in: ids } }, { $addToSet: { categoryPath: combo._id } });
+    }
+  }
   return result.modifiedCount;
 }
 

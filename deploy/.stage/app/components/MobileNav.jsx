@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useCart } from "./Providers";
 
 // The phone's primary navigation, fixed to the bottom of the screen where a
@@ -16,13 +17,32 @@ const ITEMS = [
   { href: "/account", label: "Account", icon: IconUser, match: (p) => p === "/account" || p === "/login" },
 ];
 
+// Inside the customer app the Categories tab opens the category list page and
+// Account is called Profile. The website keeps the items above.
+const APP_ITEMS = ITEMS.map((item) => {
+  if (item.label === "Categories")
+    return { ...item, href: "/categories", match: (p) => p === "/categories" || p === "/c" || p.startsWith("/c/") };
+  if (item.label === "Account")
+    return { ...item, label: "Profile", match: (p) => p.startsWith("/account") || p === "/login" };
+  return item;
+});
+
 export default function MobileNav() {
   const pathname = usePathname() || "/";
   const cart = useCart();
+  // Known only in the browser, so the server render uses the website's items.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(document.documentElement.classList.contains("hb-app")), []);
+
+  const items = inApp ? APP_ITEMS : ITEMS;
+  const active = items.findIndex((item) => item.match(pathname));
 
   return (
     <nav className="mobile-nav" aria-label="Main">
-      {ITEMS.map(({ href, label, icon: Icon, match, badge }) => {
+      {/* Customer app only: the soft green highlight (with its bar on the top
+          edge) that slides to the open tab. */}
+      {inApp ? <span className="mobile-nav-glider" style={{ "--i": active }} hidden={active < 0} aria-hidden="true" /> : null}
+      {items.map(({ href, label, icon: Icon, match, badge }) => {
         const here = match(pathname);
         return (
           <Link
@@ -38,7 +58,7 @@ export default function MobileNav() {
               {/* The cart belongs to a device-scoped session the server
                   render cannot see, so the count legitimately differs. */}
               {badge && cart.lineCount > 0 ? (
-                <span className="mobile-nav-badge" suppressHydrationWarning>
+                <span key={cart.lineCount} className="mobile-nav-badge" suppressHydrationWarning>
                   {cart.lineCount}
                 </span>
               ) : null}

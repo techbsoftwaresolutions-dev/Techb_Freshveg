@@ -9876,3 +9876,320 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
 /* Amazon Associates card on the product page */
 .amz-card { display: block; margin-top: 20px; }
 .amz-card img { display: block; width: 100%; height: auto; }
+
+/* ------------------------------------------------ legal pages: lists, delete account */
+.legal-page ul { margin: 0 0 6px; padding-left: 20px; color: var(--text-muted); font-size: 14px; line-height: 1.6; }
+.legal-page li { margin: 0 0 6px; }
+.legal-page p + p { margin-top: 10px; }
+.legal-page a { color: var(--brand); text-decoration: underline; }
+.legal-page a.btn { text-decoration: none; color: var(--on-brand); }
+@media (min-width: 721px) { .legal-page ul { font-size: 15px; line-height: 1.7; } }
+
+.delete-account-page .legal-page { margin-bottom: 16px; }
+.delete-account-action { padding: 22px 24px 24px; }
+.delete-account-action h2 { font-size: 17px; font-weight: 600; margin: 0 0 12px; color: var(--text); }
+.delete-account-action .notice { margin-bottom: 12px; }
+.delete-account-action .muted-line { margin: 12px 0 0; }
+.delete-account-action .field select,
+.delete-account-action .field input { width: 100%; }
+.delete-account-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.btn.delete-account-btn { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.delete-account-btn:hover:not(:disabled) { background: #991b1b; border-color: #991b1b; color: #fff; }
+@media (max-width: 720px) { .delete-account-action { padding: 18px 16px 20px; } }
+
+/* =====================================================================
+   Customer app only (the Android/iOS app sets html.hb-app, see layout.jsx):
+   green hero card, 4 x 2 category tiles, bolder section titles, small "+"
+   add button on homepage cards, and the Categories list page.
+   The website itself (phone and desktop) is not affected.
+   ===================================================================== */
+.top-cat-all { display: none !important; }
+
+@media (max-width: 720px) {
+  /* ---------- bottom bar ---------- */
+  .hb-app .mobile-nav { box-shadow: 0 -6px 20px rgba(10, 30, 20, 0.07) !important; }
+  .hb-app .mobile-nav-item { font-size: 11px !important; }
+  .hb-app .mobile-nav-item.current { color: var(--brand) !important; font-weight: 700 !important; }
+
+  /* ---------- hero: deep green card, white words, photo on the right ---------- */
+  .hb-app .home-main .market-carousel { margin: 14px 0 8px !important; border: 0 !important; border-radius: 18px !important; background: #1b6d34 !important; box-shadow: 0 12px 24px -16px rgba(15, 74, 35, 0.7); }
+  .hb-app .home-main .market-slide {
+    display: block !important; position: relative; height: 172px !important; min-height: 0 !important;
+    background: linear-gradient(110deg, #0f5a27 0%, #1b7a3a 48%, #2a8f45 100%) !important; color: #fff !important;
+  }
+  .hb-app .home-main .market-slide[hidden] { display: none !important; }
+  .hb-app .home-main .market-copy { position: relative; z-index: 2; width: 58%; padding: 18px 0 16px 18px !important; animation: none; }
+  .hb-app .home-main .market-title { font-size: 21px !important; line-height: 1.15 !important; font-weight: 800 !important; letter-spacing: -0.4px !important; color: #fff !important; }
+  .hb-app .home-main .market-title > span { color: #ffd54a !important; font-size: 15px !important; font-weight: 800; margin-top: 6px !important; }
+  .hb-app .home-main .market-copy p,
+  .hb-app .home-main .market-signoff { display: none !important; }
+  .hb-app .home-main .market-actions { margin-top: 14px; }
+  .hb-app .home-main .market-shop {
+    padding: 7px 14px !important; gap: 6px !important; border-radius: 999px !important;
+    background: #fff !important; color: #0f4a23 !important; font-size: 12.5px !important; font-weight: 700 !important;
+  }
+  .hb-app .home-main .market-shop > span { font-size: 14px !important; }
+  .hb-app .home-main .market-visual { position: absolute !important; inset: 0 0 0 38% !important; padding: 0 !important; display: block !important; }
+  .hb-app .home-main .market-photo { position: absolute !important; inset: 0 !important; min-height: 0 !important; border-radius: 0 !important; transform: none !important; background: transparent !important; }
+  .hb-app .home-main .market-photo > img {
+    object-fit: cover; animation: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.65) 25%, #000 50%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.65) 25%, #000 50%);
+  }
+  .hb-app .home-main .market-orbit,
+  .hb-app .home-main .market-seal,
+  .hb-app .home-main .market-caption,
+  .hb-app .home-main .market-edge-arrow { display: none !important; }
+
+  /* ---------- Shop by Category: two rows of 4 tinted tiles, "All Categories" last ---------- */
+  .hb-app .home-main .home-categories > .section-head { display: none !important; }
+  .hb-app .home-main .top-cats {
+    display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-auto-flow: row !important; grid-auto-rows: 1fr !important; align-items: stretch !important;
+    gap: 10px !important; overflow: visible !important; margin: 0 !important; padding: 0 !important;
+    scroll-snap-type: none !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat {
+    width: auto !important; min-width: 0 !important; flex: none !important; height: 100%;
+    display: flex !important; flex-direction: column !important; align-items: center !important;
+    justify-content: flex-start !important; gap: 6px !important; padding: 8px 5px 10px !important;
+    border-radius: 16px !important; background: #eaf6ec; box-shadow: inset 0 0 0 1px rgba(27, 122, 58, 0.07);
+  }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 2) { background: #fff4df; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 3) { background: #f1ebfb; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 4) { background: #e6f1fb; }
+  .hb-app .home-main .top-cat-icon {
+    width: 100% !important; height: auto !important; aspect-ratio: 1.15 / 1 !important;
+    border: 0 !important; border-radius: 10px !important; background: transparent !important; box-shadow: none !important; margin: 0 !important;
+  }
+  .hb-app .home-main .top-cat-icon img,
+  .hb-app .home-main .top-cat-photo { padding: 0 !important; border-radius: 10px !important; object-fit: contain !important; mix-blend-mode: multiply; }
+  .hb-app .home-main .top-cat-name {
+    flex: 1; display: flex !important; align-items: center; justify-content: center;
+    width: 100% !important; margin: 0 !important; white-space: normal !important; text-align: center !important;
+    font-size: 11.5px !important; font-weight: 600 !important; line-height: 1.2 !important; color: #1d2a21;
+  }
+  .hb-app .home-main .top-cats > .top-cat-all { display: flex !important; background: #e3f3e7 !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon { display: grid !important; place-items: center; color: var(--brand); }
+  .hb-app .home-main .top-cat-all .top-cat-icon svg { width: 34px !important; height: 34px !important; }
+
+  /* ---------- section titles ---------- */
+  .hb-app .home-main .section-head h2 { font-size: 17px !important; font-weight: 800 !important; color: #13221a; letter-spacing: -0.3px; }
+  .hb-app .home-main .section-link { font-size: 12.5px !important; font-weight: 700 !important; color: var(--brand) !important; }
+
+  /* ---------- homepage cards: "Add to Cart" is a small "+" beside the price ---------- */
+  .hb-app .home-main .card .card-foot:has(> .add-btn:not(.add-oos)) {
+    flex-direction: row !important; align-items: center !important; justify-content: space-between !important; flex-wrap: nowrap !important;
+  }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) {
+    flex: 0 0 26px !important; width: 26px !important; min-width: 0 !important; height: 26px !important;
+    padding: 0 !important; gap: 0 !important; border-radius: 8px !important; font-size: 0 !important;
+    display: grid !important; place-items: center !important;
+  }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) .add-full,
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos) .add-short { display: none !important; }
+  .hb-app .home-main .card .card-foot > .add-btn:not(.add-oos)::before {
+    content: "+" !important; width: auto !important; height: auto !important; background: none !important;
+    font-size: 18px !important; font-weight: 600; line-height: 1 !important; margin-top: -1px; color: #fff;
+  }
+
+  /* ---------- Categories tab ---------- */
+  .hb-app body:has(.cat-list-page) .header,
+  .hb-app body:has(.cat-list-page) .catbar { display: none !important; }
+  .hb-app .cat-list-page { padding: 8px 16px 24px !important; }
+}
+
+/* The Categories list page itself (reached from the app's Categories tab). */
+.cat-list-page { padding: 24px 0 48px; }
+.cat-list-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; margin: 4px 0 14px; }
+.cat-list-head h1 { margin: 0; text-align: center; font-size: 20px; font-weight: 800; color: #13221a; }
+.cat-list-icon-btn { display: grid; place-items: center; width: 40px; height: 40px; color: #13221a; border-radius: 50%; }
+.cat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cat-list-card {
+  display: flex; align-items: center; gap: 16px; height: 88px; padding: 8px 16px 8px 8px;
+  border-radius: 18px; overflow: hidden; color: #13221a;
+  background: linear-gradient(90deg, #eef4ef, #f4f7f4); box-shadow: inset 0 0 0 1px rgba(15, 74, 35, 0.05);
+}
+.cat-list li:nth-child(4n + 2) .cat-list-card { background: linear-gradient(90deg, #fbf3e3, #f8f6f0); }
+.cat-list li:nth-child(4n + 3) .cat-list-card { background: linear-gradient(90deg, #f2edf9, #f6f4f9); }
+.cat-list li:nth-child(4n + 4) .cat-list-card { background: linear-gradient(90deg, #e8f1f9, #f3f6f9); }
+.cat-list-card:active { transform: scale(0.99); }
+.cat-list-photo { flex: 0 0 96px; width: 96px; height: 72px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; color: var(--brand); }
+.cat-list-photo img { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: cover; border-radius: 14px; }
+.cat-list-photo svg { width: 40px; height: 40px; }
+.cat-list-name { flex: 1; min-width: 0; font-size: 16.5px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.25; }
+.cat-list-chevron { flex: 0 0 auto; color: #2b3a30; }
+
+/* Customer app only: no free-delivery messages anywhere. The green strip at
+   the top ("Free delivery on orders above ₹49" + coupon) and the free
+   delivery progress cards in the cart and category pages are hidden. */
+.hb-app .utility,
+.hb-app .fd,
+.hb-app .fd-reopen,
+.hb-app .cat-delivery,
+.hb-app .co-delivery-rule { display: none !important; }
+
+/* Homepage offers slider: under the categories on the website; at the top
+   (in place of the hero banner) in the customer app. */
+.promo-app-top { display: none; }
+.hb-app .promo-app-top { display: block; }
+.hb-app .promo-app-top .promo-row { margin-top: 14px !important; }
+.hb-app .promo-site,
+.hb-app .home-main .market-carousel { display: none !important; }
+
+/* Customer app only: no "Fresh Produce / Fast Delivery / Secure Payments /
+   Easy Returns" strip (homepage and category pages). */
+.hb-app .section:has(> .assurance),
+.hb-app .assurance { display: none !important; }
+
+/* Customer app "Shop by Category" tiles, like the design: no border, the
+   photo fills the top of the tile, the name sits under it on the tile's
+   soft colour. */
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats { gap: 10px 9px !important; margin-top: 6px !important; }
+  .hb-app .home-main .top-cats > .top-cat {
+    padding: 0 0 8px !important; gap: 0 !important; overflow: hidden;
+    border: 0 !important; box-shadow: none !important; border-radius: 16px !important;
+  }
+  .hb-app .home-main .top-cat-icon {
+    aspect-ratio: 1 / 1 !important; width: 100% !important; border-radius: 0 !important; overflow: hidden;
+  }
+  .hb-app .home-main .top-cat-icon img,
+  .hb-app .home-main .top-cat-photo {
+    width: 100% !important; height: 100% !important; object-fit: cover !important;
+    border-radius: 0 !important; padding: 0 !important; mix-blend-mode: normal !important;
+  }
+  .hb-app .home-main .top-cat-name {
+    padding: 6px 3px 0 !important; font-size: 11.5px !important; font-weight: 700 !important;
+    line-height: 1.2 !important; color: #1b261f !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat-all { background: #e6f4ea !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon { color: #1f8a3b !important; }
+  .hb-app .home-main .top-cat-all .top-cat-icon svg { width: 38% !important; height: 38% !important; }
+}
+
+/* Customer app category tiles: the coloured rounded square is only behind
+   the picture; the name sits under it on the page, with no background. */
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats > .top-cat,
+  .hb-app .home-main .top-cats > .top-cat:nth-child(n),
+  .hb-app .home-main .top-cats > .top-cat-all {
+    background: transparent !important; padding: 0 !important; overflow: visible; gap: 0 !important;
+  }
+  .hb-app .home-main .top-cat-icon {
+    border-radius: 16px !important; overflow: hidden; background: #eaf6ec !important;
+  }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 2) .top-cat-icon { background: #fff4df !important; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 3) .top-cat-icon { background: #f1ebfb !important; }
+  .hb-app .home-main .top-cats > .top-cat:nth-child(4n + 4) .top-cat-icon { background: #e6f1fb !important; }
+  .hb-app .home-main .top-cats > .top-cat-all .top-cat-icon { background: #e6f4ea !important; }
+  .hb-app .home-main .top-cat-name { align-items: flex-start !important; padding: 6px 2px 0 !important; }
+}
+
+/* Customer app category tiles: the backdrop-free photo on each tile's own
+   soft colour (green, peach, lavender, blue), like the design. */
+.top-cat-photo-app { display: none; }
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cat-icon .top-cat-photo { display: none !important; }
+  .hb-app .home-main .top-cat-icon .top-cat-photo-app {
+    display: block !important; width: 100% !important; height: 100% !important;
+    object-fit: contain !important; padding: 3px !important; border-radius: 0 !important;
+  }
+}
+
+/* Customer app category tiles: two rows only. Combo Offers is always first;
+   departments past the eighth tile are reached through "All Categories". */
+.hb-app .home-main .top-cats > .top-cat.top-cat-combo { order: -1; }
+.hb-app .home-main .top-cats > .top-cat.top-cat-extra { display: none !important; }
+@media (max-width: 720px) {
+  .hb-app .home-main .top-cats > .top-cat.top-cat-combo .top-cat-icon { background: #fdeaea !important; }
+}
+
+/* Customer app bottom bar, like the design animation: a floating rounded
+   bar. Tapping a tab sends a green ripple out from its icon, a soft green
+   highlight (with a green bar on the top edge) slides behind it, small spark
+   lines burst above, and the icon turns bold green and pops a little bigger.
+   The website keeps its plain bar. */
+.mobile-nav-glider { display: none; }
+@keyframes hb-nav-pop {
+  0% { transform: scale(0.85); }
+  55% { transform: scale(1.22); }
+  100% { transform: scale(1.1); }
+}
+@keyframes hb-nav-ripple {
+  0% { transform: scale(0.4); opacity: 0.55; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+@keyframes hb-nav-spark {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.6); }
+  35% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1.1); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-4px) scale(1.25); }
+}
+@keyframes hb-nav-badge { 0% { transform: scale(0.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (max-width: 720px) {
+  .hb-app body { padding-bottom: calc(92px + var(--safe-bottom, 0px)) !important; }
+  .hb-app .mobile-nav {
+    left: 12px !important; right: 12px !important; bottom: calc(10px + var(--safe-bottom, 0px)) !important;
+    padding-bottom: 0 !important; border: 0 !important; border-radius: 26px !important;
+    background: #fff !important; overflow: visible;
+    box-shadow: 0 10px 30px -8px rgba(15, 40, 25, 0.22), 0 2px 8px rgba(15, 40, 25, 0.06) !important;
+  }
+  .hb-app .whatsapp-chat { bottom: calc(96px + var(--safe-bottom, 0px)) !important; }
+  .hb-app .mobile-nav-item {
+    height: 64px !important; gap: 3px !important; font-size: 11px !important; font-weight: 500 !important;
+    color: #4a5550 !important; transition: color 0.25s ease; -webkit-tap-highlight-color: transparent; z-index: 1;
+  }
+  .hb-app .mobile-nav-item.current { color: #12873a !important; font-weight: 700 !important; }
+  .hb-app .mobile-nav-item::before,
+  .hb-app .mobile-nav-item.current::before { display: none !important; }
+  .hb-app .mobile-nav-item:active { transform: scale(0.92); transition: transform 0.12s ease; }
+
+  .hb-app .mobile-nav-icon { width: 30px; height: 28px; align-items: center; justify-content: center; }
+  .hb-app .mobile-nav-icon svg { width: 24px; height: 24px; transition: stroke-width 0.2s ease; }
+  .hb-app .mobile-nav-item.current .mobile-nav-icon svg {
+    stroke-width: 2.3; animation: hb-nav-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  /* ripple ring from the icon */
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+    border-radius: 50%; border: 2px solid rgba(27, 154, 69, 0.45); background: rgba(27, 154, 69, 0.12);
+    pointer-events: none; animation: hb-nav-ripple 0.6s ease-out both;
+  }
+  /* spark lines above the icon */
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before {
+    content: ""; position: absolute; left: 50%; top: -15px; width: 46px; height: 12px; pointer-events: none;
+    background:
+      linear-gradient(55deg, transparent 42%, #1b9a45 42% 58%, transparent 58%) left bottom / 12px 10px no-repeat,
+      linear-gradient(90deg, transparent 38%, #1b9a45 38% 62%, transparent 62%) center top / 4px 9px no-repeat,
+      linear-gradient(-55deg, transparent 42%, #1b9a45 42% 58%, transparent 58%) right bottom / 12px 10px no-repeat;
+    animation: hb-nav-spark 0.7s ease-out 0.1s both;
+  }
+
+  /* the soft green highlight behind the open tab, sliding between tabs */
+  .hb-app .mobile-nav-glider {
+    display: block; position: absolute; z-index: 0; top: 5px; height: 54px;
+    width: calc(100% / 5 - 8px); border-radius: 20px;
+    background: radial-gradient(120% 100% at 50% 35%, #d9f3e1 0%, #e9f8ee 70%, rgba(233, 248, 238, 0.6) 100%);
+    left: calc((100% / 5) * var(--i, 0) + 4px);
+    transition: left 0.45s cubic-bezier(0.34, 1.35, 0.64, 1);
+  }
+  .hb-app .mobile-nav-glider::before {
+    content: ""; position: absolute; top: -5px; left: 50%; width: 30px; height: 4px; margin-left: -15px;
+    border-radius: 0 0 4px 4px; background: #12873a;
+  }
+  .hb-app .mobile-nav-glider[hidden] { display: none; }
+
+  .hb-app .mobile-nav-badge {
+    background: #e53935 !important; top: -6px !important; right: -9px !important; border: 2px solid #fff;
+    z-index: 2; animation: hb-nav-badge 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .hb-app .mobile-nav-item.current .mobile-nav-icon svg,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before,
+  .hb-app .mobile-nav-badge { animation: none; }
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::after,
+  .hb-app .mobile-nav-item.current .mobile-nav-icon::before { display: none; }
+  .hb-app .mobile-nav-glider { transition: none; }
+}

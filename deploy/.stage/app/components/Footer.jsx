@@ -46,6 +46,8 @@ export default function Footer({ categories = [] }) {
               <li><Link href="/contact">Contact Details</Link></li>
               <li><Link href="/terms">Terms &amp; Conditions</Link></li>
               <li><Link href="/privacy">Privacy Policy</Link></li>
+              <li><Link href="/refund-policy">Cancellation &amp; Refund Policy</Link></li>
+              <li><Link href="/delete-account">Delete Account</Link></li>
             </ul>
           </div>
 

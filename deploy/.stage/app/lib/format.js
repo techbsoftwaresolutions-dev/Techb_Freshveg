@@ -28,6 +28,16 @@ export function img(url, width = 600) {
   return url.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${width}/`);
 }
 
+// The same Cloudinary photo with its plain light background made transparent
+// (Cloudinary's make_transparent effect, which reads the background colour
+// from the corners). Strength 12 removes the soft green backdrop of the
+// category photos while keeping white items (milk, cauliflower) intact.
+// The stored image is not changed; non-Cloudinary URLs are returned as is.
+export function imgNoBackground(url, width = 300) {
+  if (typeof url !== "string" || !url.includes("res.cloudinary.com") || !url.includes("/image/upload/")) return url;
+  return url.replace("/image/upload/", `/image/upload/e_make_transparent:12,f_auto,q_auto,w_${width}/`);
+}
+
 // The tile photo set in Admin > Catalog > Categories. The bundled snacks
 // picture is only a fallback for when no photo has been uploaded.
 export function categoryImage(category) {
@@ -108,10 +118,10 @@ export function productMedia(product) {
 
 // The text for a product's merchandising tag, or "" when it has none.
 export function offerLabel(offer) {
-  if (!offer?.kind) return "";
+  // Combos carry no tag: it only repeated the product's name ("Combo 1").
+  if (!offer?.kind || offer.kind === "combo") return "";
   if (offer.title) return offer.title;
   if (offer.kind === "discount") return offer.discountPct ? `${offer.discountPct}% discount` : "Discount";
-  if (offer.kind === "combo") return "Combo offer";
   return "Special offer";
 }
 

@@ -60,6 +60,9 @@ fs.writeFileSync(
       private: true,
       scripts: { build: "next build", start: "next start" },
       dependencies: { ...api.dependencies, ...site.dependencies },
+      // get-intrinsic 1.3.1+ pulls packages whose require.mjs Next's file tracing misses,
+      // so the API cannot start on the host. Same version the backend lockfile has.
+      overrides: { "get-intrinsic": "1.3.0" },
       engines: { node: ">=20" },
     },
     null,
