@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BUSINESS } from "@/lib/business";
 
 export const metadata = {
   title: "Contact Us",
@@ -17,6 +18,11 @@ export default function ContactPage() {
         <h2>Phone &amp; WhatsApp</h2>
         <p>
           <a href="tel:+919003597158">+91 90035 97158</a>
+        </p>
+
+        <h2>Email</h2>
+        <p>
+          <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
         </p>
 
         <h2>Store address</h2>

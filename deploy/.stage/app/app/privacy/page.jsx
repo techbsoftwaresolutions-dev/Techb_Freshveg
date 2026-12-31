@@ -109,7 +109,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2>9. Contact us and Grievance Officer</h2>
-        <LegalContact />
+        <LegalContact email={BUSINESS.privacyEmail} />
       </section>
     </div>
   );

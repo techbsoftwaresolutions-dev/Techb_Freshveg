@@ -8,6 +8,7 @@
 
   /* Space for the phone's own bottom bar. The Hosur Basket phone app leaves
      this space itself, so there it is 0 (components/AppBridge.jsx). */
+  --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   --bg: #ffffff;
@@ -47,6 +48,10 @@
 
   --font: var(--font-poppins), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+/* The customer app already keeps the page clear of the status bar and the
+   gesture bar; newer phones report them to the page as well, which left a
+   second, blank strip at the top. */
+html.hb-app { --safe-top: 0px; --safe-bottom: 0px; }
 
 * { box-sizing: border-box; }
 
@@ -2871,7 +2876,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
   .wrap { padding: 0 16px; }
 
   /* ---- header */
-  .header { position: static; padding-top: env(safe-area-inset-top); }
+  .header { position: static; padding-top: var(--safe-top); }
   .utility-inner { height: 30px; padding: 0; justify-content: center; flex-wrap: nowrap; }
   /* One line of terms; the links it carried live in the tab bar here. */
   .utility-inner > :not(.utility-promo) { display: none; }
@@ -3233,7 +3238,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
 /* Installed and launched from the home screen: no browser bar above the page,
    so the utility strip also has to clear the phone's status bar. */
 @media (display-mode: standalone) {
-  .utility { padding-top: env(safe-area-inset-top); }
+  .utility { padding-top: var(--safe-top); }
   .header { padding-top: 0; }
 }
 
@@ -3979,6 +3984,7 @@ a.list-row:hover { background: var(--bg-alt); color: inherit; }
 .help-card .btn { margin-top: auto; }
 .help-call .btn { margin-top: 6px; }
 .help-terms { margin-top: 6px !important; font-size: 13px !important; }
+.help-email a { color: var(--green, #1b7a3a); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .help-grid { grid-template-columns: minmax(0, 1fr); } }
 
 
@@ -4668,7 +4674,7 @@ body:has(.cart-page) .logo-img { height: 32px; }
 .ae-head {
   display: flex; align-items: center; gap: 12px; padding: 14px 16px;
   background: #fff; border-bottom: 1px solid var(--border);
-  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  padding-top: calc(14px + var(--safe-top));
 }
 .ae-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
 .ae-back { display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--text); cursor: pointer; border-radius: 50%; margin-left: -6px; }
@@ -7573,10 +7579,10 @@ body:has(.auth-page) .crumbs { display: none !important; }
   }
   .auth-hero {
     display: block; position: relative; text-align: center; color: #fff;
-    padding: calc(22px + env(safe-area-inset-top, 0px)) 24px 42px;
+    padding: calc(22px + var(--safe-top)) 24px 42px;
   }
   .auth-back {
-    position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top, 0px));
+    position: absolute; left: 14px; top: calc(14px + var(--safe-top));
     width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(255,255,255,.18); color: #fff;
   }
@@ -8279,7 +8285,7 @@ body:has(.auth-page) .crumbs { display: none !important; }
 .placed-toast-close:hover { background: rgba(255, 255, 255, 0.28); }
 @keyframes placed-toast-in { from { opacity: 0; transform: translateX(24px); } }
 @media (max-width: 720px) {
-  .placed-toast { top: calc(12px + env(safe-area-inset-top)); right: 16px; }
+  .placed-toast { top: calc(12px + var(--safe-top)); right: 16px; }
 }
 .placed-toast.bad { background: linear-gradient(100deg, #b3261e 0%, #d43b3b 100%); }
 
@@ -8359,6 +8365,13 @@ body:has(.auth-page) .crumbs { display: none !important; }
   .card .card-meta { height: 20px !important; min-height: 20px !important; margin: 2px 0 6px !important; overflow: hidden; }
   .card .card-meta .offer-tag { font-size: 9px !important; line-height: 14px !important; padding: 1px 6px !important; height: 16px !important; }
   .card .card-foot { margin-top: auto !important; }
+}
+/* Customer app: a one-line name takes one line, so there is no blank gap
+   above the pack size. The footer still sits at the bottom of each card, so
+   prices line up across a row even when one name runs to two lines. */
+@media (max-width: 900px) {
+  .hb-app .card .card-name:not(:has(.card-name-ta)) { height: auto !important; min-height: 0 !important; }
+  .hb-app .card .card-meta { height: 18px !important; min-height: 18px !important; margin: 1px 0 2px !important; }
 }
 /* Phone product photos: one fixed shape for every card, photo kept inside it.
    (An older 104px cap on the box let a square photo spill out over the name.) */
@@ -8737,13 +8750,31 @@ span.edit-profile-photo { cursor: default; }
 }
 .op-coupon .op-copy { position: relative; z-index: 1; max-width: 56%; }
 .op-coupon .op-close, .op-coupon .op-timer { z-index: 2; }
+/* Phone and customer app: the same banner as the website, only smaller: copy
+   on the green at the left, the picture in full colour at the right. */
 @media (max-width: 560px) {
-  .op-coupon .op-body { flex-direction: column; align-items: flex-start; }
-  .op-coupon .op-copy { padding: 0; max-width: none; }
-  /* Phone: the picture behind the whole card, faded so the copy reads. */
-  .op-art { width: 100%; opacity: 0.35; }
-  .op-art img { -webkit-mask-image: none; mask-image: none; }
+  .op-wrap { padding: 12px; }
+  .op-card.op-coupon { min-height: 236px; border-radius: 20px; }
+  .op-coupon .op-body { padding: 22px 14px 22px 18px; }
+  .op-coupon .op-copy { padding: 0; gap: 8px; max-width: 54%; }
+  .op-coupon .op-tag { font-size: 10.5px; padding: 4px 10px; }
+  .op-coupon .op-copy strong { font-size: clamp(27px, 8.4vw, 36px); line-height: 1.1; }
+  .op-coupon .op-copy > span:not(.op-tag) { font-size: 13px; line-height: 1.35; }
+  .op-coupon .op-code { display: flex; width: max-content; max-width: 100%; margin: 5px 0; padding: 4px 6px 4px 9px; gap: 6px; border-radius: 10px; }
+  .op-code-icon { flex: none; width: 24px; height: 24px; border-radius: 7px; }
+  .op-code-icon svg { width: 13px; height: 13px; }
+  .op-code-hint { font-size: 10px; padding-right: 2px; }
+  .op-coupon .op-min { font-size: 11px; }
+  .op-coupon .op-close { width: 30px; height: 30px; top: 8px; right: 8px; font-size: 19px; }
+  .op-art { width: 56%; }
+  .op-art img {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 30%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 30%);
+  }
 }
+
+/* Smallest phones: the copy icon alone, so the code box stays on the green. */
+@media (max-width: 345px) { .op-code-hint { display: none; } }
 
 /* Phone: the favourite heart on product cards — a little smaller, and the
    photo starts below the heart / discount row so neither sits on the picture. */
@@ -8995,7 +9026,7 @@ span.edit-profile-photo { cursor: default; }
    below the order page's own status toast rather than on top of it. */
 .placed-toast.order-notice-toast { top: 100px; }
 @media (max-width: 720px) {
-  .placed-toast.order-notice-toast { top: calc(92px + env(safe-area-inset-top)); }
+  .placed-toast.order-notice-toast { top: calc(92px + var(--safe-top)); }
 }
 
 
@@ -9226,7 +9257,7 @@ span.edit-profile-photo { cursor: default; }
 /* ---- Login (v2): the empty-cart look — picture, green-word headline, pill button */
 .auth-page.auth-v2 {
   position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  min-height: 100dvh; padding: calc(28px + env(safe-area-inset-top, 0px)) 18px 120px; margin: 0;
+  min-height: 100dvh; padding: calc(28px + var(--safe-top)) 18px 120px; margin: 0;
   background:
     radial-gradient(120% 55% at 50% 0%, #eaf7e4 0%, rgba(234,247,228,0) 70%),
     linear-gradient(#fff, #f6fcf4) !important;
@@ -9239,7 +9270,7 @@ span.edit-profile-photo { cursor: default; }
   opacity: .5;
 }
 .auth-v2 .auth-back {
-  position: absolute; left: 16px; top: calc(16px + env(safe-area-inset-top, 0px));
+  position: absolute; left: 16px; top: calc(16px + var(--safe-top));
   width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
   background: #fff; color: #0f4a22; border: 1px solid #e3f1df; box-shadow: 0 4px 12px rgba(30,110,50,.1);
 }
@@ -9265,7 +9296,7 @@ span.edit-profile-photo { cursor: default; }
 .auth-v2 .auth-terms { margin-top: 16px; font-size: 12px; }
 .auth-v2 .auth-resend { margin-top: 18px; }
 @media (max-width: 720px) {
-  .auth-page.auth-v2 { min-height: 100dvh; padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
+  .auth-page.auth-v2 { min-height: 100dvh; padding-top: calc(56px + var(--safe-top)); }
   .auth-v2 .empty-hero-title { font-size: 30px; }
 }
 
@@ -9480,7 +9511,7 @@ body:has(.auth-v4) .install-bar { display: none !important; }
 /* tablets and phones: the design's own portrait layout, full width */
 @media (max-width: 760px) {
   .auth-page.auth-v4 { padding: 0 !important; }
-  .auth-v4 .lg-frame { width: 100%; min-height: 100dvh; border-radius: 0; box-shadow: none; padding: calc(18px + env(safe-area-inset-top, 0px)) 14px 0; }
+  .auth-v4 .lg-frame { width: 100%; min-height: 100dvh; border-radius: 0; box-shadow: none; padding: calc(18px + var(--safe-top)) 14px 0; }
   .auth-v4 .lg-hero { width: 100%; margin: 0; }
   .auth-v4 .lg-basket { top: 150px; right: -60px; width: 240px; opacity: .45; }
   .auth-v4 .lg-logo { width: 80px; height: 80px; border-radius: 22px; }
@@ -10192,4 +10223,28 @@ body:has(.auth-v4) main { padding-bottom: 0 !important; margin-bottom: 0 !import
   .hb-app .mobile-nav-item.current .mobile-nav-icon::after,
   .hb-app .mobile-nav-item.current .mobile-nav-icon::before { display: none; }
   .hb-app .mobile-nav-glider { transition: none; }
+}
+
+/* Customer app combo cards: the picture shows a dozen items, so it gets nearly
+   the full card width in a taller box. The top space keeps the "% OFF" badge
+   and the heart clear of it. */
+@media (max-width: 900px) {
+  .hb-app .card.card-combo .card-media-wrap { margin: 0 -7px 4px !important; }
+  .hb-app .card.card-combo .card-media { aspect-ratio: auto !important; }
+  .hb-app .card.card-combo .card-media img {
+    height: auto !important; aspect-ratio: auto !important; padding: 35px 0 0 !important;
+  }
+}
+
+/* Customer app: the app version, under Delete account. */
+.ah-version { margin: 16px 0 8px; text-align: center; font-size: 13px; color: var(--text-muted); }
+
+/* Privacy, terms and the other policy pages are for reading (the login page
+   links to them), so phones and the app leave out the row of categories, the bottom
+   bar, the location picker and the WhatsApp button. The phone's Back returns to the page before. */
+@media (max-width: 900px) {
+  body:has(.legal-page) .catbar, body:has(.legal-page) .mobile-nav,
+  body:has(.legal-page) .whatsapp-chat { display: none !important; }
+  body:has(.legal-page) .location-btn { visibility: hidden !important; }
+  html body:has(.legal-page) { padding-bottom: var(--safe-bottom, 0px) !important; }
 }

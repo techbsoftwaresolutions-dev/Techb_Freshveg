@@ -9,12 +9,15 @@ export const BUSINESS = {
   address: "#74/22, GKD Nagar, Avalapalli Road, Hosur, Tamil Nadu 635109, India",
   phone: "+91 90035 97158",
   phoneHref: "tel:+919003597158",
-  email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
+  // Help Center, "Need help?", Contact, refund policy and account deletion.
+  email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@hosurbasket.com",
+  privacyEmail: "privacy@hosurbasket.com", // Privacy Policy
+  legalEmail: "legal@hosurbasket.com", // Terms & Conditions
   // Grievance Officer (IT Rules 2021, Consumer Protection (E-Commerce) Rules 2020).
   grievanceOfficer: process.env.NEXT_PUBLIC_GRIEVANCE_OFFICER || "",
-  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "",
+  grievanceEmail: process.env.NEXT_PUBLIC_GRIEVANCE_EMAIL || "grievance@hosurbasket.com",
   jurisdiction: "Hosur, Tamil Nadu",
 };
 
 // The date each legal page last changed (shown on the page).
-export const LEGAL_UPDATED = "23 December 2026";
+export const LEGAL_UPDATED = "30 December 2026";
