@@ -65,7 +65,10 @@ export default {
         "android.permission.WRITE_EXTERNAL_STORAGE",
       ],
       // Play Store: add 1 for every new upload (Google refuses a repeat).
-      versionCode: 1,
+      versionCode: 7,
+      // Otherwise Google's backup brings "welcome pages seen" back after a
+      // reinstall, and the customer never gets them.
+      allowBackup: false,
       adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#FFFDF6" },
       ...(hasFirebase ? { googleServicesFile: "./google-services.json" } : {}),
     },
@@ -81,6 +84,8 @@ export default {
       apiBaseUrl: process.env.API_BASE_URL,
       // Website used for shared product links (src/components/ShareRow.js).
       webBaseUrl: process.env.WEB_BASE_URL,
+      // Only set by `npm run build:test`: the website running on this computer.
+      testSite: process.env.TEST_SITE || undefined,
       // @baranidharansm098/commerce-customer-app on expo.dev
       eas: { projectId: "b9efc147-1c4f-4463-b5e0-2587129e4e0b" },
     },

@@ -2,7 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { Animated, Easing, Image, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { colors } from "../theme";
 
-// Shown each time the app opens, before the login (or home) screen.
+// Shown only the first time the app opens after it is installed
+// (RootNavigator.js), before the intro pages or home screen.
 //
 // It starts exactly where the phone's own launch image leaves off - the
 // basket on cream (app.config.js -> splash) - so there is no jump between the

@@ -15,11 +15,13 @@
     "preandroid": "node scripts/ensure-deps.mjs",
     "build:apk": "node scripts/build-apk.cjs",
     "build:playstore": "node scripts/build-apk.cjs --aab",
+    "build:test": "node scripts/build-apk.cjs --test",
     "build:apk:debug": "node scripts/build-apk.cjs --debug",
     "servers": "node scripts/ensure-servers.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/metro-runtime": "~58.0.15",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",

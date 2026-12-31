@@ -32,7 +32,7 @@ export default function ProductCard({ product }) {
   const nameProps = outOfStock ? {} : { href: `/p/${product.slug}` };
 
   return (
-    <article className="card">
+    <article className={`card${product.offer?.kind === "combo" ? " card-combo" : ""}`}>
       <div className="card-media-wrap">
         <MediaWrap {...mediaProps} className="card-media" aria-label={product.name}>
           {image ? (

@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { onLive, startRealtime } from "../realtime";
 import { startRinging, stopAllRinging, stopRinging } from "../ringer";
@@ -22,6 +23,9 @@ import DeliveredDetailScreen from "../screens/DeliveredDetailScreen";
 import OrdersScreen from "../screens/OrdersScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import DeliveryNotificationsScreen from "../screens/DeliveryNotificationsScreen";
+
+// Saved once the splash and intro pages have been seen on this phone.
+const WELCOME_SEEN = "hb.delivery.welcomeSeen";
 
 const Tabs = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -106,10 +110,26 @@ function MainTabs() {
 
 export default function RootNavigator() {
   const { signedIn, ready } = useAuth();
+  // The animated splash, then the intro pages before the login: only the first
+  // time the app is opened after it is installed. null while storage is read.
+  const [firstOpen, setFirstOpen] = useState(null);
   const [splashDone, setSplashDone] = useState(false);
-  // The three intro pages (Welcome -> Hosur Basket -> Delivery partner) show
-  // after the splash every time the app opens signed out, before the login.
-  const [introDone, setIntroDone] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(WELCOME_SEEN)
+      .then((seen) => setFirstOpen(!seen))
+      .catch(() => setFirstOpen(false));
+  }, []);
+
+  const welcomeDone = useCallback(() => {
+    setFirstOpen(false);
+    AsyncStorage.setItem(WELCOME_SEEN, "1").catch(() => {});
+  }, []);
+
+  // Already signed in (an app update): no intro pages, the splash was enough.
+  useEffect(() => {
+    if (firstOpen && splashDone && signedIn) welcomeDone();
+  }, [firstOpen, splashDone, signedIn, welcomeDone]);
 
   const openPendingNotification = useCallback(() => {
     if (!signedIn || !navigationRef.isReady() || !pendingNotificationTarget) return;
@@ -151,12 +171,12 @@ export default function RootNavigator() {
     openPendingNotification();
   }, [openPendingNotification]);
 
-  // Branded splash on every app open; it leaves once it has played and the
-  // saved sign-in is loaded, then the login (or home) screen shows.
-  if (!splashDone) return <SplashScreen ready={ready} onDone={() => setSplashDone(true)} />;
+  // The splash leaves once it has played and the saved sign-in is loaded.
+  if (firstOpen === null) return <Loading label="Starting up" />;
+  if (firstOpen && !splashDone) return <SplashScreen ready={ready} onDone={() => setSplashDone(true)} />;
   if (!ready) return <Loading label="Starting up" />;
   // Moves on only when the rider taps the button on each page.
-  if (!signedIn && !introDone) return <OnboardingScreen onDone={() => setIntroDone(true)} />;
+  if (firstOpen && !signedIn) return <OnboardingScreen onDone={welcomeDone} />;
 
   return (
     <NavigationContainer ref={navigationRef} onReady={openPendingNotification}>

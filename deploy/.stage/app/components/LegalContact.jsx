@@ -1,7 +1,8 @@
 import { BUSINESS } from "@/lib/business";
 
-// The "how to reach us" block every legal page ends with.
-export default function LegalContact({ grievance = true }) {
+// The "how to reach us" block every legal page ends with. `email` is the
+// address for that page's questions (support, unless the page passes its own).
+export default function LegalContact({ grievance = true, email = BUSINESS.email }) {
   return (
     <>
       <p>
@@ -10,10 +11,10 @@ export default function LegalContact({ grievance = true }) {
         {BUSINESS.address}
         <br />
         Phone / WhatsApp: <a href={BUSINESS.phoneHref}>{BUSINESS.phone}</a>
-        {BUSINESS.email ? (
+        {email ? (
           <>
             <br />
-            Email: <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>
+            Email: <a href={`mailto:${email}`}>{email}</a>
           </>
         ) : null}
       </p>
