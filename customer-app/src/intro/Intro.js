@@ -14,12 +14,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const SEEN = "hb.welcomeSeen2";
 
 // null while the phone's storage is read, then true / false.
-// In Expo (development) they show on every start, so they can be checked; the
-// APK and the Play Store app show them once.
+// To see them again, clear the app's data or install it again.
 export function useIntro() {
-  const [show, setShow] = useState(__DEV__ ? true : null);
+  const [show, setShow] = useState(null);
   useEffect(() => {
-    if (__DEV__) return;
     AsyncStorage.getItem(SEEN)
       .then((seen) => setShow(!seen))
       .catch(() => setShow(false));

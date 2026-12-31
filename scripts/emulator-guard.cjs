@@ -38,7 +38,7 @@ async function isStuck() {
   return !replies.includes('ok');
 }
 
-const restart = () => spawnSync(process.execPath, [starter, '--cold'], { stdio: ['ignore', 'inherit', 'inherit'] });
+const restart = () => spawnSync(process.execPath, [starter], { stdio: ['ignore', 'inherit', 'inherit'] });
 
 async function watch() {
   process.on('disconnect', () => process.exit(0)); // Expo was closed

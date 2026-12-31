@@ -4,8 +4,10 @@
  * Android has fully booted. Expo's own launcher gives up after 3 minutes, which
  * a cold boot of a modern system image often exceeds; this waits up to 10.
  *
- * Usage: node scripts/start-emulator.cjs [avdName] [--cold]
- *        --cold  ignore the saved Quick Boot state (use if the emulator freezes)
+ * Always a cold boot (about a minute): loading a damaged Quick Boot state once
+ * took 9 minutes, and Expo gave up with "It took too long to start".
+ *
+ * Usage: node scripts/start-emulator.cjs [avdName]
  * Env:   AVD_NAME, EMULATOR_BOOT_TIMEOUT_MIN
  */
 const { spawn, execFileSync } = require('child_process');
@@ -21,7 +23,6 @@ const exe = process.platform === 'win32' ? '.exe' : '';
 const adb = path.join(sdk, 'platform-tools', 'adb' + exe);
 const emulator = path.join(sdk, 'emulator', 'emulator' + exe);
 const cliArgs = process.argv.slice(2);
-const cold = cliArgs.includes('--cold');
 const avdArg = cliArgs.find((a) => !a.startsWith('--'));
 const timeoutMin = Number(process.env.EMULATOR_BOOT_TIMEOUT_MIN) || 10;
 
@@ -119,9 +120,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       console.error(`AVD "${avd}" not found. Available: ${avds.join(', ') || '(none)'}`);
       process.exit(1);
     }
-    console.log(`▶ Starting emulator "${avd}" (${cold ? 'cold boot' : 'Quick Boot'})...`);
-    const emuArgs = ['-avd', avd, '-no-boot-anim'];
-    if (cold) emuArgs.push('-no-snapshot-load');
+    console.log(`▶ Starting emulator "${avd}" (cold boot)...`);
+    // -no-snapshot: neither load nor save a Quick Boot state.
+    // swiftshader: the NVIDIA GPU mode freezes the emulator on this PC, and
+    // emulator 37 silently falls back to it for the old "swiftshader_indirect".
+    const emuArgs = ['-avd', avd, '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader'];
     const child = spawn(emulator, emuArgs, { detached: true, stdio: 'ignore' });
     child.unref();
   } else {
