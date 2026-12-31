@@ -26,7 +26,7 @@ function hrefFor(target) {
   return null;
 }
 
-export default function HeroCarousel({ banners = [], categories = [], storeName, fallbackArt }) {
+export default function HeroCarousel({ banners = [], categories = [], fallbackArt }) {
   const [index, setIndex] = useState(0);
   const [reduced, setReduced] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -72,7 +72,6 @@ export default function HeroCarousel({ banners = [], categories = [], storeName,
                 <Title className="market-title">{banner?.title || story.title}<span>{story.accent}</span></Title>
                 <p>{story.description}</p>
                 <div className="market-actions"><Link href={href} className="market-shop">{story.cta}<span aria-hidden="true">↗</span></Link></div>
-                <div className="market-signoff">Your Hosur Basket <span>•</span> {storeName || "Hosur"}</div>
               </div>
               <div className={`market-visual${photo ? " has-photo" : ""}`}>
                 <span className="market-orbit" aria-hidden="true" />

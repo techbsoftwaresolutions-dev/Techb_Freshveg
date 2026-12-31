@@ -3,6 +3,22 @@ import ContactUs from "./ContactUs";
 import CallButton from "./CallButton";
 import OpenCartLink from "./OpenCartLink";
 
+const AREAS = [
+  "Hosur Busstand",
+  "Hosur NGGO Colony",
+  "Hosur Basthi",
+  "Hosur Checkpost",
+  "Hosur Municipality",
+  "Hosur Teacher Colony",
+  "Hosur Kcc Nagar",
+  "Hosur Moovendhar Nagar",
+  "Hosur Indira Nagar",
+  "Hosur Tirumala Nagar",
+  "Hosur Ashok Nagar",
+  "Hosur Brindavan Nagar",
+  "Hosur Kurinji Nagar",
+];
+
 // Only pages that exist are linked. Careers and FAQs have no route yet —
 // they join these lists when they do, rather than sitting here as links
 // that go nowhere.
@@ -19,6 +35,14 @@ export default function Footer({ categories = [] }) {
               Fresh fruit, vegetables, groceries and household essentials, delivered from your
               Hosur Basket store.
             </p>
+            <div className="footer-areas">
+              <h2 className="footer-heading">Hosur Areas We Serve</h2>
+              <ul>
+                {AREAS.map((area) => (
+                  <li key={area}>{area}</li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           <div>
